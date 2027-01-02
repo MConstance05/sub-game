@@ -1,7 +1,8 @@
 // The port as everybody sees it: what stands still (build.js), what moves (gear.js), the water in the dock, and its lamps. Everybody works out by themselves what the cranes do;
 // from the host come the state, the height of the water, the gate and what is left of the defences
 import * as THREE from 'three';
-import { setDock, setLevel, setYards } from '../../view/docked.js';
+import { built, setDock, setLevel, setYards } from '../../view/docked.js';
+import { keepClear } from '../../view/plants.js';
 import { bake, lendLight } from '../../view/shiplight.js';
 import { createLamps } from '../../view/lamps.js';
 import { P } from './numbers.js';
@@ -30,7 +31,7 @@ export function createPortView(stage) {
   const clear = () => { if (group) { stage.scene.remove(group); yard?.dispose(); } group = gate = water = at = arms = roof = yard = null; cranes = []; near = []; close = []; };
   const cut = (q) => setDock(q && { x: q.x, z: q.z, fx: q.fx, fz: q.fz, half: D.half, wide: D.wide, calm: [-P.ground.back, P.ground.out, P.ground.wide] }); let others = [], stood = null;
   const leave = () => { for (const o of others) stage.scene.remove(o.group); others = []; stood = null; };
-  onSite((list) => { cut(list[0] ?? null); setYards(list.map((q) => ({ ...q, yard: [-YARD.back, D.half + 8, YARD.wide + 4] }))); });
+  keepClear(built); onSite((list) => { cut(list[0] ?? null); setYards(list.map((q) => ({ ...q, yard: [-YARD.back, D.half + 8, YARD.wide + 4] }))); });
   // The ports further away: only what stands still and is large, out of the same shapes, and their lamps. The nearest one is whole
   function stand(list) { leave(); stood = list; const K = shapes(); others = list.map((q) => { const o = new THREE.Group(), r = roofOf(q.kind); o.position.set(q.x, 0, q.z); o.rotation.y = -q.hdg; for (const [geo, mat] of [[K.stone, stoneMat], [K.main, steelMat], [K.town[0], stoneMat], [K.town[1], steelMat], ...(r.parts ? [[r.parts[0], stoneMat], [r.parts[1], steelMat]] : [])]) put(geo, mat(), o, false); const g = new THREE.Mesh(K.gate, steelMat()); g.scale.setScalar(K.gate.userData.size ?? 1); o.add(g, createLamps(r.lamps)); stage.scene.add(o); return { q, group: o, gate: g }; }); }
   const put = (geo, mat, to, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(geo.userData.size ?? 1); m.castShadow = m.receiveShadow = shadow; to.add(m); return m; };

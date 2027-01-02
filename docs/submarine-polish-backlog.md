@@ -27,3 +27,5 @@ Small faults that hardly show in play are collected here and corrected together 
 - A plug under the engine room roof stands without a timber to be seen.
 - Outside, small dotted glints on the seams of the tiles in low sun, seen from arm's length.
 - Going astern at 10 knots the boat makes hardly any wave at its stern and rudder (seen in stills of c78c238, not in motion).
+- Port: the turf between the buildings of the yard is plain from a few metres away, without tufts. Seen only by who flies or walks there.
+- Hull in the dock: in the welders' bright light the plating beside a large hole shows a saw-toothed edge between light and shadow, from the triangles of the bent hull.

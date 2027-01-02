@@ -4,5 +4,5 @@ import { buildTerrain } from './sim/terrain.js';
 let terrain;
 onmessage = ({ data: { map, layouts } }) => {
   terrain ??= buildTerrain(map);
-  for (const layout of layouts) { terrain.use(map, layout); postMessage({ map, layout, data: terrain.data }); }
+  for (const layout of layouts) { terrain.use(map, layout); postMessage({ map, layout, floor: terrain.floor }); }
 };

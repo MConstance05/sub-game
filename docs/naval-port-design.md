@@ -17,7 +17,7 @@ A design of 30 December 2026, approved with changes on 2 January 2027 and being 
 | | State |
 | --- | --- |
 | Up to three ports on 8 km maps, at least 2.2 km apart, each with a dock, queue and defences of its own. A boat asks at the nearest | Built, tested (`test/submarine-port.test.js`), seen |
-| Their places: taken from the islands (`land.bays` in `src/sim/layouts.js`) as soon as those are joined; until then looked for where the least ground has to be moved | Built; bays not tried yet |
+| Their places: the bays that the islands were made with (`land.bays` in `src/sim/layouts.js`), three on every 8 km map. `site.js` levels the yard there through `setWorks` (`src/sim/terrain.js`), on a finished floor, so that one worked out in the background gives the same ground. The island's own turf and beach run into the yard; villages and lanes stay out of it | Built, all twelve tested, each seen |
 | Queue, towing, gate, loading, repair step by step, leaving in a hurry, defences, computer captains, key Shift+P, messages | Built, tested |
 | Three kinds of dock: open with quay cranes, a round roof over the stern, one roof from gate to head with travelling cranes. Same rules, same times | Built, seen |
 | The yard: plate shop, steel yard, warehouse, substation, offices, quarters, water tower, place for helicopters, fuel, power house, missile bunkers, gate, fence, roads, signs, goods | Built, seen by day, by night and on Low |

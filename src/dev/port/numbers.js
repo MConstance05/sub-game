@@ -4,7 +4,7 @@ export const P = {
   safe: true, /* A: nobody can be hurt or aimed at while it is looked after in the dock */ minutes: 25, /* B: how long a round lasts on a map with a port */ people: false, /* C: lost repair teams are replaced */
   maps: ['large'],
   dock: { half: 98, wide: 15, wall: 26, top: 3.5, floor: -14, block: 1.8, gate: 8 }, // inside; `wall`: how thick the quays beside it are; `block`: how high the blocks are that the keel comes to stand on
-  ground: { ports: 3, apart: 2200, most: 26, yard: [-270, 46, 130], level: 3.2, cut: [-132, 112, 38], rim: 22, pad: -16, shore: 84, front: -14, basin: -21, back: 130, out: 320, wide: 110, slope: 80 }, // what is made of the ground: yard [u from, to, width to each side] at its level, in it the cut for the dock, the water along the front of the yard, and the basin where a boat is turned
+  ground: { ports: 3, yard: [-270, 46, 130], level: 3.38, cut: [-132, 112, 38], rim: 22, pad: -16, shore: 84, front: -14, basin: -21, back: 130, out: 320, wide: 110, slope: 80 }, // what is made of the ground: yard [u from, to, width to each side] at its level, in it the cut for the dock, the water along the front of the yard, and the basin where a boat is turned
   wait: 210, // the boat's middle lies here, outside the gate, when the tugs have turned it
   ask: 400, deepest: 20, fastest: 7, // how near, how deep and how fast a boat may be that asks for the dock
   tug: 6, astern: 5, turn: 0.06, rise: 1.5, // metres a second, and radians a second
