@@ -111,6 +111,14 @@ function landBlock(terrain, heights, t, a, b, mat) {
   const o = new THREE.Mesh(g, mat); o.userData = { first: g, off, step: 1, cut: '', cuts: new Map() }; return o;
 }
 
+// Several blocks side by side as one thing to draw, with the places, corners and triangles each of them has at its coarsest. So the picture stays the same to the last dot
+function joined(list, mat) {
+  const W = BLOCK + 1, each = W * W, kinds = { position: [3, Float32Array, false], normal: [4, Int16Array, true], aLand: [4, Uint8Array, true], aShore: [4, Uint8Array, true] }, g = new THREE.BufferGeometry(), idx = [];
+  for (const [name, [n, Type, whole]] of Object.entries(kinds)) { const out = new Type(list.length * each * n); list.forEach((from, q) => { const a = from.attributes[name].array, side = Math.round(Math.sqrt(a.length / n)), e = (side - 1) / BLOCK; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) for (let k = 0; k < n; k++) out[(q * each + j * W + i) * n + k] = a[(j * e * side + i * e) * n + k]; }); g.setAttribute(name, new THREE.BufferAttribute(out, n, whole)); }
+  for (let q = 0; q < list.length; q++) for (let j = 0; j < BLOCK; j++) for (let i = 0; i < BLOCK; i++) { const a = q * each + j * W + i; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
+  g.setIndex(idx); g.computeBoundingBox(); g.computeBoundingSphere(); return new THREE.Mesh(g, mat);
+}
+
 // Rough ground hides its own glints: without this a low sun or moon behind an island paints white patches on sand and rock
 const DULL = 'if (vSeaPos.y > -1.0) { material.specularF90 = 0.12 + 0.2 * wetLand; material.specularColor *= 0.45 + 0.35 * wetLand; material.specularColorBlended *= 0.45 + 0.35 * wetLand; }\n';
 
@@ -214,15 +222,18 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); const no = (nothing[w] ??= none4(w * w)); g.setAttribute('aLand', no); g.setAttribute('aShore', no); g.setIndex(idx); g.computeBoundingBox(); g.computeBoundingSphere();
-    ground.add(new THREE.Mesh(g, mat));
+    return g;
   };
-  let lands = [], across = 0;
+  let lands = [], sets = [], across = 0;
   const lay = () => {
-    const { index, m } = terrain.fine, heights = mapGround(terrain); lands = new Array(m * m).fill(null); across = m;
+    const { index, m } = terrain.fine, heights = mapGround(terrain); lands = new Array(m * m).fill(null); sets = []; across = m;
     for (let b = 0; b < m; b += 3) for (let a = 0; a < m; a += 3) {
       let any = false; for (let q = 0; q < 3; q++) for (let p = 0; p < 3; p++) if (index[(b + q) * m + a + p] >= 0) any = true;
-      if (!any) { block(a * chunk, b * chunk, chunk * 3); continue; }
-      for (let q = b; q < b + 3; q++) for (let p = a; p < a + 3; p++) { const t = index[q * m + p]; if (t < 0) block(p * chunk, q * chunk, chunk); else { const o = landBlock(terrain, heights, t, p, q, mat); lands[q * m + p] = o; ground.add(o); } }
+      if (!any) { ground.add(new THREE.Mesh(block(a * chunk, b * chunk, chunk * 3), mat)); continue; }
+      const fine = [], plain = [];
+      for (let q = b; q < b + 3; q++) for (let p = a; p < a + 3; p++) { const t = index[q * m + p]; if (t < 0) plain.push(block(p * chunk, q * chunk, chunk)); else { const o = landBlock(terrain, heights, t, p, q, mat); lands[q * m + p] = o; fine.push(o); } }
+      // From far off all nine are drawn as one. Closer by, those without land are still one
+      const all = joined([...fine.map((o) => o.geometry), ...plain], mat), rest = plain.length ? joined(plain, mat) : null; all.userData.all = true; ground.add(all, ...fine); if (rest) ground.add(rest); sets.push({ all, fine, rest });
     }
     group.userData.far(null);
   };
@@ -234,6 +245,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     const most = { high: 1.1, medium: 2, low: 3.2 }[quality] ?? 1.1;
     for (const o of lands) if (o) { const u = o.userData, { min, max } = o.geometry.boundingBox, d = camera ? Math.max(20, Math.hypot(Math.max(min.x - camera.x, 0, camera.x - max.x), Math.max(min.y - camera.y, 0, camera.y - max.y), Math.max(min.z - camera.z, 0, camera.z - max.z))) : 1e5, k = pixels / d / most, was = u.step; let now = u.off[1] * k < 1 ? 4 : u.off[0] * k < 1 ? 2 : 1; if (now > was && u.off[now === 4 ? 1 : 0] * k > 0.8) now = was; u.step = now; }
     for (let b = 0; b < across; b++) for (let a = 0; a < across; a++) { const o = lands[b * across + a]; if (!o) continue; const of = (x, z) => (x < 0 || z < 0 || x >= across || z >= across ? 4 : lands[z * across + x]?.userData.step ?? 4); cut(o, [of(a, b - 1), of(a, b + 1), of(a - 1, b), of(a + 1, b)]); }
+    for (const { all, fine, rest } of sets) { const far = fine.every((o) => o.userData.step === 4); all.visible = far; for (const o of fine) o.visible = !far; if (rest) rest.visible = !far; }
   };
   const stone = rockMaterial(), rocks = scatterRocks(terrain, stone), plants = createPlants(terrain, { throughWater, boulder, rockMaterial: stone }), homes = createHomes(terrain);
   group.userData.rocks = rocks.userData.list;

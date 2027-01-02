@@ -139,7 +139,7 @@ export function createScan(scene, ocean, seabed) {
       const G = gloom.material.uniforms, F = u.uFire.value; G.uGloom.value = evening; at.set(F.x - eye.x, F.y - eye.y, F.z - eye.z).normalize(); G.uWarm.value.set(at.x, at.y, at.z, u.uFireCol.value.w); gloom.visible = evening > 0.01 && !under; afire.visible = gloom.visible && u.uFireCol.value.w > 0.005; at.copy(hull).sub(eye).normalize(); G.uBack.value.set(at.x, at.y, at.z, shown);
       const n = Math.min(BEAMS, beams.length); let on = 0; for (let i = 0; i < n; i++) { const b = beams[i]; u.uBeamA.value[i].set(b.x, b.z, Math.cos(b.a), Math.sin(b.a)); u.uBeamB.value[i].set(Math.max(1, b.l), b.p, (b.s ?? i) * 0.618 + 1.3, b.d ?? 1); on = Math.max(on, b.p); }
       u.uCount.value = n; u.uShip.value.copy(ship); if (arm) u.uArm.value.set(arm.x, arm.z); const fire = u.uFireCol.value.w > 0.001;
-      walls.geometry.instanceCount = n; walls.visible = on > 0.002; sea.visible = walls.visible || fire; for (const o of land) { o.visible = walls.visible || (fire && (!under || u.uBang.value.y > 0.004)); o.geometry = o.userData.of.geometry; } // as finely as the ground is drawn
+      walls.geometry.instanceCount = n; walls.visible = on > 0.002; sea.visible = walls.visible || fire; for (const o of land) { o.visible = o.userData.of.visible && (walls.visible || (fire && (!under || u.uBang.value.y > 0.004))); o.geometry = o.userData.of.geometry; } // as finely as the ground is drawn
       sea.position.set(eye.x, 0, eye.z); // where the sea will be in this frame
       shared.uDusk.value.copy(tint); dusk.visible = tint.r + tint.g + tint.b < 2.985;
     },
