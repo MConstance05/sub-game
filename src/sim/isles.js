@@ -171,7 +171,7 @@ export function shapeIsles(h, n, size, half, land, homes = [], coves = [], style
 // How much level ground each building stands on: that many metres round its middle, and how many more until the ground is as it was
 export const PADS = { house: [7, 7], long: [10, 8], barn: [9, 8], shed: [4, 5], boathouse: [6, 5], chapel: [10, 8], light: [9, 9], mast: [12, 10], hut: [5, 5], tank: [5, 5] };
 // The buildings of the Mediterranean and the American islands (homekit-south.js, homekit-west.js)
-for (const [names, pad] of [['s_house0 s_house1 s_house2 s_house3 s_house4', [7.5, 7]], ['s_villa0 s_villa1', [10, 10]], ['s_hotel', [16, 14]], ['s_taverna', [9, 8]], ['s_church', [9, 9]], ['s_mill', [6, 6]], ['s_store', [4, 5]], ['s_hut', [4, 4]], ['a_cape0 a_farm1 a_farm2', [7.5, 7]], ['a_cape1', [12.5, 8]], ['a_farm0', [8, 8.5]], ['a_beach0 a_beach1', [6.5, 7.5]], ['a_store', [7.5, 9.5]], ['a_diner', [10.5, 9.5]], ['a_motel', [17.5, 11]], ['a_church', [7, 11]], ['a_tower', [7, 7]], ['a_shack0 a_shack1', [5.5, 7.5]], ['a_barn', [11, 10]], ['a_shed', [3, 3]]]) for (const name of names.split(' ')) PADS[name] = pad;
+for (const [names, pad] of [['s_house0 s_house1 s_house2 s_house3 s_house4', [4.8, 6.5]], ['s_villa0 s_villa1', [10, 10]], ['s_hotel', [16, 14]], ['s_taverna', [9, 8]], ['s_church', [9, 9]], ['s_mill', [6, 6]], ['s_store', [4, 5]], ['s_hut', [4, 4]], ['a_cape0 a_farm1 a_farm2', [7.5, 7]], ['a_cape1', [12.5, 8]], ['a_farm0', [8, 8.5]], ['a_beach0 a_beach1', [6.5, 7.5]], ['a_store', [7.5, 9.5]], ['a_diner', [10.5, 9.5]], ['a_motel', [17.5, 11]], ['a_church', [7, 11]], ['a_tower', [7, 7]], ['a_shack0 a_shack1', [5.5, 7.5]], ['a_barn', [11, 10]], ['a_shed', [3, 3]]]) for (const name of names.split(' ')) PADS[name] = pad;
 export const ROAD = 1.7; // metres: half the width of a lane
 // Kinds of roads, as `made` of a place names them, one number for each of its roads: 0 a lane of gravel, 1 a lane paved with stone, 2 a street with pavements on both sides, 3 a paved road. Half their width
 export const WAYS = [ROAD, 1.6, 7.1, 2.9], wayOf = (home, i) => home.made?.[i] ?? 0, halfOf = (home, i) => WAYS[wayOf(home, i)];
@@ -182,9 +182,9 @@ function build(h, n, size, half, fine, homes) {
   const { index, tiles, m } = fine;
   const jobs = [], top = (x, z) => { const a = clamp((x + half) / size, 0, n - 1.001), b = clamp((z + half) / size, 0, n - 1.001), t = index[Math.floor(b / BLOCK) * m + Math.floor(a / BLOCK)]; if (t < 0) return h[Math.round(b) * n + Math.round(a)];
     const X = (a % BLOCK) * PARTS, Z = (b % BLOCK) * PARTS, i = Math.floor(X), j = Math.floor(Z), u = X - i, v = Z - j, k = t * SIDE * SIDE + j * SIDE + i; return (tiles[k] * (1 - u) + tiles[k + 1] * u) * (1 - v) + (tiles[k + SIDE] * (1 - u) + tiles[k + SIDE + 1] * u) * v; };
-  const quays = homes.flatMap((h) => h.parts.filter((p) => p[0] === 'quay')); if (quays.length) apply(h, n, size, half, fine, quays.map(([, x, z, deg, long, deep]) => { // level behind the edge, and water deep enough for boats before it
-    const a = (deg * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a), r = Math.hypot(long / 2, 70) + 20; return { x0: x - r, x1: x + r, z0: z - r, z1: z + r, at: (px, pz, was) => { const u = (px - x) * fx + (pz - z) * fz, t = Math.max(0, Math.abs((px - x) * -fz + (pz - z) * fx) - long / 2), want = mix(QUAY - 0.16, Math.min(was, -3.4), ease(-5.2, 3.4, u)), w = (1 - ease(1, 16, t)) * (u > 0 ? 1 - ease(26, 62, u) : 1 - ease(deep, deep + 15, -u)); return mix(was, want, w); } };
-  }));
+  const quays = homes.flatMap((h) => h.parts.filter((p) => p[0] === 'quay')); const level_ = (end, beyond) => { if (quays.length) apply(h, n, size, half, fine, quays.map(([, x, z, deg, long, deep]) => { // level behind the edge, and water deep enough for boats before it
+    const a = (deg * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a), r = Math.hypot(long / 2, 70) + 20; return { x0: x - r, x1: x + r, z0: z - r, z1: z + r, at: (px, pz, was) => { const u = (px - x) * fx + (pz - z) * fz, t = Math.max(0, Math.abs((px - x) * -fz + (pz - z) * fx) - long / 2), want = mix(QUAY - 0.16, Math.min(was, -3.4), ease(-5.2, 3.4, u)), w = (1 - ease(1, beyond, t)) * (u > 0 ? 1 - ease(26, 62, u) : 1 - ease(deep + end, deep + beyond, -u)); return mix(was, want, w); } };
+  })); }; level_(0, 16);
   for (const home of homes) {
     for (const [k, line] of home.roads.entries()) { const level = halfOf(home, k) + 2.7, soft = level + 8.6, far = soft * soft;
       const p = []; for (let i = 0; i + 3 < line.length; i += 2) { const l = Math.hypot(line[i + 2] - line[i], line[i + 3] - line[i + 1]), c = Math.max(1, Math.round(l / 6)); for (let q = 0; q < c; q++) p.push([line[i] + ((line[i + 2] - line[i]) * q) / c, line[i + 1] + ((line[i + 3] - line[i + 1]) * q) / c]); } p.push([line.at(-2), line.at(-1)]);
@@ -204,7 +204,7 @@ function build(h, n, size, half, fine, homes) {
       at: (x, z, was) => { let most = 0, sum = 0, y = 0; for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d >= p.R) continue; const w = 1 - ease(p.flat, p.R, d), k = w / (1.0001 - w); most = Math.max(most, w); sum += k; y += k * p.y; } return sum > 0 ? mix(was, y / sum, most) : was; },
     });
   }
-  apply(h, n, size, half, fine, jobs);
+  apply(h, n, size, half, fine, jobs); level_(1.5, 7); // and once more, since lanes and houses behind it have moved the ground
 }
 /** Large works, done on a finished floor: [{ x, z, reach, at(x, z, h), sand(x, z, s) }], for whoever has to change the ground altogether (terrain.js). sand: how much of it is left, 0 to 255 */
 export function workGround(h, n, size, half, fine, works) {

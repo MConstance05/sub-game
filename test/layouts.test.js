@@ -30,7 +30,7 @@ test('a layout is one of the list or random, and random never repeats itself', (
   for (const k of Object.keys(LAYOUTS)) assert.equal(cleanLayout(k), k);
   for (const k of ['huge', '__proto__', 'toString', null, 7, {}, undefined]) assert.equal(cleanLayout(k), RANDOM);
   assert.equal(pickLayout('islands', 'islands'), 'islands');
-  for (const last of Object.keys(LAYOUTS)) { const got = new Set(); for (let v = 0; v < 1; v += 0.01) got.add(pickLayout(RANDOM, last, () => v)); assert.ok(!got.has(last)); assert.equal(got.size, 3); }
+  for (const last of Object.keys(LAYOUTS)) { const got = new Set(); for (let v = 0; v < 1; v += 0.01) got.add(pickLayout(RANDOM, last, () => v)); assert.ok(!got.has(last)); assert.equal(got.size, Object.keys(LAYOUTS).length - 1); }
   for (const l of Object.values(LAYOUTS)) assert.deepEqual(Object.keys(l.land), Object.keys(MAPS));
 });
 

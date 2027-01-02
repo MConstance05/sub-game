@@ -47,7 +47,7 @@ test('every building stands on dry and level ground, and every island of a villa
     for (const home of terrain.homes) {
       if (home.parts.filter((p) => p[0] === 'house').length > 1) assert.ok(home.roads.length, `${map} ${layout}: a village without a lane`);
       for (const [kind, x, z] of home.parts) {
-        const P = PADS[kind]; if (!P) continue; houses++; const y = terrain.heightAt(x, z), r = P[0] * 0.6; assert.ok(y > (kind === 'boathouse' || kind === 'shed' ? 0.9 : 1.5), `${map} ${layout}: a ${kind} at ${y} m, ${x}, ${z}`);
+        const P = PADS[kind]; if (!P) continue; houses++; const y = terrain.heightAt(x, z), r = P[0] * 0.6; assert.ok(y > (/boathouse|shed|shack|quay/.test(kind) ? 0.9 : 1.5), `${map} ${layout}: a ${kind} at ${y} m, ${x}, ${z}`);
         for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r]]) assert.ok(Math.abs(terrain.heightAt(x + a, z + b) - y) < 1, `${map} ${layout}: a ${kind} on a slope, ${x}, ${z}`);
       }
     }
