@@ -9,6 +9,7 @@ import { mirrorUniforms, MIRROR_GLSL } from './mirrorshader.js';
 import { seaLightUniforms, SHAFT_GLSL } from './sealightshader.js';
 import { groundUniforms, GROUND_GLSL } from './groundshader.js';
 import { driftUniforms, KEELS } from './driftshader.js';
+import { stillUniforms, stillAt, STILL_GLSL } from './stillsea.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
 export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
@@ -22,14 +23,14 @@ const WAVES = [
 export function waveHeight(x, z, t) {
   const s = swellAt(x, z, t), k = 1 + 1.2 * Math.min(1, Math.max(0, s.g / GREAT.high)); let h = s.h;
   for (const w of WAVES) h += k * w.a * Math.sin(w.x * x + w.z * z + w.w * t);
-  return h;
+  return h * stillAt(x, z);
 }
 
 // How high the sea stands over a place as it is drawn: the waves carry the water to and fro as well (see surface below), and the smallest are only shading
 export function floatsAt(x, z, t) {
   const s = swellAt(x, z, t), k = 1 + 1.2 * Math.min(1, Math.max(0, s.g / GREAT.high)); let px = x, pz = z, h = 0;
   for (let n = 0; n < 3; n++) { let sx = 0, sz = 0; h = 0; for (const w of WAVES) { if (w.len < 11) continue; const q = w.x * px + w.z * pz + w.w * t, c = (1.5 * w.a * Math.cos(q) * w.len) / 6.28319; h += w.a * Math.sin(q); sx += w.x * c; sz += w.z * c; } px = x - sx * k; pz = z - sz * k; }
-  return s.h + h * k;
+  return (s.h + h * k) * stillAt(x, z);
 }
 
 // A shock wave in the sea, where it meets the surface. It spreads as a sphere from the blast, so on the surface it opens as a ring, very
@@ -48,7 +49,7 @@ const DEEPS_GLSL = `const int DEEPS = ${DEEPS}; uniform int uDeeps; uniform vec4
 const f = (v) => v.toFixed(6), phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
 // Where the water that belongs at p stands now. Points move sideways as well as up, which gives sharp crests and broad troughs. fade: 0 far
 // out, where the net is too coarse for waves. Anything that lies on the sea has to use this too, or it would not lie on it
-export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
+export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL} ${STILL_GLSL}
   vec3 surface(vec2 p, float fade) {
     vec3 w = vec3(p.x, 0.0, p.y); float h = 0.0; vec2 s = vec2(0.0);
     ${WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n')}
@@ -56,6 +57,7 @@ export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEE
     w.y += h * fade; w.xz += s * fade; if (uClosings > 0) w.y += closing(p); if (uRisings > 0) w.y += rising(p);
     if (uRings > 0) w.y += ringing(p).x * smoothstep(120.0, 60.0, distance(p, cameraPosition.xz)); // farther off the net is too coarse for them, and only their slopes show
     for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }
+    if (uStill.w > 0.5) w = mix(vec3(p.x, 0.0, p.y), w, still(p));
     return w;
   }`;
 const along = WAVES.reduce((a, w) => { const k = Math.hypot(w.x, w.z), e = (w.a * w.a * Math.sign(w.w)) / k; return [a[0] - w.x * e, a[1] - w.z * e]; }, [0, 0]), SWELL = `vec2(${along.map((v) => f(v / Math.hypot(...along))).join(', ')})`; // the way the swell runs
@@ -102,6 +104,7 @@ export const shared = {
   ...waveUniforms, // the waves from nuclear blasts
   ...nearUniforms(), // light from fires, flashes and lamps (nearlight.js)
   ...seaLightUniforms(), // the light under water (sealight.js)
+  ...stillUniforms(), // where ice keeps the sea from moving (ice.js)
   ...driftUniforms(), // the boats that stir the water (drift.js)
   ...groundUniforms(), // the sea floor (ground.js)
   ...mirrorUniforms(), // the ships mirrored in the sea (mirror.js)
@@ -339,9 +342,9 @@ export function createOcean() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared,
     vertexShader: /* glsl */ `
-      varying vec3 vW; varying vec2 vP; ${SURFACE_GLSL}
+      varying vec3 vW; varying vec2 vP; varying float vMoves; ${SURFACE_GLSL}
       void main() {
-        vec2 p = (modelMatrix * vec4(position, 1.0)).xz; vP = p; vW = surface(p, 1.0 - smoothstep(500.0, 2600.0, length(position.xz)));
+        vec2 p = (modelMatrix * vec4(position, 1.0)).xz; vP = p; vW = surface(p, 1.0 - smoothstep(500.0, 2600.0, length(position.xz))); vMoves = uStill.w > 0.5 ? still(p) : 1.0;
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -350,7 +353,7 @@ export function createOcean() {
       #else
         #define BLAST(x) (x)
       #endif
-      varying vec3 vW; varying vec2 vP;
+      varying vec3 vW; varying vec2 vP; varying float vMoves;
       uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp, uBent; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
@@ -368,7 +371,7 @@ export function createOcean() {
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}
-        float surf = 0.0, solid = 0.0; vec3 foamy = vec3(0.86, 0.92, 0.95);
+        g *= vMoves; crest *= vMoves; float surf = 0.0, solid = 0.0; vec3 foamy = vec3(0.86, 0.92, 0.95);
         if (BLAST(uWaves > 0)) { // the waves of nuclear blasts (waves.js), all of them in one map. Foam follows whichever is the stronger there, and where two are alike it loses its direction
           float t = uSeaSpan.z; vec4 M = swell(p), Ma = swell(p + vec2(t, 0.0)), Mb = swell(p - vec2(t, 0.0)), Mc = swell(p + vec2(0.0, t)), Md = swell(p - vec2(0.0, t)), C = crests(p);
           vec2 rise = vec2(Ma.x - Mb.x, Mc.x - Md.x) / max(vec2(2.0 * t + Ma.y - Mb.y, 2.0 * t + Mc.z - Md.z), 0.4 * t); float lift = clamp(M.w, 0.0, 1.2), high = max(M.x - M.w * ${GREAT.high.toFixed(1)}, 0.0);

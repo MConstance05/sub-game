@@ -28,38 +28,42 @@ function nearest(u, v, s1, s2, out) {
 
 // spec (layouts.js): seed, floe: metres across; thin, old: shares of floes that are new or old ice; leads, ridges: shares of seams that stand open or are pressed up;
 // deepest: of a keel; edge; bergs: [x, z, radius, draft, height, longer than wide, turn], x and z in shares of half the map
-export function makeIce(spec, half) {
-  const { seed, floe } = spec, n = Math.round((2 * half) / CELL) + 1, m = Math.ceil((n - 1) / COARSE) + 1, draft = new Float32Array(n * n), top = new Float32Array(n * n), kind = new Uint8Array(n * n), pack = new Uint8Array(m * m);
-  const close = closeness(spec.edge, half), F = {}, G = {}; let deepest = 0;
-  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) pack[j * m + i] = Math.round(255 * close(i * CELL * COARSE - half, j * CELL * COARSE - half));
-  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
-    const x = a * CELL - half, z = b * CELL - half, c = b * n + a, much = close(x, z); if (much <= 0) continue; let d = 0, t = 0, k = OPEN;
-    const wx = x + 70 * noise2(x / 260, z / 260, seed) + 22 * noise2(x / 70, z / 70, seed + 1), wz = z + 70 * noise2(x / 260, z / 260, seed + 2) + 22 * noise2(x / 70, z / 70, seed + 3);
-    nearest(wx / floe, wz / floe, seed + 8, seed + 9, F); const gap = F.gap * floe, lo = Math.min(F.a, F.b), hi = Math.max(F.a, F.b), pair = hash(lo, hi, seed + 12), strong = hash(lo, hi, seed + 13), age = hash(F.i, F.j, seed + 5), own = hash(F.i, F.j, seed + 6);
-    k = age < spec.thin ? THIN : age < spec.thin + spec.old ? OLD : YOUNG; d = 0.9 * (k === THIN ? 0.25 + 0.55 * own : k === YOUNG ? 1.1 + 0.7 * own : 2.4 + own); t = d * 0.11;
-    if (pair < spec.leads) { // a lead, open or under new ice
-      if (gap < (14 + 46 * strong) * (0.6 + 0.8 * noise2(x / 300, z / 300, seed + 20))) { const fresh = hash(lo, hi, seed + 14) < 0.55; k = fresh ? THIN : OPEN; d = fresh ? 0.3 + 0.35 * strong : 0; t = fresh ? 0.04 : 0; }
-    } else if (pair < spec.leads + spec.ridges) { // two floes pressed together: a keel below, and a ridge a good four times lower above
-      const keel = Math.min(spec.deepest, 5 - 6.6 * Math.log(1 - 0.985 * strong)) * (0.72 + 0.5 * noise2(x / 95, z / 95, seed + 21)), r = 1 - gap / (keel * 2.1);
-      if (r > 0) { d = Math.max(d, d + Math.max(0, keel - d) * soft(r * 1.15)); const sail = keel / 4.4, rs = 1 - gap / (sail * 3.2 + 2); if (rs > 0) t += sail * soft(rs); }
+export function iceShape(spec, half) {
+  const { seed, floe } = spec, close = closeness(spec.edge, half), F = {}, G = {}, bergs = spec.bergs.map(([bx, bz, r, deep, high, long, turn]) => ({ cx: bx * half, cz: bz * half, r, R: r * 1.9, deep, high, long, co: Math.cos(turn), si: Math.sin(turn) }));
+  // What is at a place, put into `o`: d how deep, t how high, k what it is. The same whatever net asks for it, so a picture can look closer than the host does (view/ice.js)
+  const at = (x, z, o) => {
+    const much = close(x, z); let d = 0, t = 0, k = OPEN;
+    if (much > 0) {
+      const wx = x + 70 * noise2(x / 260, z / 260, seed) + 22 * noise2(x / 70, z / 70, seed + 1), wz = z + 70 * noise2(x / 260, z / 260, seed + 2) + 22 * noise2(x / 70, z / 70, seed + 3);
+      nearest(wx / floe, wz / floe, seed + 8, seed + 9, F); const gap = F.gap * floe, lo = Math.min(F.a, F.b), hi = Math.max(F.a, F.b), pair = hash(lo, hi, seed + 12), strong = hash(lo, hi, seed + 13), age = hash(F.i, F.j, seed + 5), own = hash(F.i, F.j, seed + 6);
+      k = age < spec.thin ? THIN : age < spec.thin + spec.old ? OLD : YOUNG; d = 0.9 * (k === THIN ? 0.25 + 0.55 * own : k === YOUNG ? 1.1 + 0.7 * own : 2.4 + own); t = d * 0.11;
+      if (pair < spec.leads) { // a lead, open or under new ice
+        if (gap < (14 + 46 * strong) * (0.6 + 0.8 * noise2(x / 300, z / 300, seed + 20))) { const fresh = hash(lo, hi, seed + 14) < 0.55; k = fresh ? THIN : OPEN; d = fresh ? 0.3 + 0.35 * strong : 0; t = fresh ? 0.04 : 0; }
+      } else if (pair < spec.leads + spec.ridges) { // two floes pressed together: a keel below, and a ridge a good four times lower above
+        const keel = Math.min(spec.deepest, 5 - 6.6 * Math.log(1 - 0.985 * strong)) * (0.72 + 0.5 * noise2(x / 95, z / 95, seed + 21)), r = 1 - gap / (keel * 2.1);
+        if (r > 0) { d = Math.max(d, d + Math.max(0, keel - d) * soft(r * 1.15)); const sail = keel / 4.4, rs = 1 - gap / (sail * 3.2 + 2); if (rs > 0) t += sail * soft(rs); }
+      }
+      if (k >= YOUNG) { const q = (ridged(wx / 230, wz / 230, seed + 30, 2) - 0.64) / 0.07; if (q > 0) { const e = (4.5 + 11 * (0.5 + 0.5 * noise2(x / 130, z / 130, seed + 33))) * soft(q) * (k === OLD ? 1.25 : 0.8); d += e; t += e / 5; } } // older ridges inside a floe
+      if (much < 1) { // towards the sea it is broken up, smaller and further apart
+        const size = much < 0.22 ? 17 : much < 0.5 ? 34 : much < 0.78 ? 62 : 110, room = nearest(x / size, z / size, seed + 41, seed + 42, G).gap * size;
+        if (room < 1.5 + 22 * (1 - much) ** 1.5 || noise2(x / 420, z / 420, seed + 44) * 0.5 + 0.5 > 0.18 + much * 1.15) { d = t = 0; k = OPEN; } else d = Math.min(d, 2.5 + 9 * much);
+      }
     }
-    if (k >= YOUNG) { const q = (ridged(wx / 230, wz / 230, seed + 30, 2) - 0.64) / 0.07; if (q > 0) { const e = (4.5 + 11 * (0.5 + 0.5 * noise2(x / 130, z / 130, seed + 33))) * soft(q) * (k === OLD ? 1.25 : 0.8); d += e; t += e / 5; } } // older ridges inside a floe
-    if (much < 1) { // towards the sea it is broken up, smaller and further apart
-      const size = much < 0.22 ? 17 : much < 0.5 ? 34 : much < 0.78 ? 62 : 110, room = nearest(x / size, z / size, seed + 41, seed + 42, G).gap * size;
-      if (room < 1.5 + 22 * (1 - much) ** 1.5 || noise2(x / 420, z / 420, seed + 44) * 0.5 + 0.5 > 0.18 + much * 1.15) { d = t = 0; k = OPEN; } else d = Math.min(d, 2.5 + 9 * much);
-    }
-    draft[c] = d; top[c] = t; kind[c] = k; if (d > deepest) deepest = d;
-  }
-  for (const [bx, bz, r, deep, high, long, turn] of spec.bergs) { // each only over its own square
-    const cx = bx * half, cz = bz * half, R = r * 1.9, co = Math.cos(turn), si = Math.sin(turn), at = (v) => clamp(Math.round((v + half) / CELL), 0, n - 1);
-    for (let b = at(cz - R); b <= at(cz + R); b++) for (let a = at(cx - R); a <= at(cx + R); a++) {
-      const x = a * CELL - half, z = b * CELL - half, ex = x - cx, ez = z - cz, c = b * n + a;
+    for (const { cx, cz, r, R, deep, high, long, co, si } of bergs) {
+      const ex = x - cx, ez = z - cz; if (ex > R || ex < -R || ez > R || ez < -R) continue;
       const q = (Math.hypot((ex * co + ez * si) / long, (-ex * si + ez * co) * Math.sqrt(long)) / r) * (1 + 0.24 * fbm(x / (r * 0.9), z / (r * 0.9), seed + 50, 3) + 0.17 * (ridged(x / (r * 0.42), z / (r * 0.42), seed + 52, 3) - 0.5)); if (q >= 1) continue;
-      const e = deep * (0.72 + 0.28 * soft((1 - q) * 1.6)) * (0.3 * soft((1 - q) * 14) + 0.7 * soft((0.97 - q) * 3.1)); if (e <= draft[c]) continue;
-      draft[c] = e; kind[c] = BERG; top[c] = q < 0.82 ? high * (0.72 + 0.45 * ridged(x / (r * 0.8), z / (r * 0.8), seed + 51, 3)) * soft((0.84 - q) * 9) : 0.2; if (e > deepest) deepest = e;
+      const e = deep * (0.72 + 0.28 * soft((1 - q) * 1.6)) * (0.3 * soft((1 - q) * 14) + 0.7 * soft((0.97 - q) * 3.1)); if (e <= d) continue;
+      d = e; k = BERG; t = q < 0.82 ? high * (0.72 + 0.45 * ridged(x / (r * 0.8), z / (r * 0.8), seed + 51, 3)) * soft((0.84 - q) * 9) : 0.2;
     }
-  }
-  return { n, half, draft, top, kind, pack, m, deepest };
+    o.d = d; o.t = t; o.k = k;
+  };
+  return { at, close };
+}
+export function makeIce(spec, half) {
+  const n = Math.round((2 * half) / CELL) + 1, m = Math.ceil((n - 1) / COARSE) + 1, draft = new Float32Array(n * n), top = new Float32Array(n * n), kind = new Uint8Array(n * n), pack = new Uint8Array(m * m), { at, close } = iceShape(spec, half), o = {}; let deepest = 0;
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) pack[j * m + i] = Math.round(255 * close(i * CELL * COARSE - half, j * CELL * COARSE - half));
+  for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const c = b * n + a; at(a * CELL - half, b * CELL - half, o); draft[c] = o.d; top[c] = o.t; kind[c] = o.k; if (o.d > deepest) deepest = o.d; }
+  return { n, half, draft, top, kind, pack, m, deepest, spec };
 }
 
 // Is this place within the opening? It is as long as `l` and as wide as `w`, with round ends. `more`: metres beyond its edge that still count

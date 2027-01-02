@@ -70,7 +70,7 @@ export function createSonar(scene, terrain, rocks) {
       for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
         const c = c0 + j * WIDE + i; if (c < 0 || c >= head.length) continue;
         for (let k = head[c], after; k >= 0; k = after) {
-          after = link[k];
+          after = link[k]; if (Math.abs(pos.getY(k) - y) > 30 && (y > -30 || pos.getY(k) > -30) && terrain.ice) continue; // the ice above, or the ground below it
           if (again[k] === scan.id) lit = true;
           if (from[k] === scan.id) { if (lie.getZ(k) < spread * 0.7) lit = true; continue; }
           if (lie.getZ(k) <= spread * 1.15 && wear.value - info.getZ(k) < 1) { info.setXYZ(k, born, bright, wear.value); lasting = wear.value; from[k] = again[k] = scan.id; lit = true; } else { info.setX(k, -1e6); info.setZ(k, -1); forget(k); }
@@ -115,7 +115,7 @@ export function createSonar(scene, terrain, rocks) {
     // Start a wave. The work is spread out: each frame draws only what the wave has just reached.
     scan(x, y, z, range = 1300, strength = 1, linger = true, hulls) {
       if (scans.length > 3) scans.shift();
-      scans.push({ id: ++ids, hulls: outline(hulls), linger, x, y, z, range, strength, r: 7, t0: shared.uTime.value, high: new Float32Array(BINS).fill(-1e9), lastY: new Float32Array(BINS).fill(NaN), lastR: 7,
+      scans.push({ id: ++ids, hulls: outline(hulls), linger, x, y, z, range, strength, r: 7, t0: shared.uTime.value, high: new Float32Array(BINS).fill(-1e9), lastY: new Float32Array(BINS).fill(NaN), roof: new Float32Array(BINS).fill(1e9), iceY: new Float32Array(BINS).fill(NaN), lastR: 7,
         rocks: rocks.filter((k) => Math.hypot(k[0] - x, k[2] - z) < Math.min(range, 800)).sort((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)) });
     },
     // `haste` is the boat's speed from 0 to 1: moving wears the points away
@@ -131,6 +131,9 @@ export function createSonar(scene, terrain, rocks) {
           for (let j = 0; j < n; j++) {
             const a = ((j + (Math.random() - 0.5) * 0.4 + (turn % 1)) / n) * 6.28319, q = r + (Math.random() - 0.5) * step * 0.5;
             const px = s.x + Math.sin(a) * q, pz = s.z - Math.cos(a) * q, h = terrain.heightAt(px, pz), bin = Math.floor((((a / 6.28319) % 1) + 1) % 1 * BINS);
+            if (terrain.ice && s.y < -8) { // and the underside of the ice, which hides what is behind its keels too
+              const d = terrain.ice.draftAt(px, pz), fall = (-d - s.y) / q, was = s.iceY[bin]; s.iceY[bin] = d; if (d > 0.1 && fall <= s.roof[bin] + 0.004) { s.roof[bin] = Math.min(s.roof[bin], fall); if (!s.hulls.length || !hidden(s, px, -d, pz)) { const slope = was === was ? (d - was) / Math.max(0.5, r - s.lastR) : 0, face = (slope + (-d - s.y) / q) / Math.sqrt(1 + slope * slope); put(s, px, -d - 0.35, pz, born, fade * Math.min(1.15, 0.28 + 0.95 * Math.max(0, face)) * (0.4 + Math.random() * 0.7), clamp(-(terrain.ice.draftAt(px + 3, pz) - d) / 3, -5, 5), clamp(-(terrain.ice.draftAt(px, pz + 3) - d) / 3, -5, 5), Math.max(gap, step, (r * 6.283) / n) * 0.95); } }
+            }
             const rise = (h - s.y) / q, before = s.lastY[bin];
             s.lastY[bin] = h;
             if (rise < s.high[bin] - 0.004) continue; // behind a ridge: no echo

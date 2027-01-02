@@ -9,6 +9,7 @@ import { lightRange, sheetsAt, lands, passTime } from '../sim/orbital.js';
 import { icons } from './icons.js';
 import { hyperTime } from '../sim/hyper.js';
 import { drawDepth, tagDepth } from './burstdepth.js';
+import { chartIce, markIce, wayUp, overhead } from './icemap.js';
 import { drawMeter, reading } from './depthmeter.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -48,6 +49,7 @@ export class Hud {
       <div class="ship panel"><div class="air">${AIR.map(([id, key, name]) => `<div class="slot" data-w="${id}" title="${name}"><i class="cool"></i>${icons[id]}<kbd>${key}</kbd><em></em><b class="auto"></b></div>`).join('')}</div>
         <div class="systems" data-r="systems">${[...SYSTEMS, 'flood'].map((s) => `<span data-s="${s}" title="${s}">${icons[s]}</span>`).join('')}<span class="cover" data-r="cover" title="Hidden by terrain">${icons.cover}</span></div>
         <div class="hullrow">${icons.sub}<div><div class="hullbar"><i data-r="hull"></i></div><span class="hullnum" data-r="hullnum"></span></div></div>
+        <div class="iceline" data-r="ice" hidden><span></span><i></i></div>
         <div class="helm">
           <div class="telegraph" data-r="telegraph">${[...THROTTLES].reverse().map((t) => `<span>${t.name}</span>`).join('')}</div>
           <div class="read">
@@ -110,7 +112,7 @@ export class Hud {
         img.data[(j * n + i) * 4 + 3] = 255;
       }
     }
-    g.putImageData(img, 0, 0);
+    g.putImageData(img, 0, 0); if (terrain.ice) chartIce(g, terrain.ice, n);
     return c;
   }
 
@@ -169,8 +171,9 @@ export class Hud {
     const most = me.qo ? QUIET.throttle : me.ao || me.ar > 0 ? ARRAY.throttle : 9;
     const lever = Math.min(me.thr, most); if (this.last.lever !== lever || this.last.most !== most) { this.last.lever = lever; this.last.most = most; this.tele.forEach((e, i) => { e.classList.toggle('on', i === lever); e.classList.toggle('off', i > most); }); }
     SYSTEMS.forEach((k, i) => { const v = me.sys[i]; this.mark(this.sys[k], v > 0 ? 'bad' : '', v > 0 ? 1 - v / SYSTEM_REPAIR : 1); });
-    this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); const low = !!(me.cv & 4); if (this.last.low !== low) { this.last.low = low; r.cover.title = low ? 'Hidden by terrain, and torpedoes will pass you by' : 'Hidden by terrain'; }
+    this.set(r.cover, 'class', me.cv ? (me.cv & 4 ? 'cover on low' : 'cover on') : 'cover'); const low = me.cv & 12; if (this.last.low !== low) { this.last.low = low; r.cover.title = low & 4 ? 'Hidden by terrain, and torpedoes will pass you by' : low ? 'Hidden from sonar pings by the ice above you' : 'Hidden by terrain'; }
     this.mark(this.sys.flood, me.fl > 0 ? 'bad flash' : '');
+    const ice = overhead(me, terrain.ice), line = ice ? `${ice.cls}|${ice.text}|${ice.k}` : ''; if (this.last.ice !== line) { this.last.ice = line; r.ice.hidden = !ice; if (ice) { r.ice.className = `iceline ${ice.cls}`; r.ice.firstElementChild.innerHTML = ice.text; r.ice.lastElementChild.style.width = `${ice.k * 100}%`; } }
 
     const ready = me.tubes.filter((q) => q === 0).length, facts = factsFrom(me, this.offs), can = { anti: !noAnti(facts), sam: !noSam(facts), pod: !noPod(facts) }; // the same rules as on the host (sim/orders.js)
     const { buoy, plane, heli, jet, enemyAir } = air;
@@ -315,6 +318,7 @@ export class Hud {
     const X = (x) => (x - mid.x) * s + w / 2, Y = (z) => (z - mid.z) * s + w / 2, side = R * 2 * s;
     g.clearRect(0, 0, w, w); g.drawImage(this.chart, X(-R), Y(-R), side, side);
     if (survey) g.drawImage(survey, X(-R), Y(-R), side, side); // the floor your SeaScan has charted
+    if (this.terrain.ice) { if (me?.alive && now - (this.wayAt ?? -1e9) > 2000) { this.wayAt = now; this.way = wayUp(this.terrain.ice, me, state?.ic); } markIce(g, { X, Y, s, big: this.bigMap, font: FONT }, state?.ic, me?.alive ? this.way : null); }
     drawGrid(g, { X, Y, s, w, big: this.bigMap, font: FONT });
     g.strokeStyle = 'rgba(255,90,69,0.55)'; g.beginPath(); g.arc(X(0), Y(0), WORLD.battleRadius * s, 0, 7); g.stroke();
 

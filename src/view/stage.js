@@ -22,6 +22,7 @@ import { flyHyper, createShocks, hyperView } from './hyper.js';
 import { flyMissile, flyRocket, flyDart, flyRound, startRounds, flyHellfire, flyVolleys, dropVolleys, lights } from './missileflight.js';
 import { createNeedle } from './needle.js';
 import { createNukeTorp } from './nuketorp.js';
+import { createIce } from './ice.js';
 import { createWaterline } from './waterline.js';
 import { createClosing } from './closing.js';
 import { createSubSea } from './subsea.js';
@@ -117,6 +118,7 @@ export class Stage {
     await step(0.25, 'Raising the islands');
     const seabed = (this.seabed = createSeabed(terrain));
     this.scene.add(seabed);
+    this.ice = createIce(this); this.ice.remake();
     await step(0.6, 'Building the submarines');
     await boat; await whales; await fish; this.fish = createFish(this);
     this.sonar = createSonar(this.scene, terrain, seabed.userData.rocks);
@@ -173,7 +175,7 @@ export class Stage {
   }
 
   // The terrain is another map now: everything made from it is made again
-  newMap() { useTerrain(this.terrain); this.seabed.userData.remake(); this.silt.clear(); this.clear(); }
+  newMap() { useTerrain(this.terrain); this.ice.remake(); this.seabed.userData.remake(); this.silt.clear(); this.clear(); }
   discard(o) { this.scene.remove(o); o.userData.dispose?.(); if (o.isPoints) o.geometry.dispose(); }
   clear() {
     this.blasts = new Set(); clearNear(); clearMirror(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
@@ -947,7 +949,7 @@ export class Stage {
     if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, Math.min(1, lit.age * 0.6)); shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
-    this.fish.update(dt); this.light(); this.deepNuke.update(dt, this.camera, this.under, this.onDeep); this.catchUp(state?.nb, state?.now);
+    this.ice.update(dt, this.camera, state?.ic); this.fish.update(dt); this.light(); this.deepNuke.update(dt, this.camera, this.under, this.onDeep); this.catchUp(state?.nb, state?.now);
     this.orbital.update(dt, state?.ob, state?.now ?? 0, this.time, this.camera, this.under, { low: 0.3, medium: 0.65, high: 1 }[this.quality] ?? 0.65, fx.blaze(), this.night, state?.jm, state?.ml);
     this.torches.update(dt, this.camera, this.under, (x, z) => waveHeight(x, z, this.time));
     this.tracers.update(dt, this.camera);
@@ -1148,7 +1150,7 @@ export class Stage {
     want = side > 0 ? Math.max(want, 2.8) : Math.min(want, -2.8);
     if (this.side && (side !== this.side || asked !== this.asked)) { this.slipFrom = this.height; this.slipT = 0; this.slipFor = 1.4 + Math.min(0.8, Math.abs(this.height - want) * 0.025); }
     if (!this.side) this.slipT = 1;
-    this.side = side; this.asked = asked;
+    want = this.ice.keep(cam.position, want, dt); this.side = side; this.asked = asked;
     if (this.slipT < 1) { // moving evenly in the root of the height, so it slows as the waterline goes past
       this.slipT = Math.min(1, this.slipT + dt / this.slipFor);
       const root = (h) => Math.sign(h) * Math.sqrt(Math.abs(h)), k = this.slipT * this.slipT * (3 - 2 * this.slipT), u = root(this.slipFrom) * (1 - k) + root(want) * k;
@@ -1197,20 +1199,21 @@ export class Stage {
       if (under) for (const u of [shared.uFog.value, shared.uUp.value]) { const warm = 0.5 * (1 - k), of = (i) => 0.12 + 0.88 * (day.level + (day.air[i] - day.level) * warm); u.r *= of(0); u.g *= of(1); u.b *= of(2); } // the warm colours of the evening do not get far down
       else { shared.uFog.value.setRGB(...day.hor, THREE.LinearSRGBColorSpace); shared.uUp.value.setRGB(...day.mid, THREE.LinearSRGBColorSpace); }
     }
+    const roof = under ? this.ice.dim : 1; if (roof < 1) { shared.uFog.value.multiplyScalar(roof); shared.uUp.value.multiplyScalar(roof); } // ice overhead keeps daylight out
     shared.uAir.value.set(...(under ? [1, 1, 1] : day.air)); this.sun.position.copy(SUN);
     // three.js mixes fog in after colour conversion, so hand it the matching linear colour
     this.scene.fog.color.copy(shared.uFog.value).convertSRGBToLinear();
     const density = under ? (0.0029 + 0.0007 * k) / clear : 0.00024;
     this.scene.fog.density = shared.uFogDensity.value = density;
-    this.sun.intensity = under ? 6.5 * light : day.power;
+    this.sun.intensity = under ? 6.5 * light * roof * roof : day.power;
     this.sun.color.setRGB(...day.sun, THREE.LinearSRGBColorSpace);
-    this.sky.intensity = under ? (1.95 - 0.1 * light) * (0.35 + 0.65 * dim) : day.amb;
+    this.sky.intensity = under ? (1.95 - 0.1 * light) * (0.35 + 0.65 * dim) * roof : day.amb;
     this.sky.color.set(under ? 0x6cc3d4 : 0xbfd8ee);
     this.sky.groundColor.set(under ? 0x235a6c : 0x3a4238);
     if (!under && !day.fixed) { const c = this.sky.color; c.r *= day.air[0]; c.g *= day.air[1]; c.b *= day.air[2]; this.sky.groundColor.multiplyScalar(dim); }
     this.scene.environmentIntensity = under ? 0.03 + 0.25 * light : 0.4 * (0.2 + 0.8 * dim);
     this.renderer.toneMappingExposure = 1.05;
-    this.ocean.position.set(c.x, 0, c.z);
+    this.ocean.position.set(c.x, 0, c.z); this.ice.lay(this.camera, under);
     this.snow.visible = under; this.snow.userData.quality(this.quality);
     this.seabed.userData.looks(this.camera.getWorldDirection(this.tmpLook ??= new THREE.Vector3())); this.seabed.userData.show(under, c, this.quality);
     this.sonar.show(under); this.survey.show(under); this.echoes.show(under);
@@ -1264,7 +1267,7 @@ export class Stage {
       this.effects.emit('bubble', c.x + Math.sin(a) * d, c.y - 3 + R() * 3.5, c.z - Math.cos(a) * d, (R() - 0.5) * 1.5, 0.5 + R(), (R() - 0.5) * 1.5, 0.04 + R() * 0.12, 0.8 + R() * 1.3, 0.1, 0.55);
     }
   }
-  render() { if (this.bare) { this.bare(); return; } this.wakes.lay(this.camera, this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360)), this.time); drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.light(false); const c = this.camera.position, under = c.y < waveHeight(c.x, c.z, this.time) + 3; /* with the glass half under too */ if (this.under || (under && !shared.uShadeOn.value)) shadeBelow(this.renderer, shared.uBent.value, this.objects.values(), this.seabed, daylight(shared.uEye.value.y) * this.sunny * this.openSky); drawSeaLight(this.renderer, this.camera, this.quality, { clear: this.openSky, sun: this.sunny, under, hue: this.sun.color, floor: this.terrain.heightAt(shared.uEye.value.x, shared.uEye.value.z) }); drawMirror(this.renderer, this.scene, this.camera, this.time, this.quality); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
+  render() { if (this.bare) { this.bare(); return; } this.wakes.lay(this.camera, this.renderer.domElement.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360)), this.time); drawWaves(this.renderer, this.time, this.quality === 'low' ? 0.6 : 1); this.ocean.userData.choose(); this.light(false); const c = this.camera.position, under = c.y < waveHeight(c.x, c.z, this.time) + 3; /* with the glass half under too */ if (this.under || (under && !shared.uShadeOn.value)) shadeBelow(this.renderer, shared.uBent.value, this.objects.values(), this.seabed, daylight(shared.uEye.value.y) * this.sunny * this.openSky); drawSeaLight(this.renderer, this.camera, this.quality, { clear: this.openSky, sun: this.sunny * (under ? this.ice.sky : 1), under, hue: this.sun.color, floor: this.terrain.heightAt(shared.uEye.value.x, shared.uEye.value.z) }); drawMirror(this.renderer, this.scene, this.camera, this.time, this.quality); this.waterline.render(this.scene, this.camera, this.time, (under) => this.light(under)); this.deepNuke.post(this.renderer, this.camera, this.under, this.chase?.dp ? 0.25 : 1); }
 
   // World position to screen pixels; `behind` is true when it is out of view
   project(x, y, z, out = {}) {

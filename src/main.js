@@ -40,6 +40,7 @@ import { createGuide } from './ui/guide.js';
 import { createJetFlight, eitherFlight, JETWHY } from './jetfly.js';
 import { KINDS as JETLOADS } from './sim/jetaim.js';
 import { jetEvent } from './jetnews.js';
+import { iceEvent } from './icenews.js';
 import { deckEvent } from './decknews.js';
 import { carrierEvent } from './carriernews.js';
 import { createJetBooms } from './jetboom.js';
@@ -626,6 +627,7 @@ function happen(e) {
   const fx = stage.effects;
   const mine = e.own === meId;
   if (deckEvent(e, { sound, hud })) return; // decknews.js
+  if (iceEvent(e, { stage, sound, hud, bearingText })) return; // icenews.js
   if (jetEvent(e, mine, { stage, sound, hud, refuse, who, meId, bearingText, why: JETWHY, latest: interp.latest })) return; // jetnews.js
   if (!(e = stage.aboard(e))) return;
   if (carrierEvent(e, mine, { stage, sound, hud, who })) return; // carriernews.js
@@ -903,7 +905,7 @@ const HOLDS = ['canisters', 'anti-air missiles', 'missile defence', 'close-in gu
 const act = (a, extra) => eyes.id ? undefined : session?.send({ t: 'act', a, ...extra });
 const refuse = (text) => { sound.denied(); hud.note(text, 'ribbons', 2500, 'bad'); };
 // Whether something may be fired is asked of the same rules as the host uses (sim/orders.js). Here are only the words for each reason
-const facts = (me) => factsFrom(me, round.off), stops = (no, words) => { if (no) refuse(words[no] ?? 'Switched off in this match'); return !!no; };
+const facts = (me) => factsFrom(me, round.off), stops = (no, words) => { if (no) refuse(words[no] ?? (no === 'ice' ? 'Not through the ice. Find or make an opening first' : 'Switched off in this match')); return !!no; };
 
 // With no target locked: where to point so that a torpedo fired by hand meets the best detected enemy
 function handAim(me) {

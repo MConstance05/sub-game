@@ -88,7 +88,7 @@ export class Interpolator {
     if (a.me?.fy && me && !me.fy && b.ac?.some((q) => q.i === a.me.fy && q.ht > at)) me = { ...a.me, ...me }; // you have it until you see it hit
     const tr = blendList(a.tr ?? [], b.tr ?? [], 'i', t);
     return {
-      now: at, who: b.who, pr: b.pr, nb: b.nb, ...(b.ob && { ob: a.ob ? blend(a.ob, b.ob, t) : b.ob }), me,
+      now: at, who: b.who, pr: b.pr, nb: b.nb, ic: b.ic ? blendList(a.ic ?? [], b.ic, 'i', t) : undefined, ...(b.ob && { ob: a.ob ? blend(a.ob, b.ob, t) : b.ob }), me,
       c: blendList(a.c, b.c, 'k', t), tp: blendList(a.tp, b.tp, 'i', t), ml: flights(a.ml, b.ml, t), an: flights(a.an, b.an, t), rk: blendList(a.rk ?? [], b.rk ?? [], 'i', t), dc: blendList(a.dc, b.dc, 'i', t), sd: blendList(a.sd, b.sd, 'i', t), tr, by: blendList(a.by ?? [], b.by ?? [], 'i', t), ac: blendAir(a, b, t, tr), sa: flights(a.sa ?? [], b.sa ?? [], t), ch: blendList(a.ch ?? [], b.ch ?? [], 'i', t), hf: flights(a.hf ?? [], b.hf ?? [], t), jm: flights(a.jm ?? [], b.jm ?? [], t), jb: blendList(a.jb ?? [], b.jb ?? [], 'i', t), bt: blendList(a.bt ?? [], b.bt ?? [], 'i', t), mn: blendList(a.mn, b.mn, 'i', t),
     };
   }
