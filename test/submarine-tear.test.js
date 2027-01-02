@@ -75,3 +75,11 @@ test('each weapon tears in its own way, and everybody is told which it was', asy
   assert.equal(seen.size, Object.keys(WAYS).length); for (const cause of Object.keys(WEAPON)) assert.ok(WAYS[wayOf(cause)], cause);
   const l = holesOf({ dm: { h: [[1, 'cruise', -31, 1.25, 0.4, 1, 'l'], [2, 'cruise', -31, 1.25, 0.4, 1, 'l', 0, 'm'], [3, 'cruise', -31, 1.25, 0.4, 1, 'l', 'command', 'n']] } }); assert.deepEqual(l.map((h) => [h.wall, h.by]), [[null, 'h'], [null, 'm'], ['command', 'n']]); assert.ok(tearOf({ ...H(1, 0.4), by: 'constructor' }, R).reach > 0);
 });
+
+test('the torn end of a broken boat is the same for everybody, belongs to its piece and stays within its size', async () => {
+  const { BACK, stump } = await import('../src/dev/damage/stump.js'); const { radiusAt } = await import('../src/boats/shape.js'), next = (await import('../src/dev/boats/next.js')).default;
+  for (const [z, s] of [[-34, 1], [-2, 1], [-2, -1], [30, -1], [46, 1]]) {
+    const a = stump(z, s), b = stump(z, s); assert.deepEqual(a.position, b.position); assert.ok(a.index.length / 3 < 60000, `${a.index.length / 3} triangles at ${z}`); assert.ok(a.index.every((i) => i < a.position.length / 3));
+    for (let i = 0; i < a.position.length; i += 3) { const [x, y, q] = a.position.subarray(i, i + 3), past = (q - z) * s; assert.ok(Number.isFinite(x + y + q)); assert.ok(past > -BACK - 1.6 && past < 5, `${past} m past the break`); assert.ok(Math.hypot(x, y) < radiusAt(next.hull, z) + 3.6); assert.ok((z - a.rest[i + 2]) * s > 4); }
+  }
+});
