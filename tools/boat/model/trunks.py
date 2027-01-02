@@ -11,28 +11,29 @@ import fin, lids
 WAYS = dict(fore=dict(z=-42.5, low=5.30, top=6.87, r=.92, neck=.61, room='ESCAPE TRUNK', word='FWD ESCAPE TRUNK'), aft=dict(z=29.2, low=5.17, top=6.87, r=.92, neck=.61, room='ESCAPE TRUNK', word='AFT ESCAPE TRUNK'), sail=dict(z=-18.9, low=5.47, top=7.95, r=.80, neck=.48, room='SAIL TRUNK', word='SAIL TRUNK')) # z of the middle; heights of the two hatches; radius of the chamber and of the upper way through
 CLEAR = dict(fore=.52, aft=.52, sail=.44); WALL, DARK, STEEL, LID, SEAT = 0xb9c0b4, 0x3b4246, K['steel'], 0xc3c8bd, 0x2a2d2f
 HINGE = .07 # how far behind the edge of a lid its hinge lies
+# The lower lids fold down and right back under the ceiling: FOLD where to (0 aft, -pi/2 to port: aft of the after trunk stand the launch tubes), DEEP how far under the collar the axis hangs, so that the open lid clears pipes and frames
+FOLD, DEEP, DOWN = dict(fore=0, aft=-np.pi / 2, sail=0), dict(fore=.16, aft=.16, sail=.25), -3.11; LID_BOLTS = np.arange(10) * np.pi / 5 + np.pi / 10
 
 def cut_round(m, x, z, r, y):
     """Takes away what was drawn so far inside an upright tube above y: lagging and frames where a hatch goes through. Its ragged edge belongs behind a ring"""
     n = 0
     for i, (P, F) in enumerate(zip(m.P, m.F)): c = P[F - n].mean(1); keep = (np.hypot(c[:, 0] - x, c[:, 2] - z) > r) | (c[:, 1] < y); m.F[i] = F[keep]; n += len(P)
-def lid(m, r, y, up, col=LID): # one half of a lid: up 1 is its upper side, -1 its lower one
-    p = [[0, .075], [r * .35, .07], [r * .72, .05], [r - .03, .022], [r, .016], [r, 0]]; prof = [[a, y + up * b] for a, b in p]; m.turned(prof[::-1] if up > 0 else prof, col, 'paint', 44, sharp=50)
-    m.turned([[r - .055, y + up * .0185], [r - .05, y + up * .030], [r - .03, y + up * .030], [r - .025, y + up * .0185]][::-1 if up > 0 else 1], SEAT, 'rubber', 44) if up < 0 else None
-def hinge(m, r, y, up): # two arms and the spring that carries most of the weight
-    for s in (-.16, .16): m.box(.05, .035, .24, STEEL, 'steel', r=.006, at=(s, y + up * .045, r - .04)); m.rod(.026, .05, STEEL, 'steel', 12, at=(s, y - .02, r + HINGE))
 def way_out(m, k, floor=2.9):
     """The hatch in the ceiling of a room, from below: instead of what was drawn there before. Call it after lining, frames and pipes"""
     w = WAYS[k]; r, y, z = CLEAR[k], w['low'], w['z']; out = r + .15; cut_round(m, 0, z, r + .08, y - .02)
+    side = 1 if k == 'aft' else -1 # where the small lamp hangs: not where the lid folds to
     with m.part(f'trunk.{k}'), m.push((0, 0, z)):
-        m.turned([[r, y - .02], [out, y - .02], [out + .012, y - .008], [out + .012, y + .72]], 0xb9a23a, 'paint', 48); m.turned([[r, y + .012], [r, y - .02]], STEEL, 'steel', 48)
-        for a in np.arange(16) * np.pi / 8 + .2: m.rod(.011, .016, STEEL, 'steel', 6, at=(np.cos(a) * (r + .085), y - .036, np.sin(a) * (r + .085)))
-        [m.pipe([[s * .17, y - .01, -r - .04], [s * .17, y - .17, -r - .03], [s * .07, y - .17, -r - .03]], .012, K['yellow'], 'steel', 7, bend=.03) for s in (-1, 1)]
-        with m.push((0, y + .10, out + .016)): m.box(.46, .07, .004, K['white'], 'plastic', r=.001); m.word(w['room'], .045, at=(0, 0, .003), ink=0x15181a)
-        with m.push((out - .05, y - .026, 0), ('x', np.pi / 2)): m.box(.09, .16, .006, K['white'], 'plastic', r=.001); m.word('SHUT', .018, at=(0, .05, .004), ink=0x1e5a33); m.word('BEFORE', .014, at=(0, .0, .004), ink=0x15181a); m.word('DIVING', .014, at=(0, -.04, .004), ink=0x15181a)
-        with m.push((-(out + .055), y + .03, 0)): m.box(.085, .05, .22, STEEL, 'paint', r=.008); m.push((0, -.0265, 0), ('x', np.pi / 2)); m.lamp('low', .05, .17, .8); m.pop() # a small lamp on the collar, red at night and from its own battery in an emergency: the way out is found from below
-        with m.mover(f'hatch.{k}.low', (0, y, r + HINGE), (1, 0, 0), turn=1.62): lids.under(m, r - .05, y + .004 + lids.SEAT, wheel=False, seed=5); hinge(m, r, y - .01, -1)
-        with m.mover(f'wheel.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low'): lids.turn(m, y + .004 + lids.SEAT)
+        m.turned([[r + .064, y - .02], [out, y - .02], [out + .012, y - .008], [out + .012, y + .72]], 0xb9a23a, 'paint', 56); m.turned([[r, y + .012], [r, y - .02]], STEEL, 'steel', 56)
+        for a in LID_BOLTS: m.rod(.010, .012, STEEL, 'steel', 6, at=(np.cos(a) * (r + .132), y - .026, np.sin(a) * (r + .132)))
+        [m.pipe([[s * .17, y - .01, -r - .122], [s * .17, y - .17, -r - .122], [s * .07, y - .17, -r - .122]], .012, K['yellow'], 'steel', 7, bend=.03) for s in (-1, 1)]
+        with m.push((0, y + .125, out + .016)): m.box(.46, .07, .004, K['white'], 'plastic', r=.001); m.word(w['room'], .045, at=(0, 0, .003), ink=0x15181a)
+        with m.push((0, y + .195, out + .016)): m.box(.30, .038, .004, K['white'], 'plastic', r=.001); m.word('SHUT BEFORE DIVING', .019, at=(0, 0, .003), ink=0x8a1f18)
+        with m.push((side * (out + .055), y + .03, 0)): m.box(.085, .05, .22, STEEL, 'paint', r=.008); m.push((0, -.0265, 0), ('x', np.pi / 2)); m.lamp('low', .05, .17, .8); m.pop() # a small lamp on the collar, red at night and from its own battery in an emergency: the way out is found from below
+        with m.push((0, 0, 0), ('y', FOLD[k])):
+            deep = DEEP[k] - .02; lids.drop_seat(m, r, y - .02, deep); turned = dict(turn=DOWN, lid=DOWN, up=[0, -1, 0]) # its upper side is lit as it looks when it has folded back
+            with m.mover(f'hatch.{k}.low', (0, y - DEEP[k], r + lids.AXIS), (1, 0, 0), **turned): lids.drop_under(m, r, y - .02, deep); lids.drop_top(m, r, y - .02)
+            with m.mover(f'dogs.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low', by=lids.LOOSE): lids.drop_dogs(m, r, y - .02)
+            with m.mover(f'wheel.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low'): lids.drop_wheel(m, r, y - .02)
         with m.mover(f'ladder.{k}', (0, 0, 0), (0, 1, 0), hidden=True): ladder(m, floor + .01, y + .18, -r + .07, feet=True)
 
 def chamber(boat, k):
@@ -40,7 +41,7 @@ def chamber(boat, k):
     w = WAYS[k]; r, n, y0, y1, z, c = w['r'], w['neck'], w['low'], w['top'], w['z'], CLEAR[k]; roof = y1 - .25 if k != 'sail' else y1 - .30; m = Room(cell=.09, seed=11); m.boat = boat; m.air = [[-r, y0 + .05, z - r], [r, roof, z + r]]; m.eye = [0, (y0 + roof) / 2, z]; H = roof - y0
     with m.part(f'trunk.{k}'), m.push((0, 0, z)):
         # floor round the lower hatch, wall, roof and neck, all seen from inside
-        m.turned([[r - .07, y0 + .03], [c + .07, y0 + .03], [c + .06, y0 + .055], [c, y0 + .055], [c, y0 + .004]], 0x59625f, 'paint', 64); m.turned([[r - .05, roof], [r, roof - .05], [r, y0 + .42]], WALL, 'paint', 64); m.turned([[r, y0 + .42], [r, y0 + .10], [r - .012, y0 + .062], [r - .036, y0 + .038], [r - .07, y0 + .03]], 0x87948a, 'paint', 64) # darker below the first hoop, and hollow at the foot: floor and wall have the same corners, or a black ring runs between them
+        m.turned([[r - .07, y0 + .03], [c + .07, y0 + .03], [c + .06, y0 + .055], [c, y0 + .055], [c, y0 - .02]], 0x59625f, 'paint', 64); m.turned([[r - .05, roof], [r, roof - .05], [r, y0 + .42]], WALL, 'paint', 64); m.turned([[r, y0 + .42], [r, y0 + .10], [r - .012, y0 + .062], [r - .036, y0 + .038], [r - .07, y0 + .03]], 0x87948a, 'paint', 64) # darker below the first hoop, and hollow at the foot: floor and wall have the same corners, or a black ring runs between them
         m.turned([[n, roof - .02], [n + .012, roof], [r - .05, roof]], WALL, 'paint', 56); over = y1 if k != 'sail' else y1 + lids.SEAT - .012; lids.neck(m, n, over, over - roof + .02) # the lid of a deck hatch lies deep, under the plate that is flush with the deck; the one in the sail on top of its neck
         for y in (y0 + .42, y0 + .92, *([y0 + 1.42] if k == 'sail' else [])): m.turned([[r, y + .035], [r - .045, y + .03], [r - .045, y - .03], [r, y - .035]], 0xa9b1a5, 'paint', 64); [m.turned([[r, y + q + .008], [r - .006, y + q + .004], [r - .006, y + q - .004], [r, y + q - .008]], 0xa9b1a5, 'paint', 64) for q in (-.043, .043)] # stiffening hoops and their welds
         for a in np.arange(5) * .9 + .6: m.rod(.022, .012, DARK, 'grille', 14, at=(np.cos(a) * (r - .14), y0 + .031, np.sin(a) * (r - .14))) # drains
@@ -68,9 +69,8 @@ def chamber(boat, k):
         deep = .13 if k != 'sail' else .085 # bag with the escape suits, strapped to the wall
         with at(-2.34, y0 + .67, deep / 2 + .012): m.soft(.30, .36, deep, 0xb5501c, 'cloth', 4, 9); [m.box(.028, .375, deep + .006, K['dark'], 'cloth', r=.006, at=(q, 0, 0)) for q in (-.085, .085)]; [m.box(.036, .03, .006, STEEL, 'steel', r=.002, at=(q, .03, deep / 2 + .005)) for q in (-.085, .085)]; m.box(.11, .045, .002, K['white'], 'plastic', r=.0006, at=(0, .09, deep / 2 + .002)); m.word('ESCAPE SUITS', .012, at=(0, .09, deep / 2 + .0035), ink=0x8a1f18)
         with at(3.02, y0 + .64, .06): lantern(m)
-        # Lower hatch from above, standing up towards the stern when it is open
-        with m.mover(f'hatch.{k}.low', (0, y0, c + HINGE), (1, 0, 0), turn=1.62): lid(m, c - .006, y0 + .008, 1, lids.DARK); hinge(m, c, y0 + .012, 1); lids.under(m, c - .05, y0 + .004 + lids.SEAT, seed=5); m.pipe([[-.13, y0 + .05, -c + .16], [-.13, y0 + .12, -c + .16], [.13, y0 + .12, -c + .16], [.13, y0 + .05, -c + .16]], .011, K['yellow'], 'steel', 8, bend=.03)
-        with m.mover(f'wheel.{k}.low', (0, y0, 0), (0, 1, 0), with_=f'hatch.{k}.low'), m.push((0, y0 + .125, 0)): wheel(m, .15, K['red'], 5)
+        # Lower hatch from above while it is shut. Once it moves, the one in the room below is the one that is seen (deck.js hides this)
+        with m.push((0, 0, 0), ('y', FOLD[k])), m.mover(f'hatch.{k}.low', (0, y0 - DEEP[k], c + lids.AXIS), (1, 0, 0), turn=DOWN): lids.drop_top(m, c, y0 - .02, .001)
         # Upper hatch from below
         back = n + HINGE if k == 'sail' else .692
         with m.mover(f'hatch.{k}.top', (0, y1, back), (1, 0, 0), turn=1.75): lids.under(m, n, over, wheel=False, seed=3 + int(k == 'aft'))
