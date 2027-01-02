@@ -23,6 +23,7 @@ for (const f of fs.readdirSync(dir).filter((f) => /^(?!hull).*\.bin$/.test(f))) 
   // Columns of 10 cm side by side become one block
   const blocks = []; for (const y of FLOORS) { const left = new Map([...columns].filter(([k]) => +k.split(' ')[0] === y).map(([k, v]) => [k.split(' ').slice(1).join(' '), v])); for (const k of [...left.keys()].sort((p, q) => { const [a, b] = p.split(' ').map(Number), [c, e] = q.split(' ').map(Number); return b - e || a - c; })) { if (!left.has(k)) continue; const [a, b] = k.split(' ').map(Number); let w = 1, l = 1; while (left.has(`${a + w} ${b}`)) w++; while ([...Array(w).keys()].every((i) => left.has(`${a + i} ${b + l}`))) l++; const e = [9, 0, 99, -99, 99, -99]; for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) { const g = `${a + i} ${b + j}`; left.get(g).forEach((v, m) => { e[m] = m % 2 ? Math.max(e[m], v) : Math.min(e[m], v); }); left.delete(g); }
       blocks.push([(e[2] + e[3]) / 2, y + (e[0] + e[1]) / 2, (e[4] + e[5]) / 2, e[3] - e[2] + 0.01, e[1] - e[0] + 0.02, e[5] - e[4] + 0.01].map((v) => +v.toFixed(3))); } }
+  if (name === 'bunks') blocks.splice(0, Infinity, ...blocks.filter((b) => Math.abs(b[1] + 0.352) > 0.02)); // the signs over the doors of the four toilets, 1.84 m up: who is taller ducks
   if (blocks.length) all[name] = blocks; console.log(name, blocks.length ? `${blocks.length} blocks, ${(columns.size / 100).toFixed(1)} m2` : 'clear');
 }
 if (write) {
