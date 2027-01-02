@@ -32,6 +32,7 @@ export function casualties({ list, ways, minds, away, take, keep = () => false, 
     if (p.still === 'deck') {
       if (u.stage === 'reels') { // a step or two back from it, before the legs give way
         if (u.steps && u.t < 0.5) { const [x, z] = u.from, l = Math.hypot(p.x - x, p.z - z) || 1, v = 1.5 * (1 - u.t / 0.5), nx = p.x + ((p.x - x) / l) * v * dt, nz = p.z + ((p.z - z) / l) * v * dt; if (ways.fits(nx, p.y, nz, true)) { f.vx = (nx - p.x) / dt; f.vz = (nz - p.z) / dt; p.x = nx; p.z = nz; } else f.vx = f.vz = 0; f.quick = true; f.stoop = 0.8; Object.assign(f, { x: p.x, y: p.y, z: p.z, h: p.h }); }
+        else if (u.steps && f.stepping && seen && u.t < 0.85) f.vx = f.vz = 0; // the foot that is in the air comes down first
         else { f.vx = f.vz = 0; p.v = 0; f.quick = false; f.stoop = 0; const r = (u.lies = room(ways, p, { from: u.from, taken: taken(), keep })); u.spots = spotsOf(r, p.size); Object.assign(f, { x: p.x, y: p.y, z: p.z, h: p.h }); if (seen) p.body.pose(true); D.fall(r.at, r.a, r); if (!seen) D.skip(9); go(p, 'out'); } }
       else if (wakes) { D.wake(); go(p, 'wakes'); } else if (u.stage === 'wakes' && D.done()) go(p, 'sits');
       else if (rises) { const spot = [[0.26, 0], [0.12, 0], [0.38, 0], [0.26, 0.2], [0.26, -0.2], [0, 0]].map(([b, a]) => D.stands(b, a)).find(([x, z]) => ways.fits(x, p.y, z, true)) ?? D.stands(); [p.x, p.z, p.h] = spot; p.v = 0; Object.assign(f, { x: p.x, y: p.y, z: p.z, h: p.h, vx: 0, vz: 0 }); f.plant(); D.rise(); go(p, 'rises'); }

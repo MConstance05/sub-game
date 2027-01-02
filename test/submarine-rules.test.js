@@ -93,3 +93,4 @@ test('a lost boat is still in the way: a torpedo goes off at it and opens it, an
   g.action('b', { a: 'torpedo', hdg: 0, depth: 60 }); const t = g.torpedoes.at(-1); Object.assign(t, { hold: 0, run: 500, out: 99, x: h.x + 3, y: h.y, z: h.z + 10, age: 20 }); run(g, 0.1); assert.ok(t.dead || !g.torpedoes.includes(t)); assert.equal(h.dmg.holes.length, n + 1);
   Object.assign(b, { x: h.x + 11, y: h.y, z: h.z, hdg: h.hdg, v: 12, bumpCd: 0 }); const was = b.hull; run(g, 0.07, () => { g.over = null; }); assert.ok(b.hull < was);
 });
+test('a new boat does not give its holes the numbers of the lost one: every page knows a hole by its number', () => { const { g, a } = start(); hit(g, a, -31); const old = a.dmg.holes.map((h) => h.n); assert.ok(old.length); begin(g, a); assert.equal(a.dmg.holes.length, 0); hit(g, a, -26); assert.ok(a.dmg.holes.length && a.dmg.holes.every((h) => !old.includes(h.n)), `${old} and ${a.dmg.holes.map((h) => h.n)}`); });

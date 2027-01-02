@@ -15,3 +15,14 @@ Small faults that hardly show in play are collected here and corrected together 
 - Rim of the lower hatch wheel: look once more.
 - The launch of the towed sonar has never been filmed.
 - Seen from the deck, about 2.1 million triangles are islands with finely cut ground: coarser distant blocks would help weak graphics cards, with care at the seams.
+- Crew: the last step of a runner who stops looks wide from close by; a helper's toe may touch the hip of the injured person while they kneel down.
+- Crew: a forearm and a leg go through the shower curtain beside the ladder of the berthing deck; two people may overlap for a moment in a doorway.
+- Crew: hands lie limp on the edge of a table after a jolt; in a fall the hips stay up a moment too long; a kneeling repairer's tool sometimes is in mid-air.
+- Crew: the name on the overalls is from the crew list, not the name a player typed (others see it).
+- Crew: getting from a ladder onto the deck or through a hatch is not yet a movement of its own.
+- Repairs: in the mess some parts move for a moment before a hand is on them; near z -17 hands are up to 13% of the time beside the part.
+- Repairs: heads of the team come close to, or into, bent cabinet metal.
+- Repairs: late in a repair both people stay stooped for long with nothing in their hands.
+- Repairs: wedges lie on the deck where hands hardly reach; over the mess tables nobody reaches the hull.
+- A faint line where the dents of two near holes meet.
+- Reactor compartment: nobody can get to most of its hull, yet holes there are closed (out of sight). Either stairs down or no repair by hand.

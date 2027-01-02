@@ -60,7 +60,7 @@ The rules keep `s.dmg` (form in the design, section 14.3). In the snapshot all o
 | --- | --- |
 | `w: { command: 0.18 }` | Share of each compartment under water, 0 to 1, only those that are wet. `levelOf(room, share)` gives the height |
 | `f: { command: 120 }` | Water coming in now, litres a second, before the pumps |
-| `h: [[n, room, z, a, area, left, kind, wall]]` | Breaches: number, compartment, distance along the hull, angle as in `sc`, square metres, share still open, `s` seep, `l` leak, `b` breach, and the bulkhead where it is one |
+| `h: [[n, room, z, a, area, left, kind, wall, by]]` | Breaches: number, compartment, distance along the hull, angle as in `sc`, square metres, share still open, `s` seep, `l` leak, `b` breach, the bulkhead where it is one (else 0), and what tore it (`WAYS` in `damage/tear.js`: `h` heavy, `n` needle, `m` mine, `s` small warhead, `c` collision or ground, `f` far blast). `n` is counted for the whole boat and never used twice. Closing one takes 12 s and 34 s more for each square metre |
 | `p: { 'pumps': 2 }` | Parts that aren't whole: 1 damaged, 2 disabled, 3 destroyed, 4 being mended and not working meanwhile, 5 being mended and still working |
 | `r: { 'motor': 1 }` | Reserves: 1 starting, 2 running, 3 used up |
 | `d: { 'door.…': 2 }` | Openings that aren't as usual. **Shut: 0, open: 1, jammed open: 2, jammed shut: 3, torn: 4, opening: 5, shutting: 6.** Usual for doors: shut. Hatches: shut |
@@ -196,13 +196,16 @@ What is asked: [submarine-requirements.md](submarine-requirements.md), section 9
 
 Everybody who draws something of it takes it from there and adds no edge, soot or hole of their own: the skin outside (`skin.py`/`coat.js`), the plate's thickness and torn metal (`wound.js`), the room (`soaked.js`), the machines (`ruin.js`), the water (`flood.js`), the patch. **What the rooms lose is cut by the same outline, and nothing black, floating or outlined stands for damage that isn't modelled.** A hole that an older version of the record describes still works.
 
-The example is the forward missile compartment. Until the owner has seen it, other rooms keep what they have.
+All compartments have it since 2 January 2027, after the owner approved the missile room and the mess. The wall of the room, the plate behind it and the patch follow the hull where it narrows (`slopeAt`).
+
+A boat that breaks: `damage/stump.js` makes each torn end from the place of the break alone, strips of both hulls, ribs, decks, pipes and cables; `outer.js` adds it when a boat is sliced, and the hull's material stops in a straight line where the strips begin (`uStump`). The rooms behind it are drawn by `damage/broken.js`.
 
 ### Loose things
 
 - **What floats or lies about was there before.** `aboard/loose.js` holds one list for each zone: `{ id, zone, box, kind }`. The box picks the triangles of something that stands in the room already (as `chairs.js` does), and the room draws it by itself from the moment it comes loose. Nothing appears that wasn't there; barrels, balls and planks go.
 - `kind` says how heavy it is and what water does with it: `floats`, `sinks`, `soaks` (floats, and goes down after a while). Paper, cloth, bottles, tins, tools and torn insulation are kinds.
 - Movement reads `aboard.sway`, the level of the water and the flow through openings. It is for looks only: each page works out its own, nothing is sent, nobody is hurt by it.
+- **How to list one** (built 2 January 2027): a line in `LOOSE` of `aboard/loose.js`, `{ id: 'mess.cup.1', zone: 'mess', box: [x0, y0, z0, x1, y1, z1], kind }`, in the boat's metres. The box holds the whole thing; shapes that only reach into it stay where they are; `test/submarine-loose.test.js` checks each line against the room's model. That is all a room has to do: the room takes the thing out of its own list, draws all of them in one go while they stand where they belong, and `damage/drift.js` moves them once a blow within reach or the water frees them. A thing costs one draw call only while it is loose. Good candidates are smaller than about 0.6 m and are separate shapes in the model.
 - A room that lacks things that could come loose gets them from the submarine thread: name them with the place.
 
 ### Who is hurt, who repairs
@@ -215,6 +218,10 @@ The example is the forward missile compartment. Until the owner has seen it, oth
 ### Number of people
 
 40 to 55 are up and to be seen in the whole boat, the others are in their berths or behind doors. The repair teams and the stations of the game are never cut. No corridor has anybody who just stands there.
+
+**Who wakes.** Sleepers and people off duty get up when their own compartment is in danger: a hole that is still open, water, a machine torn apart less than 90 s ago, or water next door with the door between open (`threats()` in `crew/teams.js`). They go to an emergency place that is safe or to a dry compartment, and back about 25 s after it is over. Sleepers elsewhere sleep on. Of those behind drawn curtains, who are not drawn, some come out while nobody looks into that room and fewer than 54 are up. So the way from the berths to the doors stays passable in a torn room.
+
+**Weight and effort.** Whoever lays hands on a thing says for every picture what it costs, and it fades when nobody does: `f.load = { side: -1 left or 1 right, kg }` (the trunk leans to the other side, full at 22 kg) and `f.effort` 0 to 1 (hips up to 6 cm lower, feet apart, heavier breath). Neither changes how fast anybody walks.
 
 ### Weaker computers
 
