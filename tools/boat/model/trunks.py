@@ -25,14 +25,17 @@ def way_out(m, k, floor=2.9):
     w = WAYS[k]; r, y, z = CLEAR[k], w['low'], w['z']; out = r + .15; cut_round(m, 0, z, r + .08, y - .02)
     side = 1 if k == 'aft' else -1 # where the small lamp hangs: not where the lid folds to
     with m.part(f'trunk.{k}'), m.push((0, 0, z)):
-        m.turned([[r + .064, y - .02], [out, y - .02], [out + .012, y - .008], [out + .012, y + .72]], 0xb9a23a, 'paint', 56); m.turned([[r, y + .012], [r, y - .02]], STEEL, 'steel', 56)
+        m.turned([[r + .064, y - .02], [out, y - .02], [out + .012, y - .008]], 0xb9a23a, 'paint', 56); m.turned([[r, y + .012], [r, y - .02]], STEEL, 'steel', 56)
         for a in LID_BOLTS: m.rod(.010, .012, STEEL, 'steel', 6, at=(np.cos(a) * (r + .132), y - .026, np.sin(a) * (r + .132)))
         [m.pipe([[s * .17, y - .01, -r - .122], [s * .17, y - .17, -r - .122], [s * .07, y - .17, -r - .122]], .012, K['yellow'], 'steel', 7, bend=.03) for s in (-1, 1)]
-        with m.push((0, y + .125, out + .016)): m.box(.46, .07, .004, K['white'], 'plastic', r=.001); m.word(w['room'], .045, at=(0, 0, .003), ink=0x15181a)
-        with m.push((0, y + .195, out + .016)): m.box(.30, .038, .004, K['white'], 'plastic', r=.001); m.word('SHUT BEFORE DIVING', .019, at=(0, 0, .003), ink=0x8a1f18)
-        with m.push((side * (out + .055), y + .03, 0)): m.box(.085, .05, .22, STEEL, 'paint', r=.008); m.push((0, -.0265, 0), ('x', np.pi / 2)); m.lamp('low', .05, .17, .8); m.pop() # a small lamp on the collar, red at night and from its own battery in an emergency: the way out is found from below
+        with m.mover(f'collar.{k}', (0, y, 0), (0, 1, 0)): # what stands outside the collar reaches higher than the floor of the trunk: deck.js hides it from whoever looks down from in there
+            m.turned([[out + .012, y - .008], [out + .012, y + .72]], 0xb9a23a, 'paint', 56)
+            with m.push((0, y + .125, out + .016)): m.box(.46, .07, .004, K['white'], 'plastic', r=.001); m.word(w['room'], .045, at=(0, 0, .003), ink=0x15181a)
+            with m.push((0, y + .195, out + .016)): m.box(.30, .038, .004, K['white'], 'plastic', r=.001); m.word('SHUT BEFORE DIVING', .019, at=(0, 0, .003), ink=0x8a1f18)
+            with m.push((side * (out + .055), y + .03, 0)): m.box(.085, .05, .22, STEEL, 'paint', r=.008); m.push((0, -.0265, 0), ('x', np.pi / 2)); m.lamp('low', .05, .17, .8); m.pop() # a small lamp on the collar, red at night and from its own battery in an emergency: the way out is found from below
+            with m.push((0, 0, 0), ('y', FOLD[k])): lids.drop_hinge(m, r, y - .02, DEEP[k] - .02)
         with m.push((0, 0, 0), ('y', FOLD[k])):
-            deep = DEEP[k] - .02; lids.drop_seat(m, r, y - .02, deep); turned = dict(turn=DOWN, lid=DOWN, up=[0, -1, 0]) # its upper side is lit as it looks when it has folded back
+            deep = DEEP[k] - .02; lids.drop_seat(m, r, y - .02); turned = dict(turn=DOWN, lid=DOWN, up=[0, -1, 0]) # its upper side is lit as it looks when it has folded back
             with m.mover(f'hatch.{k}.low', (0, y - DEEP[k], r + lids.AXIS), (1, 0, 0), **turned): lids.drop_under(m, r, y - .02, deep); lids.drop_top(m, r, y - .02)
             with m.mover(f'dogs.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low'): lids.drop_dogs(m, r, y - .02)
             with m.mover(f'wheel.{k}.low', (0, y, 0), (0, 1, 0), with_=f'hatch.{k}.low'): lids.drop_wheel(m, r, y - .02)

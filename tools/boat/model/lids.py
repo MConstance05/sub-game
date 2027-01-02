@@ -42,12 +42,14 @@ def neck(m, r, y, down, steel=STEEL):
 # side it opens to: a ring with claws turns behind lugs on the collar and draws it up against the rubber. Local +z is the side it folds to, y the underside of the collar, r the clear radius.
 RIM, AXIS = .05, .20 # how far the lid reaches over the hole, and how far outside the hole its axis lies
 PAINT, YELLOW, BOLT = 0xc3c8bd, 0xb9a23a, 0x8b9497; LUGS = np.arange(10) * np.pi / 5; RODS = np.pi / 2 + np.pi / 5 + np.arange(5) * 2 * np.pi / 5; LOOSE = np.pi / 10 # lugs, rods, and how far the ring turns before the claws are free
-def drop_seat(m, r, y, deep):
-    """What stays on the collar: the polished seat, the lugs, and the bracket that carries the axis. deep: how far under the collar the axis lies"""
+def drop_seat(m, r, y):
+    """What stays on the collar: the polished seat and the lugs"""
     m.turned([[r, y], [r + .064, y]], FACE, 'polished', 72); m.turned([[r + .0635, y + .0005], [r + .0675, y - .004], [r + .0735, y - .004], [r + .0775, y + .0005]], STEEL, 'steel', 72)
     for a in LUGS:
         with m.push((0, 0, 0), ('y', np.pi / 2 - a)): # +z goes outwards
             m.box(.060, .052, .022, STEEL, 'steel', r=.003, at=(0, y - .026, r + .106)); m.box(.056, .014, .046, STEEL, 'steel', r=.003, at=(0, y - .053, r + .090)); [m.rod(.006, .005, FACE, 'steel', 6, at=(q, y - .063, r + .106)) for q in (-.016, .016)]
+def drop_hinge(m, r, y, deep):
+    """The bracket that carries the axis. deep: how far under the collar the axis lies"""
     for s in (-1, 1):
         for q in (-.033, .033): m.box(.012, deep + .075, .076, YELLOW, 'paint', r=.004, at=(s * .10 + q, y + (.045 - deep - .030) / 2, r + AXIS + .003))
         m.box(.078, .05, .020, YELLOW, 'paint', r=.004, at=(s * .10, y + .045, r + .172)); [(m.push((s * .10 + q, y + .045, r + .180), ('x', np.pi / 2)), m.rod(.007, .009, BOLT, 'steel', 6), m.pop()) for q in (-.022, .022)]
