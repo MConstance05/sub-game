@@ -116,7 +116,7 @@ export async function start(game) {
   // ---- what the screens and the table show: the captain's own picture of the match, nothing more
   const known = new Map();
   function feed(s) {
-    const st = ship.state, m = s?.me; if (!m) return; st.now = Math.max(0, s.now); st.me = Object.assign(st.me ?? {}, m); st.tp = s.tp ?? []; st.ml = s.ml ?? []; st.sd = s.sd?.filter((d) => d.o) ?? []; st.lost = new Set(m.xp ?? []); copy();
+    const st = ship.state, m = s?.me; if (!m) return; st.now = Math.max(0, s.now); const own = (st.me ??= {}); for (const k in own) if (!(k in m)) delete own[k]; Object.assign(own, m); /* what is over is no longer sent: a missile that has gone must not go on leaving on the table */ st.tp = s.tp ?? []; st.ml = s.ml ?? []; st.sd = s.sd?.filter((d) => d.o) ?? []; st.lost = new Set(m.xp ?? []); copy();
     st.c = [...play.contacts.values()].filter((q) => !q.friend).map((q) => { if (q.l === 2) return q; const f = q.fix, b = q.b ?? 0, far = 1500; return { ...q, x: f?.x ?? q.x ?? m.x + Math.sin(b) * far, z: f?.z ?? q.z ?? m.z - Math.cos(b) * far, y: q.y ?? -60, err: f?.err ?? 700, vague: !f && q.x === undefined }; });
     for (const q of st.c) { const w = known.get(q.k); if (w === undefined) note(`New contact ${ship.displays.name(q)}, bearing ${Math.round((bearingTo(m, q) * 180) / Math.PI + 360) % 360}`, INK.amber); else if (w !== q.l && q.l === 2) note(`${ship.displays.name(q)} fixed`, INK.red); known.set(q.k, q.l); }
   }
