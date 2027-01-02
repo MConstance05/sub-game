@@ -7,17 +7,17 @@ import { INK } from './displays.js';
 const W = 408, H = 256, clamp = (v) => Math.min(1, Math.max(0, v)), ease = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); }, part = (v, a, b) => ease((v - a) / (b - a)), V = (a) => new THREE.Vector3(...a), FONT = '"Barlow Condensed", system-ui, sans-serif';
 // The way of a key, 0 in its clip to 1 turned: lifted and stood up, held over the lock, put in, turned
 export const wayOfKey = (v) => ({ lift: part(v, 0, 0.3), over: part(v, 0.18, 0.46), in: part(v, 0.46, 0.66), turn: part(v, 0.7, 1) });
-const WATCHED = { a: [0.12, -0.78, 0.74, 0], b: [0.74, 0, 0.84, 0.3] }, IN = 0.66, HALF = Math.PI / 2, ANGLE = 0.95;
+const WATCHED = { a: [-0.4, -0.4, 0.5, 0], b: [0.5, 0, 0.7, -0.35] }, IN = 0.66, HALF = Math.PI / 2, ANGLE = 0.95, BOW = 0.0145; // BOW: how far the middle of what one holds is from the middle of the key
 
 export function createKeybox(room, watch) {
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H * 2 }), g = canvas.getContext('2d', { alpha: false }), texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false; texture.minFilter = THREE.LinearMipmapLinearFilter; texture.anisotropy = 8;
   const ids = ['a', 'b'], box = {}; room.show((id) => (id === 'keys.a' ? [0, 0, 1, 0.5] : id === 'keys.b' ? [0, 0.5, 1, 0.5] : null), texture);
-  for (const k of ids) { const o = room.movers.get(`key.${k}`); if (!o) return null; box[k] = { rest: V(o.pivot), lock: V(o.lock), right: V(o.right), up: V(o.up), near: V(o.near), v: 0, open: 0, said: '', hand: null }; const b = box[k]; b.mid = b.lock.clone().addScaledVector(b.right, -0.044).addScaledVector(b.near, 0.014); }
+  for (const k of ids) { const o = room.movers.get(`key.${k}`); if (!o) return null; box[k] = { rest: V(o.pivot), lock: V(o.lock), right: V(o.right), up: V(o.up), near: V(o.near), bow: new THREE.Vector3(), v: 0, open: 0, said: '', hand: null }; const b = box[k]; b.mid = b.lock.clone().addScaledVector(b.right, -0.044).addScaledVector(b.near, 0.014); }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), P = new THREE.Vector3(), N = new THREE.Matrix4(), ONE = new THREE.Vector3(1, 1, 1); let t = 0, had = null, sounds = [], called = false;
 
   function pose(k) {
-    const b = box[k]; room.move(`keycover.${k}`, -1.9 * ease(b.open)); if (b.v <= 0) { room.pose(`key.${k}`, null); return; } const w = wayOfKey(b.v);
-    P.copy(b.rest).addScaledVector(b.up, 0.045 * w.lift * (1 - w.over)); const over = M_(b.lock, b.up, 0.058 - 0.036 * w.in); P.lerp(over, w.over); Q.setFromAxisAngle(b.right, -HALF * w.lift); T.setFromAxisAngle(b.up, -ANGLE * w.turn); Q.premultiply(T);
+    const b = box[k]; room.move(`keycover.${k}`, -1.9 * ease(b.open)); b.bow.copy(b.near).multiplyScalar(BOW); if (b.v <= 0) { b.bow.add(b.rest); room.pose(`key.${k}`, null); return; } const w = wayOfKey(b.v);
+    P.copy(b.rest).addScaledVector(b.up, 0.045 * w.lift * (1 - w.over)); const over = M_(b.lock, b.up, 0.058 - 0.036 * w.in); P.lerp(over, w.over); Q.setFromAxisAngle(b.right, -HALF * w.lift); T.setFromAxisAngle(b.up, -ANGLE * w.turn); Q.premultiply(T); b.bow.applyQuaternion(Q).add(P);
     room.pose(`key.${k}`, M.compose(P, Q, ONE).multiply(N.makeTranslation(-b.rest.x, -b.rest.y, -b.rest.z)));
   }
   const M_ = (p, d, by) => p.clone().addScaledVector(d, by);
@@ -30,9 +30,11 @@ export function createKeybox(room, watch) {
     for (const [i, [d, v]] of [['COMMAND', q?.a], ['WEAPONS', q?.b]].entries()) { const x = 20 + i * (W / 2 - 4), on = v?.s === 2; g.fillStyle = on ? INK.green : v?.s === 1 ? INK.amber : '#122a31'; g.strokeStyle = on ? INK.green : INK.dim; g.lineWidth = 3; g.beginPath(); g.arc(x + 16, y + 200, 15, 0, Math.PI * 2); g.fill(); g.stroke(); text(d, x + 42, 211, 31, on ? INK.text : INK.dim); }
     texture.needsUpdate = true;
   }
+  // Where the bow of the key is now, and which way across it thumb and forefinger press: the officer's hand goes with the key. It starts turned back a little, so that no wrist has to do the whole turn
+  const hold = (b) => { const w = wayOfKey(b.v), a = ANGLE * 0.9 * w.turn - 0.25; watch.turnKey(b.hand, { at: b.bow.toArray(), up: b.up.toArray(), flat: b.right.clone().multiplyScalar(Math.cos(a)).addScaledVector(b.near, Math.sin(a)).toArray(), lean: b === box.b ? 46 : 28, twist: b === box.b ? 0.6 : 0.35 }); };
   // The officer's hand: the crew's own movement where there is one, and until then somebody who can reach it from their seat puts a hand there
   function give(b) {
-    if (watch.turnKey) { watch.turnKey(b.hand, { at: b.lock.toArray(), face: b.up.toArray(), top: b.near.clone().negate().toArray(), turn: ANGLE, lean: b === box.b ? 40 : 14 }); return; } const p = watch.list.find((q) => q.id === b.hand); if (!p || p.gone || watch.away.has(p.id)) return;
+    if (watch.turnKey) { hold(b); return; } const p = watch.list.find((q) => q.id === b.hand); if (!p || p.gone || watch.away.has(p.id)) return;
     const x = b.lock.x - p.x, z = b.lock.z - p.z, c = Math.cos(p.h), s = Math.sin(p.h); if (Math.hypot(x, z) > 0.95) return; p.lay.take({ r: { x: x * c + z * s - 0.02, y: b.lock.y - p.y + 0.075, z: -x * s + z * c + 0.07, tip: -8, turn: 0, roll: 0, curl: 0.5 }, l: { x: -0.15, y: 0.70, z: -0.20, tip: 14, turn: 6, roll: 0, curl: 0.16 }, lean: 15, look: [0.3, 0.45] }); p.left = 2.4;
   }
   const me = {
@@ -44,14 +46,14 @@ export function createKeybox(room, watch) {
     over: (k) => { const b = box[k], s = WATCHED[k]; return { at: b.lock.clone().addScaledVector(b.near, s[0]).add(P.set(s[1], s[2], s[3])), look: b.lock.clone().add(P.set(0, 0.06, 0)) }; }, far: (k, at) => Math.hypot(box[k].lock.x - at[0], box[k].lock.z - at[2]),
     /** own: the key at the station of whoever plays here, null on foot or elsewhere */
     step(dt, q, own = null) {
-      { const call = !!q && !q.go && q.help?.includes('a') && (own === 'b' || q.b.s > 0) && q.a.s < 2; if (call !== called) { called = call; const b = box.a; watch.callTo?.(KEYS.a.officer, call ? { x: b.lock.x + b.near.x * 0.52, z: b.lock.z + b.near.z * 0.52, h: Math.atan2(-b.near.x, b.near.z) } : null); } } // nobody of the crew stands at the command key: one of them goes there
+      { const call = !!q && !q.go && q.help?.includes('a') && (own === 'b' || q.b.s > 0) && q.a.s < 2; if (call !== called) { called = call; const b = box.a; watch.callTo?.(KEYS.a.officer, call ? { x: b.lock.x + b.near.x * 0.44 - b.right.x * 0.24, z: b.lock.z + b.near.z * 0.44 - b.right.z * 0.24, h: Math.atan2(-b.near.x, b.near.z) } : null); } } // nobody of the crew stands at the command key: one of them goes there, with the lock before the right shoulder
       t += dt; const on = !!q; if (on !== !!had) sounds.push([on ? 'open' : 'shut', null]);
       for (const k of ids) {
         const b = box[k], s = q?.[k].s ?? 0, was = had?.[k].s ?? 0, v0 = b.v, want = s ? 1 : on && (b.v > 0.5 || was === 2) ? IN : 0, go = dt / TURN; b.v = want > b.v ? Math.min(want, b.v + go) : Math.max(want, b.v - go * 1.4); b.open = clamp(b.open + (on || b.v > 0 ? dt : -dt) / 0.45);
         if (v0 < 0.6 && b.v >= 0.6) sounds.push(['in', k]); if (v0 < 0.9 && b.v >= 0.9) sounds.push(['turn', k]); if (v0 > 0.9 && b.v <= 0.9) sounds.push(['back', k]);
         const reach = (s === 1 && (q[k].by === 'crew' || q[k].far)) || (s === 0 && q?.[k === 'a' ? 'b' : 'a'].s === 2) ? 1 : 0; // the officer's hand is on its way as soon as the other key is round
         if (reach && !b.hand) { b.hand = KEYS[k].officer; give(b); } else if (!reach && b.hand && b.v >= 1 - 1e-3) { watch.turnKey?.(b.hand, null); b.hand = null; }
-        pose(k); draw(k, q);
+        pose(k); if (b.hand && watch.turnKey) hold(b); draw(k, q);
       }
       if (q?.go && !had?.go && had) sounds.push(['go', null]); had = q ? { a: { ...q.a }, b: { ...q.b }, go: q.go } : null;
     },
