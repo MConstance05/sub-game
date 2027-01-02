@@ -2,28 +2,55 @@
 # cross beams to the line of its tube (x 2.1), then forward on the tray. Seen on photographs (docs/new-submarine.md): dark green stowage, polished breech doors, pale gear, rubber mats
 from structure import *
 import lived
+from machinery import bolts, BARE
 
-GREEN, RACK, POLISHED, NOSE = 0x254f37, 0x3a4a3f, 0x9fa3a4, 0x15211b
+GREEN, RACK, POLISHED, NOSE = 0x2e4936, 0x3a4a3f, 0x9fa3a4, 0x15211b
 BODY = .3225; AT = [-49.15, -46.95, -44.9, -42.85, -41.3] # where the cross beams stand
 
 def back(m, prof, *a, **k): m.turned(prof[::-1], *a, **k)
+def skin_(m, r, y0, y1, a0, a1, col, surf='paint', lift=.002):
+    """A thin plate that lies on a body round y, from angle a0 to a1 (degrees, 90 is its upper side) and from y0 to y1"""
+    n = max(2, int(abs(a1 - a0) / 3.5) + 1); a = np.radians(np.linspace(a0, a1, n)); c = np.stack([np.cos(a), 0 * a, -np.sin(a)], -1); R = r + lift; P = np.concatenate([c * R + [0, y0, 0], c * R + [0, y1, 0]]); i = np.arange(n - 1)
+    m.add(P, np.concatenate([c, c]), np.stack([np.tile(a * r, 2), P[:, 1]], -1), np.concatenate([np.stack([i, i + 1, i + n + 1], -1), np.stack([i, i + n + 1, i + n], -1)]), col, surf)
+def screws_(m, r, y, n, col=0x77807c, size=.0065):
+    """Flush screws round a joint, each a small six-sided disc"""
+    a = (np.arange(n) + .5) * 2 * np.pi / n; k = np.arange(6) * np.pi / 3; c = np.stack([np.cos(a), 0 * a, np.sin(a)], -1); t = np.stack([-np.sin(a), 0 * a, np.cos(a)], -1); P = (c[:, None] * (r + .0012) + t[:, None] * (np.cos(k) * size)[None, :, None] + np.array([0, 1., 0]) * (np.sin(k) * size)[None, :, None] + [0, y, 0]).reshape(-1, 3)
+    m.add(P, np.repeat(c, 6, 0), P[:, :2], (np.arange(n)[:, None, None] * 6 + np.array([[0, j + 1, j] for j in range(1, 5)])).reshape(-1, 3), col, 'steel')
 def torpedo(m, l=9.2, r=BODY, kind=0):
-    """Lies along z round its middle, nose to -z"""
+    """Lies along z round its middle, nose to -z. After photographs of real ones being loaded (National Archives 8894143 and 6277633, Naval Undersea Museum): deep green gloss in sections held by rings of flush
+    screws, grey-green tail cone, a bright steel drum round the propulsor that holds the wire, strips of pale tape, few words"""
+    h = l / 2; TAIL, TAPE, hull = 0x2c3b35, 0xb9b493, GREEN if kind == 0 else 0x2b4434; S = lambda *a, **k: skin_(m, r, *a, **k)
     with m.push((0, 0, 0), ('x', -np.pi / 2)): # its own y runs to the nose
-        h = l / 2; a = np.linspace(0, np.pi / 2, 9); nose = [[r * np.cos(t) ** .55, h - .34 + .34 * np.sin(t)] for t in a]; nose[-1][0] = 0
+        a = np.linspace(0, np.pi / 2, 9); nose = [[r * np.cos(t) ** .55, h - .34 + .34 * np.sin(t)] for t in a]; nose[-1][0] = 0
         m.turned([[r * .985, h - .47], [r, h - .46]] + [[r, h - .36]] + nose, NOSE if kind == 0 else 0x6a1d16, 'rubber', 36, sharp=20)
-        back(m, [[r, h - .47], [r, h - .55]], 0xc98a1a, 'gloss', 36); back(m, [[r, h - .55], [r, .9]], GREEN, 'gloss', 36); back(m, [[r, .9], [r * .985, .895], [r * .985, .875], [r, .87]], K['steel'], 'steel', 36); back(m, [[r, .87], [r, -1.9]], GREEN, 'gloss', 36)
-        for y in (2.6, -.6, -1.9): back(m, [[r, y + .012], [r * .988, y + .008], [r * .988, y - .008], [r, y - .012]], 0x3a443e, 'steel', 36)
-        back(m, [[r * .992, -1.912], [r * .992, -h + 1.5]], GREEN if kind == 0 else 0x35503f, 'gloss', 36); back(m, [[r * 1.002, -h + 1.62], [r * 1.002, -h + 1.5]], 0xc98a1a if kind == 0 else 0x9c2019, 'gloss', 36)
-        back(m, [[r, -h + 1.5], [r * .97, -h + 1.1], [r * .80, -h + .62], [r * .62, -h + .42]], 0x2a2e30, 'plastic', 36, sharp=50); m.turned([[r * .96, -h + .02], [r * .99, -h + .10], [r * .99, -h + .36], [r * .93, -h + .40], [r * .90, -h + .36], [r * .90, -h + .06], [r * .96, -h + .02]], 0x3c4244, 'steel', 36) # the duct round its propulsor
+        back(m, [[r, h - .47], [r, h - .55]], 0xc98a1a, 'gloss', 36); back(m, [[r, h - .55], [r, .9]], hull, 'gloss', 36); back(m, [[r, .9], [r * .985, .895], [r * .985, .875], [r, .87]], K['steel'], 'steel', 36); back(m, [[r, .87], [r, -1.9]], hull, 'gloss', 36)
+        for y in (3.1, 1.75, -.6, -1.9): # where one section ends: a narrow groove, screws on both sides of it
+            back(m, [[r, y + .004], [r * 1.004, y + .0035], [r * 1.004, y - .0035], [r, y - .004]], 0x0e1713, 'rubber', 36); screws_(m, r, y + .035, 20); screws_(m, r, y - .035, 20) if y > -1.8 else None
+        screws_(m, r, .935, 24); screws_(m, r, .835, 24)
+        back(m, [[r * .992, -1.912], [r * .992, -h + 1.5]], hull, 'gloss', 36); back(m, [[r * 1.002, -h + 1.62], [r * 1.002, -h + 1.5]], 0xc98a1a if kind == 0 else 0x9c2019, 'gloss', 36)
+        # the tail: a grey-green cone with its warning, four fins, then the drum of bright steel with its latches and the ring of the propulsor in it
+        back(m, [[r, -h + 1.5], [r * .97, -h + 1.1], [r * .84, -h + .72], [r * .80, -h + .62], [r * .62, -h + .42]], TAIL, 'gloss', 36, sharp=50); m.turned([[r * .96, -h + .02], [r * .99, -h + .03], [r * .99, -h + .14], [r * 1.004, -h + .145], [r * 1.004, -h + .165], [r * .99, -h + .17], [r * .99, -h + .36], [r * .93, -h + .40], [r * .90, -h + .36], [r * .90, -h + .06], [r * .96, -h + .02]], 0x9fa5a3, 'steel', 36, sharp=25)
         m.turned([[0, -h + .03], [r * .32, -h + .04], [r * .45, -h + .2], [r * .62, -h + .42]], 0x2a2e30, 'steel', 20)
         for k in range(9):
             with m.push((0, -h + .2, 0), ('y', k * 2 * np.pi / 9), ('x', 0)): m.box(.012, .11, r * .52, K['brass'], 'steel', r=.003, at=(0, 0, r * .66))
         for k in range(4):
-            with m.push((0, -h + .6, 0), ('y', k * np.pi / 2 + np.pi / 4)): m.plate([(.0, -.18), (.0, .36), (r * .2, .26), (r * .2, -.18)], .012, 0x2a2e30, plane='xy', at=(r * .8, 0, -.006))
-    with m.push((0, r + .001, -2.2), UP): m.word('WARSHOT' if kind == 0 else 'WARSHOT  N', .07, ink=0xe8e4d8); m.word('MOD 7   SER 0' + str(100 + int(m.rnd.integers(800))), .03, at=(0, -.09, 0), ink=0xe8e4d8)
+            with m.push((0, -h + .6, 0), ('y', k * np.pi / 2 + np.pi / 4)): m.plate([(.0, -.18), (.0, .36), (r * .2, .26), (r * .2, -.18)], .012, TAIL, 'gloss', plane='xy', at=(r * .8, 0, -.006)); m.box(.014, .09, .05, 0x8b918f, 'steel', r=.003, at=(r * .99 + .006, -.345, .09)); m.box(.01, .035, .03, K['red'] if k == 0 else 0x5d6462, r=.002, at=(r * .99 + .016, -.32, .09))
+        # plates over what is set or joined by hand, strips of tape where somebody has checked a joint, marks for the slings
+        for s in (0, 180): # both sides
+            side = lambda u, v: (s + u, s + v) if s == 0 else (s - v, s - u)
+            for y, w, t in ((2.35, .17, .10), (.35, .22, .13), (-1.35, .30, .15)):
+                e = np.degrees(t / 2 / r); S(y - w / 2 - .004, y + w / 2 + .004, *side(-20 - e - .8, -20 + e + .8), 0x0e1713, 'rubber', lift=.0013); S(y - w / 2, y + w / 2, *side(-20 - e, -20 + e), [0x2e4a3a, 0x39463f][kind], lift=.0026)
+                for u in (-1, 1):
+                    for v in (-1, 1): a_ = np.radians(s + (1 if s == 0 else -1) * (-20 + v * (e - 2.2))); m.add([[np.cos(a_ + i * .012) * (r + .0038), y + u * (w / 2 - .014) + j * .0042, -np.sin(a_ + i * .012) * (r + .0038)] for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [[np.cos(a_), 0, -np.sin(a_)]] * 4, [[0, 0], [1, 0], [1, 1], [0, 1]], [[0, 1, 2], [0, 2, 3]], BARE, 'steel')
+            S(3.085, 3.115, *side(16, 47), TAPE, 'plastic', lift=.0024); S(-.615, -.585, *side(-44, -12), TAPE, 'plastic', lift=.0024); S(1.60, 1.90, *side(38, 42), TAPE, 'plastic', lift=.0024)
+            S(-.02, .0, *side(-60, 60), 0xc98a1a, 'gloss', lift=.0014); S(-2.75, -2.73, *side(-60, 60), 0xc98a1a, 'gloss', lift=.0014)
+            S(-h + .74, -h + 1.02, *side(3, 9), 0x9c2019, 'gloss', lift=-.016)
+        # on top the plug for the cable that wakes it, under a cap on a chain
+        with m.push((0, 1.22, -r), ('x', -np.pi / 2)): m.turned([[.055, -.004], [.055, .004], [.050, .006], [.034, .006], [.034, .014], [.030, .017], [0, .017]], 0x8b918f, 'steel', 18); bolts(m, .044, 6, .006, .004, .003)
+    with m.push((0, r + .0022, -2.2), UP): m.word('WARSHOT' if kind == 0 else 'WARSHOT  N', .07, ink=0xe8e4d8); m.word('MOD 7   SER 0' + str(100 + int(m.rnd.integers(800))), .03, at=(0, -.09, 0), ink=0xe8e4d8)
     for s in (-1, 1):
-        with m.push((s * (r + .0012), .02, -2.6), ('y', s * np.pi / 2)): m.word('WARSHOT', .09, ink=0xe8e4d8); m.word('LIFT HERE', .024, at=(-1.2, .0, 0), ink=0xe8e4d8); m.box(.16, .1, .0012, K['white'], 'plastic', r=.0004, at=(.62, .06, 0)); m.word('INSPECTED', .02, at=(.62, .07, .001), ink=0x9a221a)
+        with m.push((s * (r + .0022), .02, -2.6), ('y', s * np.pi / 2)): m.word('WARSHOT', .065, ink=0xd9d5c6); m.word('FUEL SECTION   NO DRILLING', .018, at=(-s * 1.55, .045, 0), ink=0xd9d5c6); m.word('LIFT HERE', .024, at=(-s * 2.52, .03, 0), ink=0xd9a53a); m.word('CONTROL', .018, at=(-s * 2.2, -.03, 0), ink=0xd9d5c6); m.box(.16, .1, .0012, 0xd6d4ca, 'plastic', r=.0004, at=(s * .62, .06, 0)); m.word('INSPECTED', .02, at=(s * .62, .07, .001), ink=0x9a221a); m.word('DO NOT LOAD WITH COVER ON', .007, at=(s * .62, .035, .001), ink=0x15181a)
+        with m.push((s * (r * .985 + .004), .03, h - 1.22), ('y', s * np.pi / 2)): m.word('NO STEP', .035, ink=0xd9d5c6)
 
 def ring(r, a0, a1, n=18): a = np.radians(np.linspace(a0, a1, n)); return np.stack([np.cos(a) * r, np.sin(a) * r, 0 * a], -1)
 def hoop(m, r, a0, a1, w, t, col, surf): p = ring(r, a0, a1, max(6, int(abs(a1 - a0) / 9))); m.sweep([[-w / 2, 0], [w / 2, 0], [w / 2, t], [-w / 2, t]], p, col, surf, radial=np.zeros_like(p)) # a flat band round the z axis, t inwards

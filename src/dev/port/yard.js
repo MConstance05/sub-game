@@ -25,7 +25,7 @@ const suit = { on: 'hard' }, SHORE = [
   { wear: { ...suit, job: 'fitter' }, holds: 'toolbag', carries: true, round: [[-18.0, 24, PI / 2, 'ease', 10], [-18.0, -20], [-18.2, -34, PI / 2, 'fix', 17], [-18.0, -20]] },
   { wear: { ...suit, job: 'seaman' }, round: [[-17.6, -4, PI / 2, 'binos', 14], [-17.6, -4, PI / 2, 'hips', 10], [-18, 8, PI / 2, 'idle', 9]] },
   { wear: { ...suit, job: 'ordinary seaman' }, round: [[30.5, -40, 0, 'sweep', 15], [30.6, -43, 0.3, 'sweep', 14], [30.4, -46, -0.2, 'sweep', 15], [30.0, -40, PI, 'idle', 7]] },
-  { wear: { ...suit, job: 'bosun' }, round: [[-28, 96, 0.4, 'talk', 14], [-28, 96, 0.4, 'hips', 9], [-24, 60], [-24, 40, PI / 2, 'point', 8], [-24, 60]] },
+  { wear: { ...suit, job: 'bosun' }, round: [[-24, 96, 0.4, 'talk', 14], [-24, 96, 0.4, 'hips', 9], [-24, 60], [-24, 40, PI / 2, 'point', 8], [-24, 60]] },
 ];
 // On the hull: two who guide the tube down, and a welder with a helper at each of the places worked on at once
 const HANDS = [...[0, 1].map((n) => ({ hand: n, job: n ? 'seaman' : 'bosun' })), ...Array.from({ length: P.repair.places }, (_, n) => ({ weld: n, job: n % 2 ? 'fitter' : 'seaman' }))].map((o) => ({ ...o, wear: { ...suit, job: o.job }, round: [[0, 0, 0, 'idle', 9]] }));

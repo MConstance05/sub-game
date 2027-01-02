@@ -6,6 +6,8 @@ import { P, STATE } from '../src/dev/port/numbers.js';
 import { captain as sail } from '../src/dev/port/captain.js';
 import { moorNow, wall } from '../src/dev/port/rules.js';
 import { sitesOf, toPort, toWorld, works } from '../src/dev/port/site.js';
+import { HALL, buildBase, buildHall, buildQuays } from '../src/dev/port/modern.js';
+import { kit } from '../src/view/shipkit.js';
 import { yardWork } from '../src/dev/port/work.js';
 import { planFlight } from '../src/sim/flight.js';
 import { PRACTICE, WORLD } from '../src/sim/constants.js';
@@ -33,7 +35,7 @@ test('the hatch that the crane fills stands open while it does, is the one that 
 
 test('every 8 km map has three places for ports far from each other, each of another kind, level under the dock and deep enough in front, the same each time; smaller maps have none', () => {
   for (const kind of Object.keys(LAYOUTS)) {
-    terrain.use('large', kind); const list = sitesOf(terrain); assert.ok(list.length === 3, kind); assert.equal(new Set(list.map((q) => q.kind)).size, list.length); const again = buildTerrain('small'); again.use('large', kind); assert.deepEqual(sitesOf(again), list);
+    terrain.use('large', kind); const list = sitesOf(terrain); assert.ok(list.length === 3, kind); assert.equal(new Set(list.map((q) => q.kind)).size, LAYOUTS[kind].port === 'modern' ? 1 : list.length); const again = buildTerrain('small'); again.use('large', kind); assert.deepEqual(sitesOf(again), list);
     for (const q of list) {
       assert.ok(list.every((o) => o === q || Math.hypot(o.x - q.x, o.z - q.z) > 2000), `${kind}: too near`); const H = (u, v) => { const p = toWorld(q, u, v); return terrain.heightAt(p.x, p.z); };
       for (let u = -100; u <= 100; u += 20) for (const v of [-20, 0, 20]) assert.ok(H(u, v) < P.dock.floor && H(u, v) > -25, `${kind} ${u} ${v} ${H(u, v)}`); for (let u = 140; u <= 320; u += 20) for (const v of [-90, 0, 90]) assert.ok(H(u, v) < -17, `${kind} basin ${u} ${v} ${H(u, v)}`); assert.ok(H(600, 0) < -50, kind);
@@ -121,4 +123,10 @@ test('a captain of the computer with a badly hurt boat, or nothing left to fire,
 test('rounds on a map with a port last as long as the owner has said', async () => { const { MAPS } = await import('../src/sim/maps.js'); assert.equal(MAPS.large.world.minutes, 25); });
 test('the page hears that the boat has left: nothing of the dock stays behind in what it is told', () => {
   const { g, a } = start(), look = receiver(g, 'a'); before(g, a); assert.ok(!look().pd); g.action('a', { a: 'port', do: 'ask' }); run(g, 0.2); assert.ok(look().pd); g.action('a', { a: 'port', do: 'leave' }); run(g, 0.2); assert.ok(!look().pd);
+});
+test('a layout that asks for it has the modern base at all its ports; its hall lets boats pass, and no building stands on or over the defences', () => {
+  LAYOUTS.trial = { ...LAYOUTS.classic, port: 'modern' }; try { assert.deepEqual(sitesOf({ map: 'large', layout: 'trial' }).map((q) => q.kind), [3, 3, 3]); } finally { delete LAYOUTS.trial; } assert.ok(sitesOf({ map: 'large', layout: 'classic' }).every((q) => q.kind < 3));
+  const k = { stone: kit(), main: kit(), small: kit(), fine: kit(), lamps: [], pools: [] }, T = P.dock.top; buildHall(k); buildQuays(k); buildBase(k, () => {}); const stands = P.arms.stand.map(([kind, u, v]) => [kind, v, -u]); let near = 0;
+  for (const n of ['stone', 'main', 'small', 'fine']) for (let i = 0, l = k[n].pos; i < l.length; i += 3) { const x = l[i], y = l[i + 1], z = l[i + 2]; assert.ok(Number.isFinite(x + y + z), n); if (y > T + 0.3) for (const [kind, sx, sz] of stands) if (Math.hypot(x - sx, z - sz) < 2.4) assert.fail(`${n} at ${[x, y, z].map(Math.round)} stands on the ${kind}`); if (z < HALL.z[0] + 2 && Math.abs(x) < 19 && y > T && y < T + 20) near++; }
+  assert.equal(near, 0);
 });

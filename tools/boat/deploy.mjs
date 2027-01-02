@@ -32,6 +32,7 @@ export const SHOTS = {
   canisters: { title: 'Canister launcher', y: -4.7, pod: 0, go: (g, me, act) => act({ a: 'rockets', ...far(g, me, 900), depth: 30 }), from: -0.1, to: 9, cam: [[9, 11, 46], [0, 7.6, 35.5], 46] },
   podair: { title: 'Anti-air launcher', y: -4.7, pod: 1, go: (g, me, act) => { act({ a: 'rockets' }); plane(g, me); }, from: -0.1, to: 7, cam: [[9, 11, 46], [0, 7.8, 35.5], 46] },
   podshield: { title: 'Missile defence launcher', y: -4.7, pod: 2, go: (g, me, act) => { act({ a: 'rockets' }); missile(g, me, false); }, from: -0.1, to: 7, cam: [[9, 11, 46], [0, 7.8, 35.5], 46] },
+  array: { title: 'Towed sonar', y: -30, v: 4, go: (g, me, act) => act({ a: 'array' }), from: 0, to: 6, cam: [[15, 4.5, 50], [7.0, 0, 64], 48] },
   podgun: { title: 'Close-in gun', y: -4.7, pod: 3, go: (g, me, act) => { act({ a: 'rockets' }); missile(g, me, false); }, from: -0.1, to: 7, cam: [[9, 11, 46], [0, 7.8, 35.5], 46] },
 };
 // Each from two more places, by name or all together with --angles: over the opening, into which one looks, and low over the skin, where one sees what it passes and how near. Otherwise `name@over`, `name@low`
@@ -45,6 +46,8 @@ const torn = (g, me) => { for (const [x, y, z] of [PLACES.n[4], PLACES.c[3]]) { 
 export const VIEWS = {
   hurt: { ...sea('Destroyed missile doors', [[9, 12.5, 7], [0.5, 6.4, -2], 46], 4), go: torn }, 'hurt-fore': { ...sea('Destroyed cruise missile doors', [[6, 10.5, -28], [0.5, 6.4, -34], 46], 4), go: torn },
   'sea-bow': sea('Bow wave', [[22, 11, -84], [0, 2, -52], 46]), 'sea-side': sea('Side under way', [[62, 14, -50], [0, 3, -6], 48]), 'sea-deck': sea('From the deck forward', [[0.8, 8.6, -24.5], [0, 6.6, -48], 62]), 'sea-aft': sea('From the deck aft', [[1.0, 8.6, 18], [0, 6.4, 45], 62]), 'sea-wake': sea('Wake', [[14, 16, 46], [0, 1, 90], 55]),
+  'sea-astern': sea('Going astern', [[26, 12, 84], [0, 2, 46], 46], -5), 'sea-astern-side': sea('Going astern, from the side', [[30, 9, 44], [2, 3, 44], 50], -5, -4.7, 7),
+  'sea-masts': sea('Masts after coming up', [[4.2, 15.6, -20.5], [0, 14.3, -15.6], 40], 5, -18, 16),
   'sea-line': sea('Water at the side', [[15, 7.5, -14], [5.5, 4.4, -22], 46]), 'sea-sail': sea('From the bridge', [[0, 14.1, -18.3], [0, 8, -60], 62]), 'sea-rise': sea('Coming up', [[20, 10, -38], [0, 6, -14], 52], 6, -18, 16), 'sea-slow': sea('Slow at the surface', [[22, 11, -84], [0, 2, -52], 46], 3), 'sea-pour': sea('Water running off', [[17, 7.5, -6], [3.8, 5.0, -18], 46], 6, -18, 14), 'under-far': sea('Under water', [[38, 4, -70], [0, 0, -5], 50], 8, -30), 'under-tail': sea('Propulsor', [[11, 5, 80], [0, 0, 58], 46], 8, -30),
 };
 let air, R, PLACES;
@@ -60,7 +63,7 @@ export async function record(shot, C) {
     const { Room, START, Filler } = R, list = [], filler = new Filler(); let now = -1; const room = new Room('FILM', () => {});
     const conn = { open: true, close() {}, send(m) { m = structuredClone(m); const whole = m.t === 's' ? filler.fill(m) : m; if (now >= 0 || !['s', 'ev'].includes(m.t)) list.push([Math.max(now, 0), whole]); } };
     room.add(conn, 'Film'); const p = room.players[0]; room.handle(p, { t: 'map', map: 'medium' }); room.handle(p, { t: 'rules', rules: { ...START, ends: false, bots: ['ghost'], warships: 0, cargo: 0 } }); room.handle(p, { t: 'start' }); clearInterval(room.timer);
-    const g = room.game, me = g.subs.get(p.id); g.time = 0; Object.assign(me, { y: shot.y, orderY: shot.y, v: shot.v ?? 3, thr: shot.v ? 5 : 1, podLoad: shot.pod ?? 0 }); if (shot.load) me.load = C.LOADS.indexOf(shot.load); Object.assign(other(g, me), { y: -60, orderY: -60 });
+    const g = room.game, me = g.subs.get(p.id); g.time = 0; Object.assign(me, { y: shot.y, orderY: shot.y, v: shot.v ?? 3, thr: shot.v ? (shot.v < 0 ? 0 : 5) : 1, podLoad: shot.pod ?? 0 }); if (shot.load) me.load = C.LOADS.indexOf(shot.load); Object.assign(other(g, me), { y: -60, orderY: -60 });
     let fired = false, door = null; const act = (o) => g.action(p.id, o);
     for (let i = -60; i < (shot.to + 1.6) * 30; i++) { now = i / 30; if (now < 1) me.y = me.orderY; if (shot.v) { me.v = shot.v; if (shot.y === -18 && now > 1) me.orderY = -4.7; } if (now >= 1 && !fired) { fired = true; for (const k of ['missileCd', 'mcd', 'icbmCd']) if (me[k]) me[k] = 0; me.tubes?.fill(0); shot.go(g, me, act); } g.over = null; me.hull = 100; room.step(1 / 30); if (fired && !door && shot.near) { const n = shot.near === 'n' ? me.bay?.n : [...(me.ports?.keys() ?? [])].find((k) => k[0] === shot.near)?.slice(1); if (n !== undefined && n !== null) door = PLACES[shot.near][n]; } room.sendSnapshots(); }
     room.game = null; if (shot.near && !door) throw new Error(`no opening of kind ${shot.near} was used`); const side = Math.sign(door?.[0] ?? 1) || 1, by = ([x, y, z]) => (door ? [door[0] + side * x, door[1] + y, door[2] + z] : [x, y, z]); return { list, cam: [by(shot.cam[0]), by(shot.cam[1]), shot.cam[2]] };

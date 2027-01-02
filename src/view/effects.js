@@ -303,9 +303,9 @@ export function createEffects(scene, terrain) {
       if (y > -75) column(x, z, k * (1 - -y / 110));
     },
     // The gas charge that throws a decoy's canister out: a jet of churned water and bubbles along the way it leaves (`d`), which the
-    // sea soon stops, two pockets of air that wobble up, and small bubbles that dribble from the mouth. vx, vz: the boat's own speed
+    // sea soon stops, and small bubbles that dribble from the mouth. vx, vz: the boat's own speed
     podOut(x, y, z, d, vx, vz, first) {
-      if (first) flash(x + d.x * 5, y + d.y * 5, z + d.z * 5, 620, 0.5, 0x7fdcff);
+      if (first) flash(x + d.x * 5, y + d.y * 5, z + d.z * 5, 190, 0.5, 0x7fdcff);
       const jet = (kind, n, from, to, wide, size, life, growth, alpha, keep = 0.6) => {
         for (let i = 0; i < n; i++) {
           const v = rand(from, to), s = Math.random() * 0.9, w = wide * (0.3 + v / to);
@@ -314,8 +314,7 @@ export function createEffects(scene, terrain) {
       };
       jet('cloud', 7, 2, 13, 0.9, 0.55, 1.1, 2.4, 0.3);
       jet('bubble', 34, 3, 26, 1.5, 0.2, 1.5, 0.9, 0.75);
-      jet('pocket', 1, 3, 9, 1.2, 0.75, 1.8, 0.5, 0.8);
-      jet('bubble', 9, 0.2, 2.2, 0.5, 0.11, 2.8, 0.4, 0.6, 0.9);
+      jet('bubble', 16, 0.2, 2.2, 0.5, 0.11, 2.8, 0.4, 0.6, 0.9);
     },
     implosion(x, y, z, line, ball) {
       flash(x, y, z, 5200, 0.3, 0xd8efff); flash(x, y + 6, z, 2600, 0.9, 0x86d4ff);
