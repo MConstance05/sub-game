@@ -81,19 +81,37 @@ function leaves(throughWater) {
   }; mat.customProgramCacheKey = () => 'leaves'; return mat;
 }
 
-// Copies in square tiles. Each tile has one mesh for each distance, and they share the places
+// Copies in square tiles. Each tile has one mesh for each distance, and they share the places. Three by three tiles that are all seen from afar are drawn as one
 function tiled(group, shapes, mat, list, size, until) {
   const bins = new Map(); for (const q of list) { const k = Math.floor(q.x / size) * 4096 + Math.floor(q.z / size); if (bins.has(k)) bins.get(k).push(q); else bins.set(k, [q]); }
-  const m = new THREE.Matrix4(), p = new THREE.Vector3(), r = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3();
-  for (const bin of bins.values()) {
+  const wide = new Map(), m = new THREE.Matrix4(), p = new THREE.Vector3(), r = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3();
+  for (const [key, bin] of bins) {
     const first = new THREE.InstancedMesh(shapes[0], mat, bin.length), c = new Float32Array(bin.length * 3); bin.forEach((q, i) => { first.setMatrixAt(i, m.compose(p.set(q.x, q.y, q.z), r.setFromEuler(e.set(q.ax ?? 0, q.a, q.az ?? 0)), s.set(q.s * (q.w ?? 1), q.s * (q.h ?? 1), q.s * (q.w ?? 1)))); c.set(q.c, i * 3); }); first.instanceColor = new THREE.InstancedBufferAttribute(c, 3); first.computeBoundingSphere();
-    const all = shapes.map((g, i) => { if (!i) return first; const o = new THREE.InstancedMesh(g, mat, 1); o.instanceMatrix = first.instanceMatrix; o.instanceColor = first.instanceColor; o.count = bin.length; o.boundingSphere = first.boundingSphere; return o; }); for (const o of all) { o.visible = false; o.userData.level = all; } group.add(...all); group.userData.sets.push({ all, until, c: first.boundingSphere.center, r: first.boundingSphere.radius });
+    const all = shapes.map((g, i) => { if (!i) return first; const o = new THREE.InstancedMesh(g, mat, 1); o.instanceMatrix = first.instanceMatrix; o.instanceColor = first.instanceColor; o.count = bin.length; o.boundingSphere = first.boundingSphere; return o; }); for (const o of all) { o.visible = false; o.userData.level = all; } group.add(...all); const set = { all, until, c: first.boundingSphere.center, r: first.boundingSphere.radius, on: -1 }; group.userData.sets.push(set);
+    const j = ((key % 4096) + 6144) % 4096 - 2048, i = (key - j) / 4096, k = Math.floor(i / 3) * 4096 + Math.floor(j / 3); if (wide.has(k)) wide.get(k).push(set); else wide.set(k, [set]);
+  }
+  for (const sets of wide.values()) {
+    if (sets.length < 2) continue; const firsts = sets.map((q) => q.all[0]), n = firsts.reduce((a, o) => a + o.count, 0), one = new THREE.InstancedMesh(shapes.at(-1), mat, n), places = one.instanceMatrix.array, colours = new Float32Array(n * 3); let at = 0;
+    for (const o of firsts) { places.set(o.instanceMatrix.array, at * 16); colours.set(o.instanceColor.array, at * 3); at += o.count; } one.instanceColor = new THREE.InstancedBufferAttribute(colours, 3); one.computeBoundingSphere(); one.visible = false; one.userData.level = [one]; group.add(one); group.userData.joined.push({ one, sets });
+  }
+}
+
+// These run in every frame for hundreds of tiles: nothing in them may leave memory behind that has to be cleared away. That is why they are so plain, without Math.hypot and small functions
+const gap = (a, b) => { const x = a.x - b.x, y = a.y - b.y, z = a.z - b.z; return Math.sqrt(x * x + y * y + z * z); };
+function choose({ sets, joined }, camera, reach, under) {
+  for (let n = 0; n < sets.length; n++) {
+    const q = sets[n], { all, until } = q, last = all.length - 1, d = Math.max(0, gap(q.c, camera) - q.r) / reach; let on = -1; for (let i = 0; i < until.length; i++) if (d < until[i]) { on = i; break; }
+    if (on < 0 && until[last] > 5000) on = last; if (under && d > 220) on = -1; q.on = on; for (let i = 0; i <= last; i++) all[i].visible = i === on;
+  }
+  for (let n = 0; n < joined.length; n++) {
+    const { one, sets: own } = joined[n]; let far = true; for (let i = 0; i < own.length; i++) if (own[i].on !== own[i].all.length - 1) { far = false; break; }
+    one.visible = far; if (far) for (let i = 0; i < own.length; i++) own[i].all[own[i].all.length - 1].visible = false;
   }
 }
 
 export function createPlants(terrain, { throughWater, boulder, rockMaterial }) {
-  const group = new THREE.Group(), stones = new THREE.Group(), mat = leaves(throughWater), A = [0, 1, 2].map(conifer), B = [0, 1, 2].map(broad), O = [0, 1, 2].map(round), C = [0, 1].map(bush), D = [tuft()], rocks = [13, 59, 101].map((k) => [5, 2, 1].map((d) => boulder(k * 67, d))), crags = [31, 77].map((k) => [0, 1].map((d) => pillars(k, d))); group.userData.sets = []; stones.userData.sets = [];
-  const clear = (g) => { for (const o of g.children) o.dispose(); g.clear(); g.userData.sets.length = 0; };
+  const group = new THREE.Group(), stones = new THREE.Group(), mat = leaves(throughWater), A = [0, 1, 2].map(conifer), B = [0, 1, 2].map(broad), O = [0, 1, 2].map(round), C = [0, 1].map(bush), D = [tuft()], rocks = [13, 59, 101].map((k) => [5, 2, 1].map((d) => boulder(k * 67, d))), crags = [31, 77].map((k) => [0, 1].map((d) => pillars(k, d))); for (const g of [group, stones]) { g.userData.sets = []; g.userData.joined = []; }
+  const clear = (g) => { for (const o of g.children) o.dispose(); g.clear(); g.userData.sets.length = g.userData.joined.length = 0; };
   const fill = () => {
     clear(group); clear(stones); const rnd = seeded(777), busy = kept(terrain.homes), firs = [], leafy = [], low = [], grass = [], lie = rocks.map(() => []), stand = crags.map(() => []), most = 15000 * Math.max(1, WORLD.wide); let sum = 0;
     const { index, m, sand } = terrain.fine, step = terrain.size / PARTS, sandAt = (x, z) => { const i = (x + WORLD.half) / step, j = (z + WORLD.half) / step, w = BLOCK * PARTS, t = index[Math.floor(j / w) * m + Math.floor(i / w)]; return t < 0 ? 0 : sand[t * SIDE * SIDE + Math.round(j % w) * SIDE + Math.round(i % w)] / 255; };
@@ -116,8 +134,8 @@ export function createPlants(terrain, { throughWater, boulder, rockMaterial }) {
   };
   const show = (under, camera, quality = 'high') => {
     group.visible = !under; if (!camera) return; const reach = { high: 1, medium: 0.7, low: 0.45 }[quality] ?? 1;
-    for (const g of under ? [stones] : [group, stones]) for (const { all, until, c, r } of g.userData.sets) { const d = Math.max(0, Math.hypot(c.x - camera.x, c.y - camera.y, c.z - camera.z) - r) / (under ? 1 : reach), last = all.length - 1; let on = until.findIndex((u) => d < u); if (on < 0 && until[last] > 5000) on = last; if (under && d > 220) on = -1; for (let i = 0; i <= last; i++) all[i].visible = i === on; }
+    if (!under) choose(group.userData, camera, reach, false); choose(stones.userData, camera, under ? 1 : reach, under);
   };
-  const near = (c) => { let least = Infinity; for (const g of [group, stones]) for (const q of g.userData.sets) least = Math.min(least, Math.hypot(q.c.x - c.x, q.c.y - c.y, q.c.z - c.z) - q.r); return least; }, casters = (x, z, r) => [group, stones].flatMap((g) => g.userData.sets.filter((q) => !q.flat && (q.until[0] !== 170 || q.all.length > 1)).filter((q) => Math.hypot(q.c.x - x, q.c.z - z) < q.r + r).map((q) => q.all[Math.min(1, q.all.length - 1)])); // the simpler shapes will do for a shadow
+  const closest = (sets, c, least) => { for (let i = 0; i < sets.length; i++) { const q = sets[i], d = gap(q.c, c) - q.r; if (d < least) least = d; } return least; }, near = (c) => closest(stones.userData.sets, c, closest(group.userData.sets, c, Infinity)), casters = (x, z, r) => [group, stones].flatMap((g) => g.userData.sets.filter((q) => !q.flat && (q.until[0] !== 170 || q.all.length > 1)).filter((q) => Math.hypot(q.c.x - x, q.c.z - z) < q.r + r).map((q) => q.all[Math.min(1, q.all.length - 1)])); // the simpler shapes will do for a shadow
   return { group, stones, fill, show, near, casters };
 }

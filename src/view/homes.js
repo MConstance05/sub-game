@@ -175,6 +175,6 @@ export function createHomes(terrain) {
     }
   };
   // For the shadows (sunshade.js): how near the closest place is, and what stands within r of x, z
-  group.userData.near = (c) => places.reduce((a, p) => Math.min(a, Math.hypot(p.c.x - c.x, p.c.y - c.y, p.c.z - c.z) - p.r), Infinity); group.userData.casters = (x, z, r) => places.filter((p) => Math.hypot(p.c.x - x, p.c.z - z) < p.r + r).flatMap((p) => [p.near, ...(p.own ? [p.own] : [])]);
+  group.userData.near = (c) => { let least = Infinity; for (const p of places) { const x = p.c.x - c.x, y = p.c.y - c.y, z = p.c.z - c.z, d = Math.sqrt(x * x + y * y + z * z) - p.r; if (d < least) least = d; } return least; }; group.userData.casters = (x, z, r) => places.filter((p) => Math.hypot(p.c.x - x, p.c.z - z) < p.r + r).flatMap((p) => [p.near, ...(p.own ? [p.own] : [])]);
   return group;
 }
