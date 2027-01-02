@@ -193,7 +193,7 @@ function noiseTexture(size = 512) {
   }
   const t = new THREE.DataTexture(data, size, size);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  t.generateMipmaps = true; t.anisotropy = finely; t.needsUpdate = true;
   return t;
 }
 
@@ -234,6 +234,11 @@ function chopTexture(size = 256) {
 export const DARK_AT = 300;
 const FADE = DARK_AT / 2.1;
 export const CLEAR = 3; // how much deeper with uClear
+// How finely the noise is filtered where one looks along a surface: on a weak card that is a seventh of what the hull costs. High keeps all of it
+let finely = 8;
+export function filterNoise(quality) {
+  finely = { low: 1, medium: 2, high: 8 }[quality] ?? 8; const t = shared.uNoise.value; if (t && t.anisotropy !== finely) { t.anisotropy = finely; t.needsUpdate = true; }
+}
 export const daylight = (y) => Math.exp(-((Math.min(0, y) / (FADE * (1 + CLEAR * shared.uClear.value))) ** 2));
 
 // Everything here is measured from the boat (uEye), never the camera, so looking around does not change
