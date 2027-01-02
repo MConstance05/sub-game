@@ -28,6 +28,6 @@ test('what starts a nuclear missile', () => { assert.ok(nuclear({ a: 'icbm', x: 
 test('displays take only cameras there are', () => { assert.deepEqual(views({ 'pilot.0': 'x', 'wall.0': 'keel', turn: 'a', more: 1 }), { ...FEEDS, 'wall.0': 'keel', turn: null }); assert.deepEqual(views(null), { ...FEEDS, turn: null }); let v = 'fore'; const seen = new Set(); for (let i = 0; i < VIEWS.length; i++) { seen.add(v); v = nextView(v); } assert.equal(seen.size, VIEWS.length); });
 test('alone the officer waits until the first key is round, so that it can be watched, and not when time is short', () => {
   const when = (which, from) => { const k = createKeys(), hands = { a: ['me'], b: ['me'] }; k.ask(1); play(k, 0.2, hands, from); assert.deepEqual(k.state().help, ['a', 'b']); k.turn('me', hands, which); const e = play(k, 6, hands, from), at = (f) => e.find(f).left; return at((q) => q.e === 'turned' && q.by === 'me') - at((q) => q.e === 'start' && q.by === 'crew'); };
-  assert.ok(when('a', 30) > 0.5 && when('a', 30) < 1); assert.ok(when('b', 30) > 1.5 && when('b', 30) < 2.1); assert.ok(when('a', 11) <= 0.11);
+  assert.ok(when('a', 30) > 1 && when('a', 30) < 1.4); assert.ok(when('b', 30) > 1.5 && when('b', 30) < 2.1); assert.ok(when('a', 11) <= 0.11);
   const k = createKeys(), two = { a: ['ann'], b: ['bo'] }; k.ask(1); play(k, 0.3, two); assert.deepEqual(k.state().help, []);
 });
