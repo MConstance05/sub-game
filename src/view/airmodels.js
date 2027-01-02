@@ -3,6 +3,7 @@
 // Every node keeps the way it stands in the file, and turns from there.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { threeColours } from './colours.js';
 import awacs from '../assets/awacs.glb?url';
@@ -20,7 +21,7 @@ function paint(m) { // the files share their paints, so the game does too
 }
 // Fetched while the loading screen is up
 export async function loadAirModels() {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(Object.entries({ awacs, helicopter, torpedo, buoy, noisemaker, decoy }).map(async ([name, file]) => {
     if (models[name]) return;
     const { scene } = await loader.loadAsync(file); scene.traverse((o) => { if (o.isMesh) { threeColours(o.geometry); o.material = paint(o.material); } });

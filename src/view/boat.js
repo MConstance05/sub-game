@@ -3,6 +3,7 @@
 // the hull's own coordinates, so that holes, dents and breaks can be worked out from the place on the hull.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
 import { TUBES, DECOYS, DECK, LAUNCHER } from '../sim/ports.js';
 import { AWAY } from '../sim/pods.js';
@@ -41,7 +42,7 @@ function emptyDecoyTubes(o) {
   p.needsUpdate = true;
 }
 export async function loadSubmarine() {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all([loadCiws(), ...Object.entries({ boat, launcher, canister }).map(async ([name, url]) => {
     const data = await fetchModel(url).catch(() => fetchModel(url)); // once more if the line dropped
     models[name] = (await loader.parseAsync(data, '')).scene;
