@@ -12,6 +12,7 @@ import { canTriangles } from './deckshape.js';
 
 // The edge of a hatch in the deck down to the seat of its lid, [radius, height], as tools/boat/model/hull.py (people) builds it. It belongs to the hull, so nothing of the rooms may cover it: seen at a slant one looks over it into the trunk
 const SEAT = [[0.68, 0], [0.68, -0.17], [0.61, -0.17]];
+const FOOT = { lens: 0.3, aside: 0.15 }, DRY = { dry: true }; // whose eyes look at the sea (waterline.js): the glass of the game's camera is 2.4 m wide, and its picture from under the water is taken half a metre under it, which for somebody on deck is inside the boat
 const DOGS = Math.PI / 10; // how far the ring with the claws turns before a lower lid is free (tools/boat/model/lids.py, LOOSE)
 const LIDS = { fore: 'hatch.fore', aft: 'hatch.aft' }, FAR = 30, NEAR = 0.12, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const about = (o, a) => { const [x, y, z] = o.pivot; return new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...o.axis), a)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z)); };
@@ -112,7 +113,7 @@ export function createDeck(ship, env) {
     // Draws everything there is to see: draw() the game's picture, paint() the rooms
     render(draw, paint, cam) {
       const out = me.outdoors; was = model ? me.through(cam) : null; ship.over = false; if (!out && !was) { paint(); return; }
-      let near = NEAR; if (!out && was.n[1] > 0) { V.set(0, 0, -1).applyQuaternion(cam.quaternion); const c = Math.max(0.3, V.y), h = was.mid[1] - 0.12 - cam.position.y; near = Math.max(NEAR, h * c - 0.5 * Math.sqrt(1 - c * c)); } me.world(cam, near); env.stage.under = false; draw(); if (!was) return; ship.over = true; try { paint(); } finally { ship.over = false; }
+      let near = NEAR; if (!out && was.n[1] > 0) { V.set(0, 0, -1).applyQuaternion(cam.quaternion); const c = Math.max(0.3, V.y), h = was.mid[1] - 0.12 - cam.position.y; near = Math.max(NEAR, h * c - 0.5 * Math.sqrt(1 - c * c)); } me.world(cam, near); env.stage.under = false; const line = env.stage.waterline; line.eyes = out ? FOOT : DRY; try { draw(); } finally { line.eyes = null; } if (!was) return; ship.over = true; try { paint(); } finally { ship.over = false; }
     },
     // Both ways once, before anybody goes out, so that the graphics card knows all it takes
     rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; if (g.edge) g.edge.visible = true; } all.visible = true; renderer.render(mask, cam); const m = new THREE.Mesh(cans[0].q, shell); m.frustumCulled = false; m.onAfterRender = () => { m.visible = false; }; ship.scene.add(m); }, // the shell is drawn once among the rooms, with their lamps: a program belongs to the number of lamps too
