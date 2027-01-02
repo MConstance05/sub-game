@@ -6,10 +6,11 @@ import { ZONES, portalsOf, seen, beside, zoneAt } from './zones.js';
 import { createRoom, readRoom } from './room.js';
 import { createPanels } from './panels.js';
 import { makeReady } from './ready.js';
+import { faults } from '../../faults.js';
 const url = (l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k.split('/').at(-1).replace(/(-words)?\.\w+$/, ''), v])), FILES = url(import.meta.glob(['../../assets/aboard/*.bin', '!**/hull.bin'], { query: '?url', import: 'default', eager: true })), WORDS = url(import.meta.glob('../../assets/aboard/*-words.webp', { query: '?url', import: 'default', eager: true }));
 export const isFinished = (id) => id in FILES, FINISHED = ZONES.filter((z) => isFinished(z.id));
 let worker = null, asked = 0; const waits = new Map();
-function inWorker(u) { if (!worker) { worker = new Worker(new URL('./unpack.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data: { id, r, error } }) => { const w = waits.get(id); waits.delete(id); if (error) w[1](new Error(error)); else w[0](r); }; } return new Promise((ok, no) => { waits.set(++asked, [ok, no]); worker.postMessage({ id: asked, url: new URL(u, location.href).href }); }); }
+export function inWorker(u, more = {}) { if (!worker) { worker = new Worker(new URL('./unpack.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data: { id, r, error } }) => { const w = waits.get(id); waits.delete(id); if (error) w[1](new Error(error)); else w[0](r); }; } return new Promise((ok, no) => { waits.set(++asked, [ok, no]); worker.postMessage({ id: asked, url: u && new URL(u, location.href).href, ...more }); }); }
 // Unpacked beside the page, not at the moment the graphics card asks for it. The picture is turned over here, because the card does not do that with a picture that is already unpacked
 export async function loadWords(id) { const i = await createImageBitmap(await (await fetch(WORDS[id])).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(i); t.addEventListener('dispose', () => i.close()); t.format = THREE.RedFormat; /* only how much ink there is, no colour: a quarter of the memory, 16 MB less for each room, and the same picture to the last point */ t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; return t; }
 export const loadZone = async (id, apart = true) => { const [data, words] = await Promise.all([apart ? inWorker(FILES[id]) : readRoom(FILES[id]), loadWords(id)]); return { data, words }; };
@@ -35,6 +36,9 @@ export function createRooms(boat, surfaces, state, { first = {}, onMade = () => 
     },
     // For pictures from the sea: which of these can be drawn now. The others are fetched and made ready bit by bit
     finished: isFinished, ready: (renderer, ids) => makeReady(made, ids, (id) => { if (coming.size < AT_ONCE) fetchIt(id); }, renderer),
+    // A hole as tear.js describes it, torn into a finished room: worked out beside the page, shown when it is there (a third of a second). Asked for as often as one likes
+    tear(id, hole, i) { const o = made.get(id); if (!o) return null; const l = (o.torn ??= new Map()), now = l.get(hole.n); if (now) return now === true ? null : now; l.set(hole.n, true); const { n, z, a, area } = hole, zone = ZONES.find((q) => q.id === id); inWorker(FILES[id], { hole: { n, z, a, area }, R: hole.R, loose: CHAIRS.filter((c) => c.zone === id), box: zone.box.slice(2, 4) }).then((d) => { if (gone || made.get(id) !== o || l.get(n) !== true) return; l.set(n, d ? o.room.tear(hole, d, i) : { bits: [], empty: true }); }).catch((e) => { l.delete(n); faults.report('a torn room', e); }); return null; },
+    mend(id, n, i) { const o = made.get(id); if (!o?.torn?.has(n)) return; o.torn.delete(n); o.room.tear({ n }, null, i); },
     drop(id) { const o = made.get(id); if (!o) return; made.delete(id); group.remove(o.room.group); onGone(o.room); o.room.dispose(); o.panels?.dispose(); },
     dispose() { gone = true; for (const id of [...made.keys()]) me.drop(id); veil.geometry.dispose(); veil.material.dispose(); },
   };
