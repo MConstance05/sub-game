@@ -61,7 +61,7 @@ def hinged(s, l, near, ax):
     """Where a lid really turns: on the edge of its own outline, on the side of `near`, half way along. Comes with the way into the lid, the way out of the hull, and how deep and wide the lid is from there"""
     c = np.array(l.exterior.segmentize(.03).coords); P = s.at(*c.T); q = l.representative_point() if not l.contains(l.centroid) else l.centroid; u, v = np.array([q.x]), np.array([q.y]); mid, up = s.at(u, v)[0], s.normal(u, v)[0]; ax = unit(ax); d = unit(np.cross(ax, up)); d = d * np.sign((near - mid) @ d or 1); k = (P - mid) @ d; edge = P[k > k.max() - .05]; t = (edge - mid) @ ax; h = edge[np.argmin(abs(t))]; h = h - ax * ((h - mid) @ ax) + d * (k.max() - (h - mid) @ d + .012); up = unit(np.cross(d, ax)); up *= np.sign(up @ s.normal(u, v)[0])
     return h, (-d, up, ax, k.max() - k.min(), np.ptp((P - mid) @ ax))
-def arms(b, h, pin, thick, name, base, gap, angle=1.8, foot=.11, METAL=METAL): # two arms under the lid that reach to a pin in the edge of the hole, each between the cheeks of a bracket on the wall of the hole
+def arms(b, h, pin, thick, name, base, gap, angle=1.8, foot=.11, METAL=METAL, STEEL=STEEL, cheek=None): # two arms under the lid that reach to a pin in the edge of the hole, each between the cheeks of a bracket on the wall of the hole
     into, up, ax, deep, wide = pin; k = min(1, deep / 1.1); w = (.035 * k + .012) * (1.5 if deep > 1.3 else 1); low = thick + .03 * k; now = b.now
     def bar(a, c, r0, r1, t0, t1, ink): # a block: along the axis a to c, into the lid r0 to r1, below the skin t0 to t1
         P = np.array([h + ax * x + into * y - up * z for x in (a, c) for y in (r0, r1) for z in (t0, t1)]); m = P.mean(0)
@@ -72,7 +72,7 @@ def arms(b, h, pin, thick, name, base, gap, angle=1.8, foot=.11, METAL=METAL): #
         for r, e in ((r0, -1), (r1, 1)): P = np.stack([h + ax * (x - w) + d * r, h + ax * (x + w) + d * r], 1); b.add(P, np.broadcast_to(n * e, P.shape), [t for i in range(8) for t in ([2 * i, 2 * i + 1, 2 * i + 3], [2 * i, 2 * i + 3, 2 * i + 2])], METAL)
     for x in ((-.24 * wide, .24 * wide) if wide < 3.2 else (-.40 * wide, -.14 * wide, .14 * wide, .40 * wide)):
         b.part(name); horn(x, max(.03, thick * .8), low + .012 * k); bar(x - w, x + w, .015, .46 * deep, thick - .004, low + .012 * k, METAL); bar(x - w, x + w, .003, .05 * k + .02, min(thick, .045), low + .012 * k, METAL)
-        b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, (.24 if deep > 1.3 or k < .6 else .15) * k, thick + .008, low + foot * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + foot * k, STEEL)
+        b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, cheek or (.24 if deep > 1.3 or k < .6 else .15) * k, thick + .008, low + foot * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + foot * k, STEEL)
         bar(x - w - .006 - .026 * k, x + w + .006 + .026 * k, -.006, .018, .008, .032, METAL) # the pin itself: with a lid that opens far the arm turns out of the cheeks and leaves it to be seen
     b.part(now)
 def ribs(b, s, l, rib, t, no): # the inside of a heavy lid: a frame round it, webs across, and its number, to be read from the middle of the deck while it stands open. The lid turns on its outer edge
@@ -101,7 +101,7 @@ def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, t
     for i, l in enumerate(leaf or [outline]):
         n = name if len(leaf or [0]) == 1 else f'{name}.{"ab"[i]}'; h = hinge[i] if leaf else hinge; ax = axis[i] if leaf else axis; h, pin = (h, None) if slid else hinged(s, l, np.asarray(h, float), np.asarray(ax, float)); flip = pin is not None and np.cross(np.asarray(ax, float), pin[0]) @ pin[1] * angle < 0; ax = tuple(-q for q in ax) if flip else ax; b.part(n, kind=kind or name.split('.')[0], pivot=h, axis=ax, angle=angle, during=during); q = smaller(l, GAP); b.lid(s, q, ink, thick, under=STEEL, seal=(smaller(l, GAP + .03).difference(smaller(l, GAP + .03 + min(.05, thick * .5))), RUBBER) if thick > .045 and l.area > .1 else None, edge=METAL if thick > .15 else STEEL, marks=marks)
         rib = smaller(l, .16)
-        if pin: arms(b, h, pin, thick, n, base, GAP, abs(angle))
+        if pin: arms(b, h, pin, thick, n, base, GAP, abs(angle), **(dict(STEEL=METAL, cheek=.07) if kind == 'saildoor' else {})) # the brackets of the door are in the sun while it stands open: short, and of the metal of its arms
         if thick > .08 and rib.area > .1: b.sheet(s, rib, UNDER if kind in ('c', 'n', 'a', 'r') else METAL, -thick - .035, back=True); b.wall(s, rib, -thick, -thick - .035, METAL)
         if pin and (kind or '') in ('c', 'n', 'a', 'r'): ribs(b, s, l, rib, thick + .035, int(name.split('.')[1]) + 1 if '.' in name else None)
         if kind in ('hatch', 'saildoor', 'bridge', 'mastdoor'):
