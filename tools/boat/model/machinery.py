@@ -384,9 +384,65 @@ def pads(m, R, y0, y1, n, a0, a1, col=0xa3aa9d, puff=.032):
 def dangertag(m, x=0, y=0, z=0, col=0xb3261e, text='DANGER'):
     """A tag tied to a valve or a switch that must not be touched"""
     m.pipe([[x, y, z], [x + .004, y - .05, z + .012]], .0015, 0xd8d4c4, 'cloth', 4); m.box(.055, .10, .0015, K['white'], 'plastic', r=0, at=(x + .005, y - .10, z + .014)); m.box(.055, .032, .0044, col, 'plastic', r=0, at=(x + .005, y - .072, z + .014)); m.word(text, .013, at=(x + .005, y - .072, z + .0169), ink=0xffffff); [m.box(.04, .002, .0036, 0x555555, 'plastic', r=0, at=(x + .005, y - .102 - j * .012, z + .014)) for j in range(4)]
+# ---- what can come loose
+class loose:
+    """`with loose(m, 'tool', 'sinks'):` what is drawn inside is one thing that blow or water can carry off (src/dev/aboard/loose.js, section 10 of docs/submarine-shared.md). kind: floats, sinks, soaks.
+    `write_loose` puts the lines for the list into the folder LOOSE_TO, if that is set; tools/boat/loose.mjs checks them"""
+    def __init__(self, m, name, kind): self.m, self.name, self.kind = m, name, kind
+    def __enter__(self): self.n = len(self.m.P); return self.m
+    def __exit__(self, *a):
+        P = np.concatenate(self.m.P[self.n:]); l = self.m.__dict__.setdefault('free', []); k = sum(q['name'] == self.name for q in l) + 1; l.append(dict(name=self.name, n=k, kind=self.kind, own=(self.n, len(self.m.P)), lo=P.min(0) - .002, hi=P.max(0) + .002, tris=sum(len(f) for f in self.m.F[self.n:])))
+def write_loose(m, zone):
+    import json, os
+    to = os.environ.get('LOOSE_TO'); free = getattr(m, 'free', [])
+    if free: # a box takes along every shape that is wholly inside it, so there must be none of anything else
+        R = [(P.min(0), P.max(0)) for P in m.P]; lo, hi = (np.array([q[k] for q in R]) for k in (0, 1))
+        for q in free:
+            i = np.where((lo >= q['lo']).all(1) & (hi <= q['hi']).all(1))[0]; i = i[(i < q['own'][0]) | (i >= q['own'][1])]; big = (q['hi'] - q['lo']).max()
+            if len(i) or big > .65: print(zone, q['name'], q['n'], f'{len(i)} shapes of other things in its box, {big:.2f} m, at', [np.round((lo[k] + hi[k]) / 2, 2).tolist() for k in i[:4]])
+    if to: os.makedirs(to, exist_ok=True); json.dump([dict(id=f"{zone}.{q['name']}.{q['n']}", zone=zone, box=[round(float(v), 3) for v in (*q['lo'], *q['hi'])], kind=q['kind'], tris=q['tris']) for q in free], open(os.path.join(to, zone + '.json'), 'w'))
+def pocket(m, cols, w=.30, name='LOG'):
+    """A holder of sheet metal on a wall for the folders of the watch: zero in the middle of its lower edge on the wall, front to +z"""
+    m.box(w, .012, .085, IRON, r=.002, at=(0, .006, .0425)); m.box(w, .15, .004, IRON, r=.001, at=(0, .075, .084)); m.box(w, .26, .004, IRON, r=.001, at=(0, .13, .002)); [m.box(.004, .15, .085, IRON, r=.001, at=(s * (w / 2 - .002), .075, .0425)) for s in (-1, 1)]; m.word(name, .026, at=(0, .07, .0865), ink=0xe8e4d8)
+    for k, c in enumerate(cols):
+        with loose(m, 'folder', 'soaks'), m.push((-.018 + k * .028, .0135, .016 + k * .026), ('z', (-.03, .045, 0)[k])): m.box(.215, .30, .020, c, 'plastic', r=.003, at=(0, .156, 0)); m.box(.205, .288, .014, K['paper'], 'plastic', r=.001, at=(.006, .156, 0)); m.box(.10, .05, .0008, K['paper'], 'plastic', r=0, at=(0, .25, .0106))
+def boardhung(m, l=.10):
+    """A clipboard that hangs by its cord from a pin at zero, front to +z"""
+    with m.push((0, -.0005, -.01), *TURN['z']): m.rod(.004, .036, BARE, n=8)
+    with loose(m, 'clipboard', 'floats'):
+        m.pipe([[-.005, -l, .012], [-.009, -.01, .018], [0, .0065, .018], [.009, -.01, .018], [.005, -l, .012]], .0022, 0xb8b2a0, 'cloth', 5, bend=.004)
+        with m.push((0, -l - .165, .006), ('x', np.pi / 2)): clipboard(m)
+def worksuit(m, col=0x24324a):
+    """A working jacket, folded and laid down, and a book: what somebody on watch has with them. Zero where it lies"""
+    with loose(m, 'jacket', 'soaks'): m.soft(.27, .035, .23, col, 'cloth', 3.5, 8, at=(0, .0175, 0)); m.soft(.26, .032, .21, col, 'cloth', 3.2, 8, at=(.004, .046, -.004)); m.soft(.15, .022, .055, col, 'cloth', 3, 6, at=(-.02, .064, .06)); m.soft(.12, .020, .05, 0x1c273b, 'cloth', 3, 6, at=(.03, .066, -.05)); m.box(.006, .004, .18, BARE, 'steel', r=.001, at=(.07, .0625, 0))
+def book(m, col=0x8a2f24):
+    with loose(m, 'book', 'soaks'): m.box(.108, .0015, .175, col, 'plastic', r=0, at=(0, .00085, 0)); m.box(.104, .018, .169, 0xd8d0b8, 'plastic', r=.0005, at=(.001, .0107, 0)); m.box(.108, .0015, .175, col, 'plastic', r=0, at=(0, .0206, 0)); m.box(.0015, .0205, .175, col, 'plastic', r=0, at=(-.0537, .0107, 0)); m.box(.07, .0006, .05, 0xd9c48a, 'plastic', r=0, at=(.0, .0216, -.03))
+def jacket(m, R=.125, l=.34, th=.03, col=0x858879):
+    """One half of the insulation that is laced round a flange: a stiff shell of glass cloth, lying on its two edges on zero, its length along x. Closed all round, so that it can turn over in the water"""
+    a, x = np.linspace(.0, np.pi, 15), np.linspace(-1, 1, 9); A, X = np.meshgrid(a, x); puff = (1 - np.abs(X) ** 8) * (1 - np.abs(A / np.pi * 2 - 1) ** 10) * (1 + .10 * np.sin(A * 9) * np.cos(X * 5)); i = np.arange(A.size).reshape(A.shape); q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); f = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+    def sheet(rad, sign, c):
+        P = np.stack([X * l / 2, np.sin(A) * rad, np.cos(A) * rad], -1); N = unit(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); out = np.stack([0 * A, np.sin(A), np.cos(A)], -1) * sign; N *= np.sign((N * out).sum(-1, keepdims=True) + 1e-9); Q = P.reshape(-1, 3); c_ = np.cross(Q[f[40, 1]] - Q[f[40, 0]], Q[f[40, 2]] - Q[f[40, 0]]); m.add(P, N, np.stack([A * R, X * l / 2], -1), f if np.dot(c_, N.reshape(-1, 3)[f[40, 0]]) > 0 else f[:, ::-1], c, 'cloth'); return P
+    sheet(R + th * (.55 + .45 * puff), 1, col); sheet(R, -1, 0xb9b6a6)
+    for s in (-1, 1): # the rims: two half rings and two long edges
+        m.box(l * .985, .012, th * .62, col, 'cloth', r=.003, at=(0, .006, s * (R + th * .29))); m.pipe(np.stack([0 * a + s * l * .4985, np.sin(a) * (R + th * .28), np.cos(a) * (R + th * .28)], -1)[1:-1], th * .30, col, 'cloth', 8, step=1)
+        for w in (-.28, .0, .28): m.pipe([[w * l, .012, s * (R + th * .75)], [w * l + .004, .03, s * (R + th * 1.05)], [w * l + .012, .010, s * (R + th * 1.5)], [w * l + .05, .004, s * (R + th * 2.0)]], .0022, 0x5d5a4c, 'cloth', 5, bend=.01) # the cord it is laced with
+def tray_of(m):
+    """What was taken off for a repair, kept together in a tin tray: a flange, its nuts, and a brush beside it"""
+    with loose(m, 'tray', 'sinks'):
+        m.box(.34, .004, .24, BARE, 'steel', r=.001, at=(0, .002, 0)); [m.box(.34, .03, .004, BARE, 'steel', r=.001, at=(0, .016, s * .118)) for s in (-1, 1)]; [m.box(.004, .03, .232, BARE, 'steel', r=.001, at=(s * .168, .016, 0)) for s in (-1, 1)]
+        for x, z in ((.05, -.06), (.085, -.02), (.06, .03), (.11, .05), (.125, -.07)): hexhead(m, .014, .014, K['steel'], (x, .005, z))
+    with loose(m, 'flange', 'sinks'), m.push((-.275, .0005, .02)): m.turned([[.032, 0], [.085, 0], [.087, .002], [.087, .016], [.085, .018], [.050, .018], [.046, .034], [.032, .034], [.032, 0]], CAST, 'paint', 26, sharp=40)
+    with loose(m, 'brush', 'floats'), m.push((-.03, .009, .19), ('y', 1.3)): m.box(.026, .014, .13, 0x8a6a42, 'wood', r=.004); m.box(.022, .016, .05, 0x2a2420, 'cloth', r=.003, at=(0, 0, -.085))
+def drinks(m, what, gap=.13):
+    """A small shelf with rings that keep what the watch drinks from falling: zero on the wall at its height, front to +z. what: 'bottle', 'mug' or a colour for a mug"""
+    n = len(what); m.box(gap * n, .006, .11, BARE, 'steel', r=.002, at=(0, -.003, .055)); m.box(gap * n, .03, .004, BARE, 'steel', r=.001, at=(0, .012, .002))
+    for k, w in enumerate(what):
+        x = (k - (n - 1) / 2) * gap; r = .0415 if w == 'bottle' else .047; a = np.linspace(.0, 2 * np.pi, 17); m.pipe(np.stack([x + r * np.cos(a), 0 * a + .05, .057 + r * np.sin(a)], -1), .003, BARE, 'steel', 5, step=1); [m.box(.004, .05, .004, BARE, 'steel', r=0, at=(x + e * r, .025, .057)) for e in (-1, 1)]
+        with loose(m, 'bottle' if w == 'bottle' else 'mug', 'floats' if w == 'bottle' else 'sinks'), m.push((x, .0005, .057), ('y', -np.pi / 2)): bottle(m) if w == 'bottle' else mug(m, w)
 def muffs(m, col=0x6f9a83):
     """Ear defenders on a hook"""
-    a = np.linspace(-.25, np.pi + .25, 11); m.pipe([[0, .015, 0], [0, .012, .05], [0, .03, .055]], .005, BARE, 'steel', 6); m.pipe(np.stack([.072 * np.cos(a), -.062 + .072 * np.sin(a), 0 * a + .035], -1), .0065, 0x26292b, 'plastic', 6, step=1); [m.soft(.036, .095, .07, col, 'plastic', 3, 6, at=(e * .066, -.115, .037)) and None or m.soft(.02, .09, .066, 0x1d2022, 'vinyl', 3, 5, at=(e * .045, -.115, .037)) for e in (-1, 1)]
+    a = np.linspace(-.25, np.pi + .25, 11); m.pipe([[0, -.003, -.02], [0, -.003, .05], [0, .026, .064]], .005, BARE, 'steel', 6)
+    with loose(m, 'muffs', 'floats'): m.pipe(np.stack([.072 * np.cos(a), -.062 + .072 * np.sin(a), 0 * a + .035], -1), .0065, 0x26292b, 'plastic', 6, step=1); [m.soft(.036, .095, .07, col, 'plastic', 3, 6, at=(e * .066, -.115, .037)) and None or m.soft(.02, .09, .066, 0x1d2022, 'vinyl', 3, 5, at=(e * .045, -.115, .037)) for e in (-1, 1)]
 def bucket(m, mop=True):
     m.turned([[0, .006], [.11, .006], [.115, .0], [.118, .006], [.145, .27], [.152, .272], [.152, .282], [.14, .28], [.113, .02], [0, .02]], 0x50606a, 'plastic', 22); m.turned([[.138, .2], [0, .2]], 0x6b7370, 'gloss', 20); m.pipe([[-.15, .26, 0], [-.13, .34, .06], [0, .37, .09], [.13, .34, .06], [.15, .26, 0]], .004, BARE, 'steel', 6, bend=.05)
 def spray(m, col=0xd9ded8): m.turned([[0, 0], [.034, 0], [.038, .01], [.038, .13], [.014, .17], [.014, .19]], col, 'plastic', 14); m.box(.03, .035, .07, 0x9c2f26, 'plastic', r=.006, at=(0, .205, .012)); m.box(.008, .04, .008, 0x9c2f26, 'plastic', r=.002, at=(0, .18, .035))

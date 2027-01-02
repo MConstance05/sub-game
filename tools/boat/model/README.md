@@ -54,6 +54,8 @@ In the living quarters whatever can be held, sat on or worked at leaves a mark w
 
 Left for later: nobody can go down into the reactor compartment (it is seen through four windows and in the cutaway); the throttles at the engine control are pieces that can move but don't yet.
 
+What blow or water can carry off is drawn inside `with loose(m, 'bag', 'sinks'):` (`machinery.py`). `loose_list.py` writes the lines for `src/dev/aboard/loose.js` from it in half a minute, without light, and names every box that holds something else too: a bolt head behind it, or a smaller thing inside it. Run it again after moving anything loose. Hooks start inside the wall (z < 0) and lean at their tip, or `run_on` takes a thin upright end for a hanger and carries it up to the ceiling.
+
 ## Pictures of the control room and the hull
 
 `node tools/boat/model/look.mjs <folder> [views] [--light white,night,reserve] [--crew] [--run seconds]`, `--strip 8 --step 0.35` for movement, `--act sonar:listen` to keep somebody at one thing. In a real match: `node tools/boat/aboard.mjs <script.mjs> <folder>`. The hull in the sea: `look.mjs sub --address nextboat` of the visual skill, in the viewer `--model newsub`.

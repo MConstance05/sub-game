@@ -234,6 +234,8 @@ def control(m, d):
                 with m.push((0, .003, .06), UP): m.word('TRIP   OIL   TURN', .010, ink=0xd8dcd8)
             m.cell = .14
             with m.push((-.05 + W / 2 - .05, .58, .0)): phone(m, cord=False)
+            with m.push((-.30, .30, .0)): pocket(m, (0x24405e, 0x7a1f1a, 0x24405e), name='WATCH LOG')
+            with m.push((.16, .43, .0)): drinks(m, ('bottle', 0xe8e4d8))
             m.pipe([[-W / 2 + .06, .70, 0], [-W / 2 + .06, .70, .06], [W / 2 - .24, .70, .06], [W / 2 - .24, .70, 0]], .014, K['dark'], 'rubber', 9, bend=.03)
             m.box(.3, .4, .012, 0x33393d, r=.004, at=(-.2, .34, -.004)); [m.box(.24, .008, .005, K['dark'], 'plastic', r=.001, at=(-.2, .24 + j * .022, .004)) for j in range(8)]
 
@@ -329,7 +331,7 @@ def engine(boat):
     lights(m, d2, [(s * 3.55, q, 2.25) for s in (-1, 1) for q in (42.4,)] + [(s * 3.05, 45.9, 2.2) for s in (-1, 1)] + [(s * 2.75, 48.7, 2.08) for s in (-1, 1)], w=.17, l=.9); lights(m, d2, [(-.3, 52.7, 2.2)], w=.2, l=.9)
     lights(m, d3, [(0, q, 2.19) for q in (41.9, 44.0, 46.0)] + [(s * 1.0, 39.95, 2.19) for s in (-1, 1)] + [(s * 2.9, 40.45, 2.19) for s in (-1, 1)], w=.2); [lights(m, d3, [(s * 2.9, 48.5, 2.0)], w=.16, red=False) for s in (-1, 1)]
     lanterns(m, d, [(1.0, D2 + 1.95 - d.y + .25, 39.2, 0), (-1.0, D2 + 1.95 - d.y + .25, 39.2, 0), (1.3, D3 + 1.7 - d.y, 39.2, 0)])
-    with on(m, z, g, -1.27, .12, D2, .1): extinguisher(m) # clear of the door, which opens to this side
+    with loose(m, 'extinguisher', 'sinks'), on(m, z, g, -1.27, .12, D2, .1): extinguisher(m) # clear of the door, which opens to this side
     with on(m, z, g, -2.66, 1.55, D2, .03): gauges(m, 3, 2, [('BAR', 'MAIN STEAM'), ('BAR', 'FEED WATER'), ('M', 'CONDENSER'), ('BAR', 'LUBE OIL'), ('C', 'SEA WATER'), ('BAR', 'AIR')])
     air(m, .4, 2.62, 42.2); air(m, -.5, 2.62, 50.0); [headset_at(m, z, g, x) for x in (.72,)]
     for s in (-1, 1): loom(m, d, .215, s, 14, 2 + s, 39, 50.2); loom(m, d, .735, s, 12, 5 + s, 39, 51.6); loom(m, d, 1.02, s, 16, 8 + s, 39, 51.6)
@@ -343,15 +345,19 @@ def engine(boat):
             for z_ in zs_:
                 with turned_to(m, s * (x - n * .0065), D2 + .08, z_, -s * n * np.pi / 2): chips(m, .9, .02, 9, rnd, 0x77807a, .010)
     with on(m, z, g, .98, 1.62, D2, .004): notice(m, .21, .30, 'STEAM LEAK', ['1  SHUT THE THROTTLES', '2  SHUT BOTH BULKHEAD STOPS', '3  SOUND THE ALARM', '4  LEAVE BY THE FORWARD DOOR', '5  AIR MASKS ON', '', 'REPORT TO CONTROL'], bar=0xa8281f)
-    for k, x_ in enumerate((-1.02, -.89)):
-        with on(m, z, g, x_, 1.02, D2, .0): muffs(m, [0x6f9a83, 0x2e3a5a][k])
-    with on(m, z, g, -.955, 1.13, D2, .004): tag(m, 'EAR DEFENDERS', .22, .035, col=0x2456a0, ink=0xffffff)
-    with m.push((-.62, D2, 46.38), ('y', .5)): toolbag(m)
-    with m.push((-.28, D2, 46.42), ('y', .2)): rag(m, 0x8d3a2c)
-    with m.push((3.75, D2, 49.75), ('y', .6)): bucket(m)
+    for k, x_ in enumerate((-1.07, -.87)):
+        with on(m, z, g, x_, 1.27, D2, .0): muffs(m, [0x6f9a83, 0x2e3a5a][k])
+    with on(m, z, g, -.97, 1.38, D2, .004): tag(m, 'EAR DEFENDERS', .22, .035, col=0x2456a0, ink=0xffffff)
+    with loose(m, 'bag', 'sinks'), m.push((-.62, D2, 46.38), ('y', .5)): toolbag(m)
+    with loose(m, 'rag', 'soaks'), m.push((-.28, D2, 46.42), ('y', .2)): rag(m, 0x8d3a2c)
+    with loose(m, 'bucket', 'floats'), m.push((3.66, D2, 49.75), ('y', .6)): bucket(m)
+    # the repair at the gearbox: what was taken off lies in its tray, the insulation of the flange beside it
+    with m.push((.34, D2, 46.40), ('y', -.15)): tray_of(m)
+    for x_, z_, a_ in ((.73, 46.30, 1.45), (.34, 46.02, .12)):
+        with loose(m, 'insulation', 'soaks'), m.push((x_, D2 + .004, z_), ('y', a_)): jacket(m)
     dangertag(m, -1.52, D2 + 1.02, 50.985); dangertag(m, 1.1, D2 + 1.02, 50.985, 0xc9a227, 'CAUTION')
     # left lying about: a rag over the rail, a clipboard on the lube tank's pump, a torch
-    with m.push((.55, D2 + 1.02, 50.98), ('y', .1)): m.soft(.22, .03, .07, 0xa0452c, 'cloth', 3, 6); m.soft(.20, .26, .025, 0xa0452c, 'cloth', 4, 6, at=(0, -.13, .025))
+    with loose(m, 'rag', 'soaks'), m.push((.55, D2 + 1.02, 50.98), ('y', .1)): m.soft(.22, .03, .07, 0xa0452c, 'cloth', 3, 6); m.soft(.20, .26, .025, 0xa0452c, 'cloth', 4, 6, at=(0, -.13, .025))
     return m
 def headset_at(m, z, g, x):
     with on(m, z, g, x, 1.62, D2, .03): headset(m)
@@ -404,10 +410,14 @@ def fittings(m, d, d1, z, g):
             m.box(.40, .012, .035, BARE, 'steel', at=(0, .05 - r * .085, .035))
             for k in range(9):
                 if (k * 5 + r * 3) % 7 == 2: continue
-                m.box(.024, .05, .012, [0x1d2b45, 0x1d2b45, 0x7a1f1a][(k + r) % 3], 'plastic', at=(-.168 + k * .042, .082 - r * .085, .036)); m.box(.018, .012, .001, K['paper'], 'plastic', r=0, at=(-.168 + k * .042, .092 - r * .085, .0428))
-    with atwall(m, 1, 21.84, 1.35): m.box(.16, .24, .09, 0xc9a227, r=.012, at=(0, 0, .045)); m.pipe([[-.03, .12, .05], [-.03, .16, .05], [.03, .16, .05], [.03, .12, .05]], .009, K['dark'], 'rubber', 7, bend=.02); m.push((0, .03, .092)); gauge(m, .045, turn=.1, name='CPS'); m.pop(); m.pipe([[.05, -.12, .06], [.05, -.25, .05], [.0, -.36, .05], [-.08, -.25, .05], [-.09, -.08, .05]], .007, K['cable'], 'rubber', 6, bend=.05); m.box(.03, .16, .03, K['graphite'], 'plastic', at=(-.095, .0, .04))
+                def badge(): m.box(.024, .05, .012, [0x1d2b45, 0x1d2b45, 0x7a1f1a][(k + r) % 3], 'plastic', at=(-.168 + k * .042, .082 - r * .085, .036)); m.box(.018, .012, .001, K['paper'], 'plastic', r=0, at=(-.168 + k * .042, .092 - r * .085, .0428))
+                if (k + r) % 3 < 2: badge(); continue
+                with loose(m, 'dosemeter', 'sinks'): badge()
+    with atwall(m, -1, 19.34, 1.62): boardhung(m)
+    with atwall(m, -1, 25.80, 1.16): pocket(m, (0x7a1f1a, 0x24405e, 0xb98a2c), name='DOSE RECORDS')
+    with loose(m, 'meter', 'sinks'), atwall(m, 1, 21.84, 1.35): m.box(.16, .24, .09, 0xc9a227, r=.012, at=(0, 0, .045)); m.pipe([[-.03, .12, .05], [-.03, .16, .05], [.03, .16, .05], [.03, .12, .05]], .009, K['dark'], 'rubber', 7, bend=.02); m.push((0, .03, .092)); gauge(m, .045, turn=.1, name='CPS'); m.pop(); m.pipe([[.05, -.12, .06], [.05, -.25, .05], [.0, -.36, .05], [-.08, -.25, .05], [-.09, -.08, .05]], .007, K['cable'], 'rubber', 6, bend=.05); m.box(.03, .16, .03, K['graphite'], 'plastic', at=(-.095, .0, .04))
     with atwall(m, 1, 20.5, 1.36): phone(m)
-    with atwall(m, 1, 18.95, .30, .09): extinguisher(m)
+    with loose(m, 'extinguisher', 'sinks'), atwall(m, 1, 19.08, .30, .09): extinguisher(m)
     # hand wheels on long spindles that go through the shield: the main steam stop valves, shut from here if the engine room has to be left
     for s in (-1, 1):
         with atwall(m, s, 26.45, 1.32): leadpanel(m, .36, .36, 0x7f8a84, .03, .15); m.push((0, 0, .03), *TURN['z']); m.turned([[.06, 0], [.06, .03], [.03, .04], [.018, .05], [.018, .06]], BRONZE, 'paint', 18); m.pop(); m.push((0, 0, .095), *TURN['z']); wheel(m, .135, K['red'], 5); m.pop(); tag(m, 'MAIN STEAM ' + ('STBD' if s > 0 else 'PORT'), .30, .045, at=(0, -.245, .002)); tag(m, 'SHUT  >', .1, .03, at=(0, .155, .034), col=K['white'])
@@ -579,7 +589,10 @@ def aux1(boat):
     with m.part('escape.aft'), turned_to(m, 1.9, D1, 28.2, 0): # suits in their bags behind glass doors, drawers below
         m.box(1.59, 1.49, .03, 0x9a3b1f, r=.005, at=(0, .745, .017)); [m.box(.03, 1.5, .48, 0x9a3b1f, r=.004, at=(q, .75, .24)) for q in (-.785, -.26, .26, .785)]; [m.box(1.57, .03, .474, 0x9a3b1f, r=.004, at=(0, q, .24)) for q in (.018, .45, .96, 1.481)]
         for k in range(3):
-            for j in (0, 1): [m.soft(.22, .36, .17, [0xd8641c, 0xc9561a][(k + a + j) % 2], 'cloth', 4, 6, at=(-.525 + k * .525 + (a - .5) * .235, .66 + j * .52, .27)) for a in (0, 1)]; m.box(.3, .05, .003, K['white'], 'plastic', r=.001, at=(-.525 + k * .525, .97 + j * .515 - .0, .4825)); m.word(['SUIT 1-4', 'SUIT 5-8', 'SUIT 9-12', 'SUIT 13-16', 'HOODS', 'LIGHTS'][j * 3 + k], .026, at=(-.525 + k * .525, .97 + j * .515, .4845), ink=0x15181a)
+            for j in (0, 1):
+                for a in (0, 1):
+                    with loose(m, 'suit', 'floats'): m.soft(.22, .36, .17, [0xd8641c, 0xc9561a][(k + a + j) % 2], 'cloth', 4, 6, at=(-.525 + k * .525 + (a - .5) * .235, .66 + j * .52, .27))
+                m.box(.3, .05, .003, K['white'], 'plastic', r=.001, at=(-.525 + k * .525, .97 + j * .515 - .0, .4825)); m.word(['SUIT 1-4', 'SUIT 5-8', 'SUIT 9-12', 'SUIT 13-16', 'HOODS', 'LIGHTS'][j * 3 + k], .026, at=(-.525 + k * .525, .97 + j * .515, .4845), ink=0x15181a)
             m.box(.50, .40, .02, 0x9a3b1f, r=.006, at=(-.525 + k * .525, .235, .485)); m.pipe([[-.6 + k * .525, .3, .495], [-.6 + k * .525, .3, .525], [-.45 + k * .525, .3, .525], [-.45 + k * .525, .3, .495]], .008, BARE, 'steel', 6, bend=.015)
         m.word('ESCAPE', .07, at=(0, 1.23, .4815), ink=0xffffff)
     for i, (x, z) in enumerate((a, b) for b in (31.3, 32.3, 33.3) for a in (-.8, .8)): antitube(m, d, i, x, z)
@@ -615,12 +628,13 @@ def aux1(boat):
     with turned_to(m, 0, 3.34, 34.1495, np.pi): chips(m, 3.3, .09, 24, rnd, 0x9a9d98, .016)
     dangertag(m, -1.02, D1 + 1.28, 34.155, 0xb3261e)
     with on(m, z1, g1, .95, 1.55, D1, .004): notice(m, .21, .30, 'ESCAPE', ['1  SUIT ON, HOOD OPEN', '2  TWO AT A TIME IN THE TRUNK', '3  SHUT THE LOWER HATCH', '4  FLOOD, THEN BREATHE OUT', '5  UPPER HATCH OPENS BY ITSELF'], bar=0xd8641c)
-    with m.push((-2.35, D1, 38.62), ('y', .2)): bucket(m)
-    with m.push((-2.02, D1, 38.68)): spray(m)
-    with m.push((1.80, D1, 33.90), ('y', 1.5)): toolbag(m)
+    with loose(m, 'bucket', 'floats'), m.push((-2.35, D1, 38.62), ('y', .2)): bucket(m)
+    with loose(m, 'spray', 'floats'), m.push((-2.02, D1, 38.68)): spray(m)
+    with loose(m, 'bag', 'sinks'), m.push((1.80, D1, 33.90), ('y', 1.5)): toolbag(m)
+    with on(m, z1, g1, -.40, 1.02, D1, .0): pocket(m, (0x24405e, 0xb98a2c, 0x7a1f1a), name='LAUNCHER LOG')
     signs(m, z0, g0, D1, [(-.83, 1.42, 'WATERTIGHT DOOR', .30, K['yellow'], 0x111111)])
     with on(m, z0, g0, -1.15, .95, D1, .034): trefoil(m, .062)
-    with on(m, z0, g0, .80, .12, D1, .1): extinguisher(m)
+    with loose(m, 'extinguisher', 'sinks'), on(m, z0, g0, .80, .12, D1, .1): extinguisher(m)
     with on(m, z0, g0, .80, 1.35, D1, .01): phone(m)
     lights(m, d, [(0, 30.95, 2.3), (0, 33.85, 2.35)] + [(s * 2.0, q, 2.16) for s in (-1, 1) for q in (31.0, 33.0)] + [(s * 2.25, q, 2.0) for s in (-1, 1) for q in (35.2, 37.2)] + [(0, 38.45, 2.1)], w=.2, l=.9); lanterns(m, d, [(.62, 2.02, 28.2, 0), (2.5, 1.75, 38.85, np.pi), (-2.5, 1.75, 38.85, np.pi)]); air(m, -.35, D1 + 2.15, 30.9)
     return m
@@ -688,14 +702,14 @@ def workshop(m, d):
             m.box(1.0, .06, .68, 0x6b4a2c, 'wood', r=.008, at=(0, .88, .0)); m.box(.96, .80, .62, 0x59636a, r=.008, at=(0, .44, -.01)); m.box(.90, .05, .54, K['dark'], at=(0, .024, -.03)); [(m.box(.44, .15, .014, 0x66727a, r=.005, at=(q, .74 - j * .17, .306)), m.pipe([[q - .08, .76 - j * .17, .31], [q - .08, .76 - j * .17, .335], [q + .08, .76 - j * .17, .335], [q + .08, .76 - j * .17, .31]], .006, BARE, 'steel', 5, bend=.012)) for q in (-.235, .235) for j in range(4)]
             with m.push((-.30, .91, .22)): m.box(.16, .05, .2, 0x35506a, r=.01, at=(0, .025, 0)); m.box(.13, .10, .09, 0x35506a, r=.012, at=(0, .10, -.05)); m.box(.13, .10, .05, 0x35506a, r=.012, at=(0, .10, .07)); [m.box(.14, .03, .012, K['steel'], 'steel', at=(0, .135, q)) for q in (-.004, .042)]; m.push((0, .09, .10), *TURN['z']); m.rod(.012, .08, BARE, n=10); m.pop(); m.pipe([[-.09, .09, .17], [.09, .09, .17]], .007, BARE, 'steel', 7)
             with m.push((.28, .91, -.05)): m.box(.26, .03, .34, CAST, r=.006, at=(0, .015, .03)); m.rod(.032, .60, BARE, 'polished', 16, at=(0, .03, -.1)); m.box(.15, .2, .34, G, r=.02, at=(0, .50, .0)); m.rod(.028, .10, BARE, 'polished', 14, at=(0, .31, .10)); m.turned([[.004, .18], [.006, .19], [.006, .26], [.02, .28], [.02, .31]], K['steel'], 'steel', 10, at=(0, 0, .10)); m.box(.20, .02, .20, CAST, at=(0, .15, .07)); at_x(m, (.08, .50, .08), lambda: [m.pipe([[0, .0, 0], [np.cos(a) * .13, .03, np.sin(a) * .13]], .006, BARE, 'steel', 5) for a in np.arange(3) * 2.1])
-            with m.push((.02, .912, .15), ('y', .3)): clipboard(m)
+            with loose(m, 'clipboard', 'floats'), m.push((.02, .912, .15), ('y', .3)): clipboard(m)
         # tools on a board, drawers for small parts behind the machines
         with turned_to(m, x - w / 2 + .12, D2, z, np.pi / 2):
             m.box(l - .05, .95, .03, 0x59636a, r=.005, at=(0, 1.02, .015)); m.box(l - .05, .5, .3, 0x66727a, r=.006, at=(0, .28, .15)); rnd = np.random.default_rng(7)
             [m.box(.20, .09, .012, [0x35506a, 0x66727a][(i + j) % 2], r=.003, at=(-1.28 + i * .215, .11 + j * .115, .306)) for i in range(13) for j in range(4)]
             for k in range(22):
                 q = -1.3 + k * .122; L = rnd.uniform(.16, .30); t = k % 4
-                with m.push((q, 1.34 if k % 2 else .98, .035)):
+                with loose(m, 'tool', 'sinks'), m.push((q, 1.34 if k % 2 else .98, .035)):
                     if t == 0: m.box(.018, L, .008, BARE, 'steel', at=(0, -L / 2, .01)); [m.box(.04, .035, .01, BARE, 'steel', r=.002, at=(0, p, .01)) for p in (0, -L)]
                     elif t == 1: m.rod(.012, .11, [K['red'], K['yellow']][k % 2], 'plastic', 10, at=(0, -.11, .014)); m.rod(.005, L - .1, BARE, n=6, at=(0, -L, .014))
                     elif t == 2: m.rod(.012, L, 0x6b4a2c, 'wood', 8, at=(0, -L, .014)); m.box(.10, .035, .035, K['steel'], 'steel', r=.005, at=(0, .0, .014))
@@ -768,17 +782,18 @@ def aux2(boat):
     panels(m, D2, [-.25, .5, 1.25], [28.1, 29.3, 30.5, 31.7, 32.9, 34.1, 35.3, 36.5, 37.6, 38.9]); panels(m, D2, [-3.2, -2.2], [31.1, 32.3, 33.5, 34.7, 35.9, 37.1]); panels(m, D2, [1.6, 2.4, 3.2], [33.8, 35, 36.2, 37.4])
     rnd = np.random.default_rng(79)
     with turned_to(m, -.445, D2 + .05, 33.9, np.pi / 2): chips(m, 5.2, .09, 34, rnd, 0x8f9894, .016)
-    with m.push((-.62, D2 + .0005, 36.9), ('y', .3)): rag(m, 0x3c5a7a)
-    with m.push((-3.35, D2, 34.15), ('y', .3)): stool(m)
+    with loose(m, 'rag', 'soaks'), m.push((-.62, D2 + .0005, 36.9), ('y', .3)): rag(m, 0x3c5a7a)
+    with loose(m, 'stool', 'sinks'), m.push((-3.35, D2, 34.15), ('y', .3)): stool(m)
+    with m.push((-3.35, D2 + .6245, 34.15), ('y', .5)): worksuit(m)
     with on(m, z1, g1, -1.02, 1.05, D2, .0): muffs(m)
     with on(m, z1, g1, 1.06, 1.35, D2, .004): notice(m, .20, .28, 'FLOODING', ['1  SHUT THIS DOOR', '2  STOP THE PUMP THAT LEAKS', '3  SHUT HULL VALVES', '4  SHORE THE BULKHEAD', '5  REPORT THE DEPTH'], bar=0x2456a0)
     plan(m, 'auxiliary.2', (-.55, D2 + 1.55, z0 + g0 * .1125), 0)
     signs(m, z1, g1, D2, [(-.84, 1.95, 'USE EAR DEFENDERS', .30, 0x2456a0, 0xffffff)])
-    with on(m, z1, g1, .82, .12, D2, .1): extinguisher(m)
-    with on(m, z0, g0, .10, .12, D2, .1): extinguisher(m)
+    with loose(m, 'extinguisher', 'sinks'), on(m, z1, g1, .82, .12, D2, .1): extinguisher(m)
+    with loose(m, 'extinguisher', 'sinks'), on(m, z0, g0, .10, .12, D2, .1): extinguisher(m)
     with on(m, z1, g1, -.80, 1.38, D2, .01): phone(m)
     lights(m, d, [(.55, 29.2), (.75, 31.6), (.75, 34.0), (.75, 36.4), (.05, 38.2), (-2.6, 31.2), (-2.6, 33.3), (-2.7, 35.8), (2.7, 35.8), (-2.9, 37.6), (2.9, 37.6)], w=.2, l=.9); lights(m, d, [(3.3, 29.0), (4.5, 33.9), (-4.5, 29.4)], w=.14, l=.7); lanterns(m, d, [(1.9, 1.95, 28.2, 0), (-.62, 2.05, 38.85, np.pi)]); air(m, -.2, 2.60, 32.8)
-    with m.push((-3.55, D2 + .915, 33.2), ('y', .4)): mug(m)
+    with loose(m, 'mug', 'sinks'), m.push((-3.55, D2 + .915, 33.2), ('y', .4)): mug(m)
     return m
 
 def diesel(m, d):
@@ -891,17 +906,21 @@ def aux3(boat):
         with turned_to(m, X - .9505, D3 + .17, q[2], -np.pi / 2): chips(m, q[5] - .3, .13, 60, rnd, 0x9aa09d, .024)
         for k in range(8):
             with turned_to(m, X - .6805, D3 + .55, zc - L / 2 + (k + .5) * L / 8, -np.pi / 2): chips(m, .38, .38, 5, rnd, 0xa9a59c, .02, edge=k % 2 == 0)
-    with m.push((X - .78, D3 + .2405, za + 1.6), ('y', 1.2)): rag(m, 0x8d3a2c)
-    with m.push((1.05, D3, 35.55), ('y', .2)): stool(m, .5)
-    with m.push((1.35, D3, 37.3), ('y', .9)): toolbag(m)
-    with m.push((1.72, D3, 37.5)): m.turned([[0, 0], [.07, 0], [.072, .01], [.072, .16], [.03, .2], [.016, .21], [.006, .33], [0, .33]], 0x8a2a20, 'gloss', 16) # oil can
-    for k, x_ in enumerate((1.02, 1.15)):
-        with on(m, z1, g1, x_, .98, D3, .0): muffs(m, [0x6f9a83, 0x6f9a83][k])
+    with loose(m, 'rag', 'soaks'), m.push((X - .78, D3 + .2405, za + 1.6), ('y', 1.2)): rag(m, 0x8d3a2c)
+    with loose(m, 'stool', 'sinks'), m.push((1.05, D3, 35.55), ('y', .2)): stool(m, .5)
+    with m.push((1.05, D3 + .5045, 35.55), ('y', .9)): book(m)
+    with loose(m, 'bag', 'sinks'), m.push((1.35, D3, 37.3), ('y', .9)): toolbag(m)
+    with m.push((1.02, D3, 38.25), ('y', .12)): tray_of(m)
+    with loose(m, 'insulation', 'soaks'), m.push((1.44, D3 + .004, 38.35), ('y', .3)): jacket(m, .10, .30)
+    with on(m, z1, g1, -.42, .84, D3, .0): pocket(m, (0x7a1f1a, 0x24405e, 0xb98a2c), name='DIESEL LOG')
+    with loose(m, 'oilcan', 'floats'), m.push((1.72, D3, 37.5)): m.turned([[0, 0], [.07, 0], [.072, .01], [.072, .16], [.03, .2], [.016, .21], [.006, .33], [0, .33]], 0x8a2a20, 'gloss', 16) # oil can
+    for k, x_ in enumerate((-.03, .17)):
+        with on(m, z1, g1, x_, 1.08, D3, .0): muffs(m, [0x6f9a83, 0x6f9a83][k])
     plan(m, 'auxiliary.3', (-.28, D3 + 1.55, z1 + g1 * .1125), np.pi)
     with on(m, z0, g0, .62, 1.02, D3, .004): notice(m, .21, .28, 'DIESEL START', ['1  SNORKEL MAST UP AND DRAINED', '2  OPEN HULL EXHAUST', '3  PRIME OIL UNTIL 2 BAR', '4  AIR ON, PRESS START', '5  WARM UP FOR 3 MINUTES'])
     dangertag(m, 2.2, D3 + 1.12, 37.865)
-    with on(m, z1, g1, .0, .12, D3, .1): extinguisher(m)
-    with on(m, z0, g0, .25, .12, D3, .1): extinguisher(m)
+    with loose(m, 'extinguisher', 'sinks'), on(m, z1, g1, .0, .12, D3, .1): extinguisher(m)
+    with loose(m, 'extinguisher', 'sinks'), on(m, z0, g0, .25, .12, D3, .1): extinguisher(m)
     with on(m, z0, g0, .95, 1.5, D3, .01): phone(m)
     with on(m, z0, g0, 1.15, 1.62, D3, .03): headset(m)
     lights(m, d, [(.35, 29.3, 2.085), (.35, 31.6, 2.085), (.35, 33.9, 2.085), (.35, 36.2, 2.085), (.62, 38.2, 2.085), (-2.3, 30.6, 2.085), (-2.3, 33.2, 2.085), (-2.4, 36.2, 2.085), (1.75, 30.8, 2.16), (1.75, 33.2, 2.16)], w=.2, l=.9); lanterns(m, d, [(.6, 2.0, 28.2, 0), (-.62, 1.95, 38.85, np.pi)]); air(m, .62, .06, 34.9)
@@ -912,7 +931,7 @@ WAYS = {'engine': [(D2, [(0, 39), (.2, 40.2), (0, 41.5), (0, 46.5)]), (D2, [(-1.
 POINTS = __import__('os').path.join(__import__('os').path.dirname(__file__), '../../../src/dev/aboard/points')
 def finished(name, f):
     def build(boat):
-        m = f(boat); write_holds(m, name, POINTS); left = [q for q in run_on(m) if q[1] > .012]; tone(m, 0, WAYS[name], len(name)); print(name, 'ends that lead nowhere:', left) if left else None; return m
+        m = f(boat); write_holds(m, name, POINTS); left = [q for q in run_on(m) if q[1] > .012]; write_loose(m, name); tone(m, 0, WAYS[name], len(name)); print(name, 'ends that lead nowhere:', left) if left else None; return m
     return build
 RAW = {'engine': engine, 'reactor': reactor, 'auxiliary.1': aux1, 'auxiliary.2': aux2, 'auxiliary.3': aux3}; ROOMS = {k: finished(k, f) for k, f in RAW.items()}
 from trunks import way_out
