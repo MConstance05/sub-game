@@ -2,10 +2,10 @@
 // snapshot) and orders only what a captain could, through the same rules, so it can be tried without a browser (test/aboard-crew.test.js).
 //   conn    what command has ordered: thr 0 to 5, depth in metres, course in radians, steering (the plotted course), fire 'hold' | 'target' | 'free', guard (decoys and evasion, on unless switched off)
 //   step(snapshot, { conn, route, target, off, terrain, does: { helm, weapons }, guard: { helm, weapons } }, dt) -> { stick: { thr?, rud, dive } | null, acts: [[a, data]], said: [text, how] }
-import { LOADS, NUKETORP, TORPEDO, torpedoOf, wrapAngle, bearingTo } from '../../sim/constants.js';
+import { SUB, LOADS, NUKETORP, TORPEDO, torpedoOf, wrapAngle, bearingTo } from '../../sim/constants.js';
 import { factsFrom, noDecoy, noTorpedo } from '../../sim/orders.js';
 
-export const DEPTHS = [20, 60, 120, 200, 300], FIRE = { hold: 'HOLD FIRE', target: 'ENGAGE', free: 'WEAPONS FREE' };
+export const DEPTHS = [20, 60, 120, 200, 300], UP = 0 /* ordered as a depth: to the surface */, FIRE = { hold: 'HOLD FIRE', target: 'ENGAGE', free: 'WEAPONS FREE' };
 const REACH = 1500, NEAR = 260, CLEAR = 30, AHEAD = [0, 60, 130, 210, 300], RUN = 900;
 // A good crew, not a perfect one: each torpedo is met a little sooner or later, and now and then a decoy comes too late to be dropped. Otherwise sitting inside with a crew would be safer than
 // steering by hand from outside. Measured with one torpedo in the back at 450 to 1100 m (test/aboard-crew.test.js)
@@ -47,7 +47,7 @@ export function createCrew({ random = Math.random } = {}) {
     let floor = -1e9; const way = Math.sign(me.v || 1); if (terrain) for (const f of AHEAD) floor = Math.max(floor, terrain.heightAt(me.x + Math.sin(me.h) * f * way, me.z - Math.cos(me.h) * f * way));
     const least = Math.max(20, -(floor + CLEAR)), oy = -(me.oy ?? me.y); if ((depth ?? oy) > least + 1) { if (!shallow) out.said.push(['Shallow water, coming up', 'bad']); shallow = true; depth = least; } else if (shallow && (depth ?? oy) < least - 15) shallow = false;
     const most = (me.cr ?? 330) - 25; if ((depth ?? oy) > most) depth = most;
-    if (depth !== null && depth <= DEPTHS[0]) depth = DEPTHS[0] - 1.3; // periscope depth has to be reached, not nearly: the masts see and send from 20 m and above
+    if (depth === UP) depth = SUB.surfaceDepth; else if (depth !== null && depth <= DEPTHS[0]) depth = DEPTHS[0] - 1.3; // periscope depth has to be reached, not nearly: the masts see and send from 20 m and above
     if (rigging && !(threat && guard.helm) && oy < 6.5 && depth > oy) depth = null; // an ordered dive waits on the surface until the hatches to the deck are shut
     if (depth !== null && Math.abs(depth - oy) > 1.2) stick.dive = depth > oy ? -1 : 1;
     return stick;

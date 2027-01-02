@@ -33,7 +33,7 @@ const SCENES = {
   'switchboards towards the engine room, doors open': [there(0.6, 0.35, 28.9, 3) + open],
   'generator deck': [there(0.45, -2.2, 29.5, 3.1), 'w.yaw = 3.1 + 0.5 * Math.sin(t);'],
   'engine room': [there(0.15, 0.35, 41, 3.1), 'w.yaw = 3.1 + 0.5 * Math.sin(t);'],
-  // Out on deck, at the surface: the boat is put there, because the crew by itself comes no higher than 20 m. Abaft the sail without way on, because at speed the sea washes over there and takes the player along. Use --only deck --repeat 1, they come after everything else
+  // Out on deck, at the surface: the boat is put there, so that no time is lost coming up. Abaft the sail without way on, because at speed the sea washes over there and takes the player along. Use --only deck --repeat 1, they come after everything else
   'deck: abaft the sail, looking forward': [onDeck(0.8, 14, 0, 1), 's.deck.top.yaw = 0.5 * Math.sin(t);'],
   'deck: before the sail, looking aft': [onDeck(0.8, -33, 3.1), 's.deck.top.yaw = 3.1 + 0.5 * Math.sin(t);'],
   // Damage, one after the other: a hit in the forward missile room, which floods and is sealed about 50 s later. Use --only hurt --repeat 1
