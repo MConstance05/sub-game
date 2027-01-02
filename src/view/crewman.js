@@ -1,6 +1,7 @@
 // The detailed people: one body with a real face and hands, dressed in pieces that can be put on and left off, in four levels of detail. crewmotion.js moves them.
 // The shapes, the bones and the movements are in assets/people/crewman.glb and the finest shape in crewman-near.glb; tools/people in this repository makes both, and the pictures.
 // Everybody is drawn together: seven materials for each level, whatever anybody wears. Bones and colours lie in the picture of the crew (crewbook.js), so the shadows work for them too
+import { createTapes } from './crewtapes.js';
 import { byPiece, stretch } from './crewpieces.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -91,7 +92,7 @@ const DYED = `varying vec3 vDye; varying float vKind;`, SOILED = `varying vec4 v
 const ONTOP = `#include <project_vertex>\n if (aPart.x == 25.0) gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.016 / max(1.0, length(mvPosition.xyz))), 1.0);`;
 // The name on a sailor's breast, and U.S. NAVY beside it. The tapes are bare in the picture of the clothes; what they say lies in one of its own, four by thirty-two, and the number beside the colour of the skin says which. x y: where on the tape, z: which, and one more (0: no tape)
 const NAMED = /* glsl */ ` varying vec3 vTape; uniform sampler2D uNames;
-  vec3 stitched(vec3 cloth) { float which = floor(vTape.z - 0.5); vec2 at = clamp(vTape.xy, 0.0, 1.0); float on = texture2D(uNames, (vec2(mod(which, 4.0), floor(which / 4.0)) + vec2(at.x, 1.0 - at.y)) / vec2(4.0, 32.0)).r; cloth *= 1.0 - 1.4 * on * (1.0 - on); return mix(cloth, vec3(0.55, 0.40, 0.10) * (0.92 + 0.16 * speck(floor(vec3(at * vec2(190.0, 40.0), which)))), on); }`;
+  vec3 stitched(vec3 cloth) { float which = floor(vTape.z - 0.5); vec2 at = clamp(vTape.xy, 0.0, 1.0); float on = texture2D(uNames, (vec2(mod(which, 4.0), floor(which / 4.0)) + vec2(at.x, 1.0 - at.y)) / vec2(4.0, float(textureSize(uNames, 0).y) / 32.0)).r; cloth *= 1.0 - 1.4 * on * (1.0 - on); return mix(cloth, vec3(0.55, 0.40, 0.10) * (0.92 + 0.16 * speck(floor(vec3(at * vec2(190.0, 40.0), which)))), on); }`;
 const swap = (text, from, to) => { if (!text.includes(from)) throw new Error(`crewman: the shader has no ${from.slice(0, 40)}`); return text.replace(from, () => to); };
 function moving(m, key, fragment, extra) {
   throughWater(m); const was = m.onBeforeCompile; m.name = `crewman ${key}`; m.onBeforeCompile = (s) => { was(s); s.uniforms.uCrew = crewBook; s.uniforms.uShape = shapeBook; s.uniforms.uHeads = headBook; s.uniforms.uReach = shapeReach; s.vertexShader = swap(swap(swap(swap(s.vertexShader, '#include <project_vertex>', ONTOP), '#include <common>', `#include <common>\n${BEND_HEAD}${SHAPE_HEAD}${DYED}`), '#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vec3 shapedTo = position; crewShape(shapedTo, objectNormal); mat4 crewM = crewTurn(); objectNormal = mat3(crewM) * objectNormal;'), '#include <begin_vertex>', MOVED); s.fragmentShader = fragment(swap(s.fragmentShader, '#include <common>', `#include <common>\n${DYED}${extra ?? ''}`)); };
@@ -215,6 +216,8 @@ export function createCrewmen(count, wears = []) {
 }
 // For the model viewer: skin and eyes in one even grey, without hair, so that only the form of a face is judged
 let grey = null; export function greyFaces(on) { if (!kit || on === !!grey?.on) return; const { skin, eye, hair } = kit.mats; if (!grey) { const one = (v) => { const t = new THREE.DataTexture(new Uint8Array([v, v, v, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }; grey = { skin: one(104), eye: one(128), was: { skin: skin.map, eye: eye.map } }; } grey.on = on; skin.map = on ? grey.skin : grey.was.skin; eye.map = on ? grey.eye : grey.was.eye; hair.visible = !on; }
+/** What players typed as their names, on the tapes of their figures: the number for each, for `name` in the clothes (crewtapes.js). Without pictures (tests) nobody has one */
+export const playerTapes = (names) => (kit?.maps.names?.image ? (kit.tapes ??= createTapes(kit.maps.names)).paint(names) : names.map(() => null));
 export const freeLines = () => (kit ? kit.lines.free : 0), madeLines = () => (kit ? kit.lines.made : 0);
 // For the warm-up: one of each shape and material, with the triangles for each set of clothes, so that nothing is left to build once somebody comes into sight. sets: lists of what is worn together
 export const crewmanWarm = (sets) => sets.map((wears) => { const g = createCrewmen(1, wears); kit.sets.add(g.userData.mask); return g.userData.warm(); });
