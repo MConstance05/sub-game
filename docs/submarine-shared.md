@@ -111,7 +111,7 @@ Each at their own moment and strength, by distance and by what they hold.
 
 **On the hull** the same: the place is kept in the boat's metres, the height is that of the deck there, and waves come from `waterline.js`. Whoever stands lower than the sea is swept off. Out there what counts is the boat **as it is drawn**, swell included: `stage.js` keeps it in `userData.drawn = { x, y, z, h, p, r }` of the boat's model (hook of the topside thread).
 
-An ordinary dive waits up to 12 s while somebody is on deck and says so; an emergency dive doesn't.
+An ordinary dive waits until nobody is outside and the upper hatches are shut, 12 s at most, and says so; an emergency dive doesn't wait (`divegate.js`).
 
 ## 5. Crew: what they can be doing, and where they can hold on
 
@@ -184,10 +184,10 @@ What is asked: [submarine-requirements.md](submarine-requirements.md), section 9
 
 1. **One press, one action.** E counts when it goes down, never while it is held. It is given to the one target under the middle of the view and is used up by it. What a press began can't be turned round by the same press, nor by another one within 0.6 s.
 2. **One owner.** The list in `hatches.js` on the captain's page decides; every other page asks and shows. No page moves a lid by itself, and a blended value from the net never becomes an order.
-3. **Whoever uses a way holds it.** `hatches.hold(trunk, who)` from the moment somebody presses E for its ladder until both feet stand on the deck, the casing or the bridge; `hatches.release(trunk, who)`, and by itself when that person leaves the match. While anybody holds it, neither hatch nor ladder moves towards shut: not by a press, not by the crew, not by a door beside it. The captain's page knows the holders of all pages.
-4. A way is asked for as a whole: `open`, `shut`, `moving`. Going out opens what is needed in the right order, one press for the way, not one for each lid.
+3. **Whoever uses a way holds it.** `hatches.hold(trunk, who)` from the moment somebody presses E for its ladder until both feet stand on the deck, the casing or the bridge; `hatches.release(trunk, who)`, and by itself when that person leaves the match. While anybody holds it, neither hatch nor ladder moves towards shut: not by a press, not by the crew, not by a door beside it. The captain's page knows the holders of all pages. One exception: while the boat goes down or the sea is near an open hatch, a hold lapses if that person hasn't moved for 8 s, so that a page that has stopped can't keep her open.
+4. A way is asked for as a whole: `open`, `shut`, `moving`. Going out opens what is needed in the right order, one press for the way, not one for each lid (`way.fore`, `way.sail`, `way.aft`; where the sea is over the upper hatch only the lower one opens). A lower hatch under a shut upper one may stand open at any depth; the crew shuts it when nobody has been near for 25 s. A ladder and a door that swings in the same place take turns: the crew doesn't use the door while somebody is at the open way (`bars`), and after a door the ladder comes down again only when somebody is near.
 5. **Before a dive**: all people outside are told at once, all free hatches shut together, each held one when its last user is through. With nobody outside and all shut, the dive begins in the same step. The aim is 5 to 8 s. An emergency dive doesn't wait, and says so to whoever is still outside before the water comes.
-6. Climbing: `topside.js` and `mover.js` tell where the climber is, `{ way, y, dir, phase: 'on' | 'climb' | 'off', t }`; the crew thread makes the body of it, for the player's own hands and for others. Rungs are points of `aboard/points/`. Nobody else poses a climber.
+6. Climbing: `topside.js` and `mover.js` tell where the climber is, `{ way, y, dir, phase: 'on' | 'climb' | 'off', t }`; the crew thread makes the body of it, for the player's own hands and for others. Rungs are points of `aboard/points/`. Nobody else poses a climber. The player on this page: `ship.deck.top.climber`. The others: `climber` on each person of `others()` in `game.js` (null while they don't climb), sent as one small number with their position.
 7. The hull thread builds the lids as objects (hinge, seal, wheel, dogs, inside). Names, hinge and axis of the movers `hatch.fore`, `hatch.aft`, `hatch.sail`, `door.sail` stay; changes of them are agreed with the hull walk first.
 
 ### One shape for each hole
