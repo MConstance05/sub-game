@@ -6,7 +6,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), R = Math.PI / 180;
 
 // Where the chest is over the feet, metres to the right and forward: whoever leans has it elsewhere than above them
 const chest = (p) => { const [l, b] = p.f.sway; return [-Math.sin(l) * 1.2 * p.f.size, -Math.sin(b) * 1.2 * p.f.size]; };
-export function createHolds(boat, points = []) {
+// ways: where there is floor, people(): who else stands there
+export function createHolds(boat, points = [], { ways = null, people = () => [] } = {}) {
   const grips = points.filter((p) => /grip|rail|handle/.test(p.kind)), rows = new Map(), row = (z) => Math.floor(z), put = (z0, z1, o) => { for (let i = row(z0 - 1); i <= row(z1 + 1); i++) (rows.get(i) ?? rows.set(i, []).get(i)).push(o); }; for (const g of grips) put(g.at[2] - (g.long ?? 0) / 2, g.at[2] + (g.long ?? 0) / 2, { g });
   for (const p of boat.parts ?? []) if (p.box && p.solid !== false) put(p.box[2] - p.box[5] / 2, p.box[2] + p.box[5] / 2, { b: p.box }); for (const q of [...boat.rooms.slice(1).map((r) => ({ z: r.from })), ...(boat.walls ?? [])]) put(q.z, q.z, { w: q });
   const S = new THREE.Vector3(), C = new THREE.Vector3(), face = new THREE.Vector3();
@@ -21,7 +22,15 @@ export function createHolds(boat, points = []) {
     }
     return best ? holdOf(best.pt, s, size, S.clone()) : null;
   }
-  return { near, grips };
+  // Nothing within reach: the nearest place from which there is something, at most two steps away, and which way one has to look there. null if there is none
+  const at = { f: null }, seek = (p) => {
+    if (!ways) return null; const f = p.f, others = people().filter((q) => q !== p && !q.gone && Math.abs(q.y - p.y) < 0.6 && Math.hypot(q.x - p.x, q.z - p.z) < 1.3); at.f = f; at.y = p.y;
+    for (let d = 0; d <= 1.13; d += 0.14) { let best = null, least = 1e9; for (let a = 0; a < (d ? 12 : 1); a++) { const u = p.h + (a * Math.PI) / 6, x = p.x + Math.sin(u) * d, z = p.z - Math.cos(u) * d; if (d && (!ways.fits(x, p.y, z) || !ways.fits((x + p.x) / 2, p.y, (z + p.z) / 2, true) || others.some((q) => Math.hypot(q.x - x, q.z - z) < 0.5 || (q.step && Math.hypot(q.step.x - x, q.step.z - z) < 0.5)))) continue;
+      for (const t of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4]) { at.x = x; at.z = z; at.h = p.h + t; const n = (near(at, 'l', f.size) ? 1 : 0) + (near(at, 'r', f.size) ? 1 : 0); if (!n) continue; const s = Math.abs(t) * 0.5 - n * 0.3; if (s < least) { least = s; best = { x, z, h: at.h }; } } }
+      if (best) return best; }
+    return null;
+  };
+  return { near, grips, seek };
 }
 
 // Whoever has walked past what they hold, or turned away from it, lets go
@@ -40,8 +49,10 @@ export function keepFeet(p, sway, holds, dt, { travels = false } = {}) {
   if (p.falls && p.up && p.falls < 0.45 && (f.hands.l || f.hands.r)) { f.hands.l = f.hands.r = null; p.prop = null; }
   if (p.falls) { p.falls -= dt; if (p.falls <= 0 && !p.up) { p.up = true; p.falls = 0.9; f.play('idle', { over: 0.85 }); } else if (p.falls <= 0) p.falls = 0; if (p.falls) return true; }
   const on = hard > (p.holds ? 0.45 : 0.8) || p.shaken > 0; if (sits || f.climbs || f.lies) { if (on && f.sits && !f.lies && f.rise < 0.02) { f.lean = clamp(f.lean, -2, 8); f.hands.l = SEAT.l; f.hands.r = SEAT.r; p.holds = 'seat'; return true; } if (p.holds) { p.holds = null; f.hands.l = f.hands.r = null; p.left = 0; } return false; }
-  p.rests = Math.max(0, (p.rests ?? 0) - dt); if ((on !== !!p.holds && !(on && p.rests > 0)) || (p.holds === 'near' && behind(p, travels ? 0.27 : 0.10)) || (p.holds === 'near' && travels && Math.hypot(p.x - p.heldAt[0], p.z - p.heldAt[1]) > 0.45)) { const let_ = !!p.holds; p.holds = null; f.hands.l = f.hands.r = null; f.hold = 0; if (let_ && on) p.rests = 0.55 + 0.4 * p.r(); else if (on && p.prop === 'broom') p.holds = 'broom'; else if (on) { const own = keeps(p); let l = own === 'l' ? null : holds.near(p, 'l', f.size), r = own === 'r' ? null : holds.near(p, 'r', f.size); p.clutch = !!own; if (travels && l && r) { if (p.at % 2) l = null; else r = null; } f.hands.l = own === 'l' ? CLUTCH.l : l; f.hands.r = own === 'r' ? CLUTCH.r : r; f.hold = l || r ? 1 : 0; p.holds = 'near'; p.heldAt = [p.x, p.z]; } else p.left = Math.min(p.left, 0.4); }
-  if (on) f.lean = Math.min(f.lean, 7); return on && !travels;
+  // A step to what they can hold, and back to their work once the boat is steady again
+  if (!p.there) p.step = p.came = null; else if (p.step) { const s = p.step, dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz), l = Math.min(d, 0.75 * dt), e = Math.atan2(Math.sin(s.h - p.h), Math.cos(s.h - p.h)), w = clamp(e, -2.4 * dt, 2.4 * dt); if (d > 1e-6) { p.x += (dx / d) * l; p.z += (dz / d) * l; } p.h += w; f.x = p.x; f.z = p.z; f.h = p.h; if (d - l > 0.01 || Math.abs(e - w) > 0.03) return true; p.step = null; if (s.back) p.came = null; } else if (!on && p.came && !p.holds) { p.calm = (p.calm ?? 0) + dt; if (p.calm > 1.2) { p.calm = 0; p.step = { ...p.came, back: true }; } return true; } else p.calm = 0;
+  p.seeks = Math.max(0, (p.seeks ?? 0) - dt); if (on && !travels && p.there && p.holds === 'near' && !f.hold && !p.seeks && !p.errand && !f.low) p.holds = null; /* look again: the boat leans another way now */ p.rests = Math.max(0, (p.rests ?? 0) - dt); if ((on !== !!p.holds && !(on && p.rests > 0)) || (p.holds === 'near' && behind(p, travels ? 0.27 : 0.10)) || (p.holds === 'near' && travels && Math.hypot(p.x - p.heldAt[0], p.z - p.heldAt[1]) > 0.45)) { const let_ = !!p.holds; p.holds = null; f.hands.l = f.hands.r = null; f.hold = 0; if (let_ && on) p.rests = 0.55 + 0.4 * p.r(); else if (on && p.prop === 'broom') p.holds = 'broom'; else if (on) { const own = keeps(p); let l = own === 'l' ? null : holds.near(p, 'l', f.size), r = own === 'r' ? null : holds.near(p, 'r', f.size); if (!l && !r && p.there && !p.errand && !f.low && !(p.seeks > 0) && (p.seeks = 1.5) && (p.step = holds.seek?.(p) ?? null)) { p.came ??= { x: p.x, z: p.z, h: p.h }; f.hands.l = own === 'l' ? CLUTCH.l : null; f.hands.r = own === 'r' ? CLUTCH.r : null; return true; } p.clutch = !!own; if (travels && l && r) { if (p.at % 2) l = null; else r = null; } f.hands.l = own === 'l' ? CLUTCH.l : l; f.hands.r = own === 'r' ? CLUTCH.r : r; f.hold = l || r ? 1 : 0; p.holds = 'near'; p.heldAt = [p.x, p.z]; } else p.left = Math.min(p.left, 0.4); }
+  if (on) { f.lean = Math.min(f.lean, 7); if (!f.hold && !travels) f.slump = Math.max(f.slump, 0.35); /* nothing to hold anywhere near: lower */ } return on && !travels;
 }
 // Seated: both hands on the edge of what is before them
 // What somebody has in hand they keep: a book or a list against the chest with the left, anything else in the right. The other hand is free to take hold
