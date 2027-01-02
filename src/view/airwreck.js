@@ -60,6 +60,19 @@ export function wreckPaint(kind) {
   m.customProgramCacheKey = () => 'airwreck'; return (mats[kind] = m);
 }
 
+// Small details go: corners in the same little cube become one. A wreck is bent, sooty and seen for seconds, so nobody misses a rivet, and it takes half the memory
+function coarser(p, cell) {
+  const n = p.pos.length / 3, spot = new Map(), same = new Map(), to = new Int32Array(n), from = [], lead = [];
+  for (let i = 0; i < n; i++) {
+    const c = [0, 1, 2].map((k) => Math.round(p.pos[i * 3 + k] / cell)).join(); if (!spot.has(c)) { spot.set(c, i); same.set(c, []); } const near = same.get(c); // only where the picture and the way it faces are nearly the same too
+    let to_ = near.find((m) => { const o = from[m]; return Math.abs(p.uv[o * 2] - p.uv[i * 2]) < 0.012 && Math.abs(p.uv[o * 2 + 1] - p.uv[i * 2 + 1]) < 0.012 && p.nor[o * 3] * p.nor[i * 3] + p.nor[o * 3 + 1] * p.nor[i * 3 + 1] + p.nor[o * 3 + 2] * p.nor[i * 3 + 2] > 0.75; });
+    if (to_ === undefined) { to_ = from.length; near.push(to_); from.push(i); lead.push(spot.get(c)); } to[i] = to_;
+  }
+  const pick = (a, size, by) => { const o = new Float32Array(by.length * size); for (let i = 0; i < by.length; i++) for (let k = 0; k < size; k++) o[i * size + k] = a[by[i] * size + k]; return o; }, idx = [];
+  for (let t = 0; t < p.idx.length; t += 3) { const a = to[p.idx[t]], b = to[p.idx[t + 1]], c = to[p.idx[t + 2]]; if (lead[a] !== lead[b] && lead[b] !== lead[c] && lead[a] !== lead[c]) idx.push(a, b, c); }
+  return { pos: pick(p.pos, 3, lead), nor: pick(p.nor, 3, from), uv: pick(p.uv, 2, from), col: pick(p.col, 3, from), idx };
+}
+
 // ---- the whole aircraft as one list of parts ------------------------------------------------
 function partsOf(kind) {
   let g; if (kind === 'jet') { if (!jetReady()) return null; const v = jetView(); g = v.g; v.set({ thr: 0 }, 0); } else { g = airModel(kind === 'heli' ? 'helicopter' : 'awacs')?.g; if (!g) return null; }
@@ -71,7 +84,7 @@ function partsOf(kind) {
       v.fromBufferAttribute(A.position, i).applyMatrix4(m).toArray(pos, i * 3); v.fromBufferAttribute(A.normal, i).applyMatrix3(n3).normalize().toArray(nor, i * 3); if (A.uv) { uv[i * 2] = A.uv.getX(i); uv[i * 2 + 1] = A.uv.getY(i); if (skin && o.material.map.matrix) { const t = o.material.map; uv[i * 2] = uv[i * 2] * t.repeat.x + t.offset.x; uv[i * 2 + 1] = uv[i * 2 + 1] * t.repeat.y + t.offset.y; } }
       for (let k = 0; k < 3; k++) col[i * 3 + k] = c[k] * (A.color && o.material.vertexColors ? A.color.getComponent(i, k) : 1);
     }
-    const I = o.geometry.index, idx = I ? Array.from({ length: I.count }, (_, i) => I.getX(i)) : Array.from({ length: n }, (_, i) => i); list.push({ name, skin, pos, nor, uv, col, idx });
+    const I = o.geometry.index, idx = I ? Array.from({ length: I.count }, (_, i) => I.getX(i)) : Array.from({ length: n }, (_, i) => i); list.push({ name, skin, ...coarser({ pos, nor, uv, col, idx }, (kind === 'plane' ? 0.15 : 0.08) * (skin ? 1 : 1.3)) });
   });
   return list;
 }
