@@ -133,7 +133,7 @@ function reserves(g, s, dt) {
 }
 
 // ---- repair teams ------------------------------------------------------
-function timeFor(j) { return j.kind === 'plug' ? j.hole.area * D.plug : j.kind === 'free' ? D.mend.door : D.mend[groupOf(j.target)] * (0.5 + (100 - j.health) / 100); }
+function timeFor(j) { return j.kind === 'plug' ? D.plug[0] + j.hole.area * D.plug[1] /* a small one needs fewer parts, but each has to be carried and set too */ : j.kind === 'free' ? D.mend.door : D.mend[groupOf(j.target)] * (0.5 + (100 - j.health) / 100); }
 function findJobs(s) {
   const d = s.dmg, keep = new Map(), put = (key, make) => keep.set(key, d.jobs.get(key) ?? { n: d.next++, key, done: 0, by: 0, ...make() });
   for (const h of d.holes) if (h.left > 0 && h.area >= D.seep && h.area <= D.close && !d.gone.has(h.room)) put(`h${h.n}`, () => ({ kind: 'plug', target: h.n, hole: h, room: h.room, spots: standBy(`${h.room} ${h.at.map(r1)}`, h.at, h.room) }));
