@@ -89,7 +89,7 @@ function light(isle, rnd, home, alone, others = []) {
   return { k: 'light', x: R(x), z: R(z), parts, roads, busy };
 }
 function mast(isle, rnd, home, others = []) {
-  const top = isle.at.map(([x, z]) => { const [low, gap] = level(x, z, 12); return [x, z, low - gap * 2.2]; }).filter(([x, z]) => !home || Math.hypot(x - home.x, z - home.z) > 110).filter(([x, z]) => away(x, z, 45, others)).sort((a, b) => b[2] - a[2]);
+  const top = isle.at.map(([x, z]) => { const [low, gap] = level(x, z, 12); return [x, z, low - gap * 2.2, low]; }).filter((q) => q[3] > 4).filter(([x, z]) => !home || Math.hypot(x - home.x, z - home.z) > 110).filter(([x, z]) => away(x, z, 45, others)).sort((a, b) => b[2] - a[2]);
   for (const [x, z] of top.slice(0, 60)) { const a = rnd() * TAU, hx = x + Math.cos(a) * 13, hz = z + Math.sin(a) * 13, parts = [['mast', x, z, R(rnd() * 120), Math.floor(rnd() * 1000)], ['hut', R(hx), R(hz), turn(hx, hz, x, z), 5]], way = home && lane(isle, home.hub, [x - 9, z - 9], home.busy.map(([p, q, r]) => [p, q, r + 2])); if (home && !way) continue; return { k: 'mast', x, z, parts, roads: way ? [way] : [], busy: [[x, z, 12]] }; } return null;
 }
 
@@ -102,9 +102,10 @@ for (const map of Object.keys(MAPS)) for (const layout of Object.keys(LAYOUTS)) 
   }
   if (coves.length) { COVES[map + layout] = coves; terrain = buildTerrain(); terrain.use(map, layout); H = terrain.heightAt; }
   for (const [i, isle] of isles().entries()) {
+    const like = terrain.fine.isles.reduce((a, b) => (Math.hypot(b.x - isle.x, b.z - isle.z) < Math.hypot(a.x - isle.x, a.z - isle.z) ? b : a)).kind;
     let seed = Math.floor(hash(R(isle.x / 40), R(isle.z / 40), 5) * 2147480000) + 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), bay = bays.find((b) => isle.has(b[0], b[1])), role = (i + (map.length % 2)) % 3;
     const many = bay || isle.ha > 40 ? 10 : isle.ha > 12 ? 7 : isle.ha > 5 ? 4 : 3; let home = null;
-    if (bay || isle.ha > 10 || role !== 1) home = village(isle, many, rnd, bay) ?? (bay && village(isle, many, rnd));
+    if (bay || (like !== 'bare' && (like !== 'dunes' || isle.ha > 6) && (isle.ha > 10 || role !== 1))) home = village(isle, many, rnd, bay) ?? (bay && village(isle, many, rnd));
     if (home) list.push(home); if (home && isle.ha > 45) { const second = (() => { const far = { ...isle, at: isle.at.filter(([x, z]) => Math.hypot(x - home.x, z - home.z) > 480) }; return far.at.length > 300 ? village(far, 5, rnd) : null; })(); if (second) { const way = lane(isle, home.hub, second.hub, [...home.busy, ...second.busy].map(([a, b, r]) => [a, b, r + 1.5])); if (way) second.roads.push(way); list.push(second); } }
     if (isle.ha > 12 || role !== 2) { const l = light(isle, rnd, home, !home, list); if (l) list.push(l); } if (isle.ha > 40 || (isle.ha > 4 && role !== 1)) { const m = mast(isle, rnd, home, list); if (m) list.push(m); }
   }
