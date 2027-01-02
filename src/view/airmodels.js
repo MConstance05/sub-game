@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { threeColours } from './colours.js';
+import { packAll } from './squeeze.js';
 import awacs from '../assets/awacs.glb?url';
 import helicopter from '../assets/helicopter.glb?url';
 import torpedo from '../assets/torpedo.glb?url';
@@ -20,11 +21,13 @@ function paint(m) { // the files share their paints, so the game does too
   return mats.get(key);
 }
 // Fetched while the loading screen is up
-export async function loadAirModels() {
+// renderer: the paint of the radar plane is packed on that card (squeeze.js), a quarter of the memory
+export async function loadAirModels(renderer = null) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(Object.entries({ awacs, helicopter, torpedo, buoy, noisemaker, decoy }).map(async ([name, file]) => {
     if (models[name]) return;
     const { scene } = await loader.loadAsync(file); scene.traverse((o) => { if (o.isMesh) { threeColours(o.geometry); o.material = paint(o.material); } });
+    if (name === 'awacs') { const m = [...mats.values()].find((q) => q.map?.name === 'awacs-paint'); [m.map] = packAll(renderer, [m.map], 'color'); }
     models[name] = scene.children.length === 1 ? scene.children[0] : scene;
   }));
 }
