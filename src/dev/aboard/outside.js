@@ -4,6 +4,8 @@ import { createDeck } from './deck.js';
 import { createPeople, outfit } from '../../view/crewjobs.js';
 import { LEVELS, TRUNKS, WHY } from './hatches.js';
 import { openings } from '../boats/openings.js';
+import { createFigure } from './crew/figure.js';
+import { createFollow } from './crew/follow.js';
 import next from '../boats/next.js';
 
 const SINKS = -0.25, LOW = 0.35; // metres a second down that count as diving; how near the sea may come to an open hatch before the crew shuts it
@@ -20,10 +22,10 @@ export function outside(ship, g) {
   // The camera of the game stands where the one on deck stands, so that everything that goes by it (spray, wakes, sounds, what is near) is right for them
   const move = g.stage.moveCamera; g.stage.moveCamera = function moveCamera(dt, t) { if (g.inside() && deck.outdoors && deck.place()) { deck.world(ship.cam); this.side = 1; } else move.call(this, dt, t); };
   // The others of the crew while they are out on deck: sailors with a life vest and a helmet, as on the other ships. Made when somebody first goes out; their program is there since the loading screen
-  let folk = null, on = null; const MOST = 5;
+  let folk = null, on = null; const MOST = 5, follow = createFollow({ boat: next, sway: () => ship.sway ?? null }), drives = function drives(m, dt) { if (this.body !== m.body) { this.body = m.body; this.f = createFigure(m.body, { size: m.size, seed: this.n }); this.f.play('idle', { over: 0 }); Object.assign(this.f, { x: this.x, y: this.y, z: this.z, h: this.h }); } follow(this, dt); m.body.gaze = this.look ?? null; };
   const show = (dt) => {
-    const out = others().filter((p) => p.top && p.at[1] > LEVELS.deck - 0.4), o = own(); if ((!out.length && !folk) || !o) return; if (!folk || on !== o) { folk?.g.userData.dispose(); folk?.g.removeFromParent(); const g = createPeople(MOST, { ship: 900, kind: 'navy' }); if (!g) return; on = o; folk = { g, list: Array.from({ length: MOST }, (_, n) => ({ n, place: n, wear: outfit({ job: 'line handler' }), x: 0, y: 0, z: 0, h: 0, v: 0, act: 'idle', off: true })) }; o.add(g); }
-    folk.list.forEach((p, i) => { const q = out[i]; p.off = !q; if (!q) return; const k = Math.hypot(q.at[0] - p.x, q.at[2] - p.z) > 3 ? 1 : 1 - Math.exp(-dt * 9); p.x += (q.at[0] - p.x) * k; p.y += (q.at[1] - p.y) * k; p.z += (q.at[2] - p.z) * k; p.h = q.yaw ?? 0; p.v = q.v ?? 0; p.act = p.v > 2 ? 'run' : p.v > 0.3 ? 'walk' : 'idle'; }); folk.g.visible = out.length > 0; if (folk.g.visible) folk.g.userData.show(folk.list, dt, g.stage.camera);
+    const out = others().filter((p) => (p.top && p.at[1] > LEVELS.deck - 0.4) || (p.hold && deck.outdoors && p.at[1] > LEVELS.deck - 1.9)), o = own(); /* from the deck one sees the head of a climber first */ if ((!out.length && !folk) || !o) return; if (!folk || on !== o) { folk?.g.userData.dispose(); folk?.g.removeFromParent(); const g = createPeople(MOST, { ship: 900, kind: 'navy' }); if (!g) return; on = o; folk = { g, list: Array.from({ length: MOST }, (_, n) => ({ n, place: n, wear: outfit({ job: 'line handler' }), x: 0, y: 0, z: 0, h: 0, v: 0, act: 'idle', off: true, drives })) }; o.add(g); }
+    folk.list.forEach((p, i) => { const q = out[i], was = p.off; p.off = !q; if (!q) return; if (!p.goal || was || Math.hypot(q.at[0] - p.x, q.at[2] - p.z) > 3) { Object.assign(p, { x: q.at[0], y: q.at[1], z: q.at[2], h: q.yaw ?? 0, v: 0 }); if (p.f) { Object.assign(p.f, { x: p.x, y: p.y, z: p.z, h: p.h }); p.f.plant(); } } p.goal = { at: q.at, yaw: q.yaw ?? 0, v: q.v ?? 0, hold: q.hold ?? null, climber: q.climber ?? null }; }); folk.g.visible = out.length > 0; if (folk.g.visible) folk.g.userData.show(folk.list, dt, g.stage.camera);
   };
   let sunk = false, poured = false;
   const tick = (dt) => {
