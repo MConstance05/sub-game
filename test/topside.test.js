@@ -102,6 +102,13 @@ test('whatever the boat does, a lower hatch that somebody opens stays open, at a
     assert.equal(turnsOf(line) + turnsOf(lid), 0, `${k}, ${name}, ${fps} a second`); assert.equal(line.at(-1), 1);
   }
 });
+test('a dive ordered while the way out opens: the upper hatch goes home, the lower one opens all the same and stays for whoever pressed', () => {
+  for (const k of Object.keys(TRUNKS)) for (const fps of [60, 30, 14, 5]) for (const after of [0.05, 0.3, 1, 2, 3, 4]) {
+    const h = createHatches(), dt = 1 / fps, low = [], run = (more, sec = 9) => { for (let t = 0; t < sec; t += dt) { h.crew(dt, { diving: t >= after, about: () => true, ...more(t) }); h.step(dt); low.push(h.get(`hatch.${k}.low`).v); } };
+    assert.equal(h.order(`way.${k}`, true), null); run(() => ({})); assert.ok(h.shut, `${k} ${fps}: nothing lets the sea in`); assert.equal(low.at(-1), 1); assert.equal(turnsOf(low), 0, `${k} ${fps} ${after}: one press, one way`);
+    for (const why of [{ hurry: true }, { near: true }, { about: () => false }]) { const g = createHatches(); g.order(`way.${k}`, true); for (let t = 0; t < 12; t += dt) { g.crew(dt, { diving: t >= after, about: () => true, ...(t >= after ? why : {}) }); g.step(dt); } assert.deepEqual(g.state(), {}, `${k} ${fps} ${Object.keys(why)}: then both are shut`); }
+  }
+});
 test('nobody near for a while: the crew shuts a lower hatch that was left open', () => { const h = createHatches(); h.order('hatch.sail.low', true); for (let u = 0; u < 40; u += DT) { h.crew(DT, {}); h.step(DT); } assert.equal(h.get('hatch.sail.low').v, 0); });
 test('one press is one action: a second one right after it turns nothing round', () => {
   const h = createHatches(); assert.equal(h.order('way.fore', true), null); h.step(0.2); assert.equal(h.order('way.fore', false), 'soon'); for (let i = 0; i < 30; i++) h.step(0.1); assert.ok(h.passable('hatch.fore.low') && h.passable('hatch.fore.top')); assert.equal(h.order('way.fore', false), null); assert.equal(h.order('way.nowhere', true), 'gone'); assert.equal(h.has('way.nowhere'), false);
