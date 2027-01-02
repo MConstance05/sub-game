@@ -49,8 +49,8 @@ function character(q, size, half, sx, sz) {
 const SPLINE = Array.from({ length: PARTS }, (_, q) => { const t = q / PARTS, u = 1 - t; return [u * u * u / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * u * u * u - 6 * u * u + 4) / 6, t * t * t / 6]; });
 
 // `h`: heights of the coarse net, changed in place. Returns the fine net: for each block the number of its tile or -1, and the tiles one after the other
-export function shapeIsles(h, n, size, half, land, homes = [], works = []) {
-  const bays = land.bays ?? [];
+export function shapeIsles(h, n, size, half, land, homes = [], works = [], coves = []) {
+  const bays = [...(land.bays ?? []), ...coves]; // the same thing in two sizes: [x, z, direction out to sea, size]
   const [sx, sz] = land.shift, S = smoothed(h, n, 7); for (let c = 0; c < S.length; c++) S[c] += LIFT * ease(-50, -8, S[c]); const { far, isle, isles } = shores(S, n, size), D = smoothed(far, n, 2, -BAND - 40), old = h.slice(), G = new Float32Array(n * n), m = (n - 1) / BLOCK;
   const like = isles.map((q) => character(q, size, half, sx, sz));
   for (let c = 0; c < G.length; c++) G[c] = Math.max(0, S[c]); { const g = smoothed(G, n, 14, -1); G.set(g); } // how high the land is around a place
@@ -68,7 +68,7 @@ export function shapeIsles(h, n, size, half, land, homes = [], works = []) {
     at(i, j, p, q); let s = row[0]; if (s > 0) s *= isles[isle[c]].low; const D0 = row[1], g = row[2] * isles[isle[c]].low, x = (i + u) * size - half + sx, z = (j + v) * size - half + sz; if (D0 < -200) return was;
     // What the coast is like here: 0 a beach, 1 a cliff
     let k = ease(0.28, 0.72, L.cliffs + 0.62 * noise2(x / 330, z / 330, 831) + 0.22 * noise2(x / 120, z / 120, 833) + (g - 22) / 90), open = 0, rise = 0;
-    for (const b of bays) { const ax = (i + u) * size - half - b[0], az = (j + v) * size - half - b[1], sn = Math.sin(b[2]), cs = Math.cos(b[2]), U = ax * sn - az * cs + 42 * noise2(x / 130, z / 130, 883), V = az * sn + ax * cs + 42 * noise2(x / 130, z / 130, 907), q = 1 - ease(0, 170, Math.hypot(Math.max(-290 - U, 0), Math.max(Math.abs(V) - 120, 0))); if (q > open) { open = q; const e = Math.hypot(Math.max(-170 - U, 0), Math.max(Math.abs(V) - 60, 0)); rise = 0.36 * (Math.sqrt(e * e + 12000) - 110) + 2.2 * noise2(x / 90, z / 90, 887) + 0.9 * noise2(x / 37, z / 37, 911); } } // a wide bay with level ground behind it
+    for (const b of bays) { const K = b[3] ?? 1, ax = (i + u) * size - half - b[0], az = (j + v) * size - half - b[1], sn = Math.sin(b[2]), cs = Math.cos(b[2]), U = ax * sn - az * cs + 42 * K * noise2(x / 130, z / 130, 883), V = az * sn + ax * cs + 42 * K * noise2(x / 130, z / 130, 907), q = 1 - ease(0, 170 * Math.sqrt(K), Math.hypot(Math.max(-290 * K - U, 0), Math.max(Math.abs(V) - 120 * K, 0))); if (q > open) { open = q; const e = Math.hypot(Math.max(-170 * K - U, 0), Math.max(Math.abs(V) - 60 * K, 0)); rise = 0.36 * (Math.sqrt(e * e + 12000 * K) - 110 * Math.sqrt(K)) + 2.2 * noise2(x / 90, z / 90, 887) + 0.9 * noise2(x / 37, z / 37, 911); } } // a wide bay with level ground behind it
     k *= 1 - open;
     const small = ease(45, 150, wide), d = D0 - mix(44, 8, k) * small + 24 * noise2(x / 205, z / 205, 837) + (mix(7, 13, k) * noise2(x / 78, z / 78, 839) + (1.5 + 5.5 * k) * noise2(x / 27, z / 27, 853)) * mix(0.35, 1, small); let y;
     if (d > 0) {

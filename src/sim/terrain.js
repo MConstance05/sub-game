@@ -5,7 +5,7 @@ import { MAPS, USUAL, cleanMap } from './maps.js';
 import { LAYOUTS } from './layouts.js';
 import { fbm, ridged } from './noise.js';
 import { shapeLand, settle } from './landform.js';
-import { homesOf } from './homes.js';
+import { homesOf, COVES } from './homes.js';
 import { shapeIsles, BLOCK, PARTS, SIDE } from './isles.js';
 
 function polylineDistance(line, x, z) {
@@ -85,7 +85,7 @@ export function buildTerrain(map = USUAL) {
       else {
         if (land.trenches) data = shapeLand(land, n, size, half);
         else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
-        settle(data, n); floor = { data, fine: null, homes }; floor.fine = shapeIsles(data, n, size, half, land, homes, built);
+        settle(data, n); floor = { data, fine: null, homes }; floor.fine = shapeIsles(data, n, size, half, land, homes, built, COVES[key + layout]);
       }
       terrain.keep(key, layout, floor); ({ data } = floor); ({ index, tiles, m: across } = floor.fine);
       Object.assign(terrain, { map: key, layout, data, fine: floor.fine, floor, homes: floor.homes, n, size }); return true;

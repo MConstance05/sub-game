@@ -3,12 +3,24 @@
 // Here too are the pictures of stone and of gravel that floor and boulders are covered with, drawn once by the graphics card while the game loads
 import * as THREE from 'three';
 import { shared } from './water.js';
+import { ROW, LIST } from './groundshader.js';
+import { BLOCK, PARTS, SIDE } from '../sim/isles.js';
 
 const SIZES = { high: [1.25, 192, 5, 160], medium: [1.75, 136, 7, 114], low: [3, 80, 10, 80] }; // width of a square and how many in a row, close by and further off
 
-export function mapGround({ data, n, size }) { // for the map there is now
+const picture = (name, data, w, h) => { const old = shared[name].value, t = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; if (old.type === THREE.FloatType) old.dispose(); shared[name].value = t; };
+export const WIDE = SIDE + 2; // a tile with one more place all round
+export function mapGround(terrain) { // for the map there is now. Returns the tiles, for the meshes
+  const { data, n, size, fine: { index, tiles, m }, heightAt } = terrain, half = ((n - 1) * size) / 2, step = size / PARTS, many = tiles.length / SIDE ** 2, high = Math.max(1, Math.ceil(many / ROW)), all = new Float32Array(ROW * WIDE * (LIST + high * WIDE)), first = ROW * WIDE * LIST;
+  for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) all[b * ROW * WIDE + a] = index[b * m + a];
+  for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) {
+    const t = index[b * m + a]; if (t < 0) continue; const o = first + Math.floor(t / ROW) * WIDE * ROW * WIDE + (t % ROW) * WIDE, x0 = a * BLOCK * size - half, z0 = b * BLOCK * size - half;
+    for (let j = 0; j < SIDE; j++) all.set(tiles.subarray((t * SIDE + j) * SIDE, (t * SIDE + j + 1) * SIDE), o + (j + 1) * ROW * WIDE + 1);
+    for (let k = -1; k <= SIDE; k++) for (const e of [-1, SIDE]) { all[o + (k + 1) * ROW * WIDE + e + 1] = heightAt(x0 + e * step, z0 + k * step); all[o + (e + 1) * ROW * WIDE + k + 1] = heightAt(x0 + k * step, z0 + e * step); }
+  }
+  picture('uFine', all, ROW * WIDE, LIST + high * WIDE);
   const old = shared.uGround.value, t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; if (old.type === THREE.FloatType) old.dispose();
-  shared.uGround.value = t; shared.uGroundAt.value.set(((n - 1) * size) / 2, size, n - 1, 1);
+  shared.uGround.value = t; shared.uGroundAt.value.set(half, size, n - 1, 1); return all.subarray(first);
 }
 
 // One mesh for both nets. The place in the net, and as its height which of the two it is
