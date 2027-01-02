@@ -24,9 +24,16 @@ test('a room torn open: only near the hole, in whole numbers a card can draw, an
     assert.deepEqual(rend(room(), t, { box: [-6, 6] }).position, d.position); }
 });
 test('a repair covers the hole, comes piece by piece and lies on the hull', async () => {
-  const { patchOf, pieceAt, spanOf } = await import('../src/dev/damage/patch.js'), { deckAt, solid } = await import('../src/dev/damage/solid.js');
+  const { patchOf, spanOf } = await import('../src/dev/damage/patch.js'), { deckAt, solid } = await import('../src/dev/damage/solid.js');
   for (const area of [0.05, 0.2, 0.5]) { const t = tearOf(H(1, area), R), d = patchOf(t, { blocked: solid, deck: deckAt }), s = spanOf(t), lo = [9, 9], hi = [-9, -9]; assert.ok(d.pieces.length >= 2 && d.pieces.length <= MOST_BITS); for (let i = 0; i < d.bit.length; i++) { const p = [0, 1, 2].map((k) => d.position[i * 3 + k] + d.pieces[d.bit[i] - 1].mid[k]), [u, v, deep] = t.own(p); assert.ok(p.every(Number.isFinite)); assert.ok(deep > -0.01, `${area}: through the hull, ${deep}`); lo[0] = Math.min(lo[0], u); hi[0] = Math.max(hi[0], u); lo[1] = Math.min(lo[1], v); hi[1] = Math.max(hi[1], v); } assert.ok(lo[0] <= s.u0 && hi[0] >= s.u1 && lo[1] < s.v0 && hi[1] > s.v1);
-    for (const p of d.pieces) { assert.equal(pieceAt(p, 0), null); assert.deepEqual(pieceAt(p, 1), p.mid); } for (let i = 1; i < d.pieces.length; i++) assert.ok(d.pieces[i].on[0] >= 0 && d.pieces[i].on[0] + d.pieces[i].on[1] <= 1.0001); }
+    for (let i = 1; i < d.pieces.length; i++) assert.ok(d.pieces[i].on[0] >= 0 && d.pieces[i].on[0] + d.pieces[i].on[1] <= 1.0001); }
+});
+test('no part of a repair is there before somebody brings it, or moves without a hand on it', async () => {
+  const { patchOf } = await import('../src/dev/damage/patch.js'), { createCarry } = await import('../src/dev/damage/carry.js'), { deckAt, solid } = await import('../src/dev/damage/solid.js'), h = { n: 1, z: -31, a: 1.25, area: 0.45, room: 'cruise', at: [5.6, 1.86, -31] }, P = patchOf(tearOf(h, R), { blocked: solid, deck: deckAt }).pieces, errand = {}, now = [], last = [], set = (i, at) => { now[i] = at && [...at]; };
+  const one = (role, z) => ({ team: 0, role, x: 4.15, y: 0.35, z, h: Math.PI / 2, size: 1, there: false, errand, aim: errand, bag: true, f: { hands: {} } }), two = [one('lead', -30.95), one('mate', -31.85)], m = { dm: { t: [[0, 4.1, 0.35, -31, 7, 10, 3]], j: [[7, 'plug', 1, 4.1, 0.35, -31]] } }, c = createCarry({ solid, deck: deckAt });
+  assert.equal(c.step(0.03, { dm: {} }, h, P, 0, [], set), false); assert.ok(now.every((q) => q === null));
+  for (let t = -2; t < 20.1; t += 1 / 30) { for (const p of two) p.there = t > -1; const shut = Math.min(1, Math.max(0, t / 20)); c.step(1 / 30, m, h, P, shut, two, set); P.forEach((q, i) => { const v = now[i] && last[i] ? Math.hypot(...now[i].map((x, j) => x - last[i][j])) * 30 : 0; assert.ok(v < 5, `part ${i} jumps: ${v}`); if (t > 0.3 && v > 0.05) assert.ok(two.some((p) => c.holds.get(p)?.l.id.split('.')[1] === String(i)), `part ${i} moves by itself`); last[i] = now[i]; }); }
+  P.forEach((q, i) => assert.ok(Math.hypot(...now[i].map((x, j) => x - q.mid[j])) < 1e-6));
 });
 test('what came off lies on the deck, and only what can swim rises with the water', async () => {
   const { createDrift } = await import('../src/dev/damage/drift.js'), at = { mid: [4, 2, -31], size: [0.2, 0.02, 0.1], at: [1, 0.4, -31], turn: [0, 1, 0], flat: 1 }, d = createDrift([{ ...at, kind: 'floats' }, { ...at, kind: 'sinks' }, { ...at, kind: 'soaks' }], { solid: () => false, deck: () => 0.35, fresh: true }), go = (s, level) => { for (let i = 0; i < s * 30; i++) d.step(1 / 30, { level: () => level, flows: [[1, -31.5, 1, 1]], t: i / 30 }); return d.list.map((o) => o.p[1]); };
