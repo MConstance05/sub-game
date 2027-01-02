@@ -28,7 +28,7 @@ export function things(s, players) {
   const arm = (kind, l, name, far, o) => { for (const q of l ?? []) if (!q.done) add(kind, q, typeof name === 'function' ? name(q) : name, typeof far === 'function' ? far(q) : far, { arm: true, ...o, q }); };
   arm('ml', s.ml, (m) => (m.b ? 'SLBM' : m.hy ? 'Hypersonic missile' : m.k ? 'Tomahawk' : 'Cruise missile'), (m) => (m.b ? 120 : 45));
   arm('tp', s.tp, (t) => (t.nd ? 'Needle' : t.nk ? 'Nuclear torpedo' : 'Torpedo'), 32);
-  arm('jb', s.jb, (b) => (b.w === 2 ? 'Nuclear bomb' : 'Bomb'), 36); arm('jm', s.jm, 'Jet missile', 34); arm('hf', s.hf, 'Hellfire', 30); arm('sa', s.sa, 'Anti-air missile', 34); arm('an', s.an, 'Anti-missile missile', 34);
+  arm('jb', s.jb, (b) => (b.w === 2 ? 'Nuclear bomb' : 'Bomb'), 36); arm('jm', s.jm, 'Jet missile', 34); arm('hf', s.hf, 'Hellfire', 30); arm('sa', s.sa, 'Anti-air missile', 34); arm('an', s.an, 'Interceptor', 34);
   arm('rk', s.rk, (q) => (q.w ? 'Torpedo rocket' : 'Canister'), 34); arm('sd', s.sd, 'SeaScan', 26);
   for (const q of s.dc ?? []) add('dc', q, 'Decoy', 24); for (const q of s.mn ?? []) if (q.l !== 1) add('mn', q, 'Mine', 22); for (const q of s.by ?? []) add('by', q, 'Radio buoy', 24);
   return list;
