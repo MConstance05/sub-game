@@ -65,7 +65,7 @@ export function createHatches() {
     crew(dt, { diving = false, near = false, hurry = false, keep = () => false, about = () => false, busy } = {}) {
       const out = [], shut = (h) => { if (!h.want || h.stuck) return; const no = me.order(h.id, false, busy); if (!no) out.push(h.id); else if (no === 'somebody' && diving && h.part === 'top') h.due = true; };
       for (const k of Object.keys(TRUNKS)) {
-        const top = list.get(`hatch.${k}.top`), low = list.get(`hatch.${k}.low`), w = watch[k], open = top.want > 0 || top.v > 0, now = open && (diving || near); w.calm = now ? 0 : w.calm + dt; w.late = now ? w.late + dt : !open || w.calm > 3 ? 0 : w.late;
+        const top = list.get(`hatch.${k}.top`), low = list.get(`hatch.${k}.low`), w = watch[k], open = top.want > 0 || top.v > 0, now = open && (diving || near); if (!diving) top.due = top.slam = false; /* the dive is called off: a wave over the open hatch is only a wave again */ w.calm = now ? 0 : w.calm + dt; w.late = now ? w.late + dt : !open || w.calm > 3 ? 0 : w.late;
         w.idle = low.want && !open && !about(k) ? w.idle + dt : 0; if (w.idle > CREW.tidy) shut(low); if (!now || (!hurry && (w.late < (diving ? CREW.quick : CREW.react) || (keep(k) && w.late < CREW.wait)))) continue; shut(top); shut(low); if (hurry && !top.want) top.slam = true; // she goes now: the lid falls home in half a second, before the sea is there
       } return out;
     },

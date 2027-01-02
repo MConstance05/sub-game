@@ -160,3 +160,8 @@ test('going under with somebody on the ladder: in the opening the sea takes them
     deep = -1.5; for (let i = 0; i < 12 * fps; i++) { deep += 2.8 * dt; step({}, true); } assert.ok(h.shut, `${k} ${where} at ${fps} stays open`); assert.equal(s.where, where === 'opening' ? 'swim' : 'ladder'); if (where === 'below') { for (let i = 0; i < 20 * fps && s.where === 'ladder'; i++) step({ ahead: -1 }, true); assert.equal(s.where, 'below'); }
   }
 });
+
+test('a dive that is called off leaves no hatch marked to slam: a wave over it later changes nothing', () => {
+  const h = createHatches(), top = h.get('hatch.fore.top'); h.order('way.fore', true); for (let i = 0; i < 200; i++) h.step(DT); h.hold('fore', 'a'); h.crew(DT, { diving: true, hurry: true }); assert.ok(top.due); assert.equal(top.want, 1);
+  h.crew(DT, { diving: false }); assert.equal(top.due, false); for (let i = 0; i < 120; i++) { h.crew(DT, {}); h.step(DT, () => 1); } assert.equal(top.want, 1); assert.equal(top.v, 1);
+});
