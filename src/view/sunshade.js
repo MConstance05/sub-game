@@ -67,10 +67,15 @@ export function settleShade(renderer, objects, under, q = 'high') {
   shared.uShadeMap.value = target.depthTexture; shared.uShadeStep.value.set(1 / target.width, 1 / target.height); shared.uShade.value.multiplyMatrices(fit, back.copy(s.o.matrixWorld).invert()); shared.uShadeOn.value = Math.min(1, (FAR - s.far) / 500);
 }
 // Houses, trees and stones on the islands: those round the place in front of the camera. None of them moves, so the picture is made again only when the camera has gone a good way or the sun has (landshade.js)
-const WIDE = 190, sunWas = new THREE.Vector3(), fitLand = new THREE.Matrix4(); let landAt = '', land = null;
+const WIDE = 190, sunWas = new THREE.Vector3(), fitLand = new THREE.Matrix4(); let landAt = '', picture = null;
+// One picture for the land and for what is under water: the camera is never in both, and it takes 20 MB. Whoever draws into it last has it, so the land is drawn again after a dive
+function flat(n) {
+  if (picture?.width === n) return picture; picture?.depthTexture.dispose(); picture?.dispose(); landAt = ''; const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;
+  return (picture = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, generateMipmaps: false, format: THREE.RedFormat }));
+}
 function landShade(renderer, { near, x, y, z, list, state }) {
   if (near > 700) return; const n = quality === 'low' ? 1024 : 2048, key = `${x}|${z}|${state}|${n}`;
-  if (land?.width !== n) { land?.depthTexture.dispose(); land?.dispose(); landAt = ''; const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; land = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, generateMipmaps: false, format: THREE.RedFormat }); }
+  const land = flat(n);
   if (key !== landAt || sunWas.distanceToSquared(SUN) > 2e-5) {
     landAt = key; sunWas.copy(SUN); Z.copy(SUN); X.set(0, 0, 1).addScaledVector(Z, -Z.z).normalize(); Y.crossVectors(Z, X); view.makeBasis(X, Y, Z); Object.assign(cam, { left: -WIDE, right: WIDE, bottom: -WIDE, top: WIDE, near: 1, far: 900 }); cam.updateProjectionMatrix();
     cam.matrixWorld.copy(view).setPosition(x + Z.x * 450, y + Z.y * 450, z + Z.z * 450); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); fitLand.multiplyMatrices(HALF, cam.projectionMatrix).multiply(cam.matrixWorldInverse);
@@ -80,11 +85,11 @@ function landShade(renderer, { near, x, y, z, list, state }) {
 }
 // Under water the light comes in bent (sealight.js), and the shadows are those of the boat one looks at and of what is round it: its sail on its back, its fins, the whole of it on the sea floor
 // and through the shafts of light. The same picture and the same look-up serve for it, since a camera under water sees no carrier's deck
-const AROUND = 78; let below = null; const fitBelow = new THREE.Matrix4();
+const AROUND = 78; const fitBelow = new THREE.Matrix4();
 const whole = (o) => { const u = o.userData; if (u.whale) return false; const d = u.damage; return !(d && typeof d === 'object' && ((d.uCut?.value.x ?? -99) > -90 || (d.uCut?.value.y ?? 99) < 90 || d.uCrush?.value > 0)); }; // what bends or breaks in its shader would not fit its own shadow
 export function shadeBelow(renderer, bent, objects, ground, strong) {
   if (strong <= 0.03) return; const e = shared.uEye.value, n = quality === 'low' ? 1024 : 2048;
-  if (below?.width !== n) { below?.depthTexture.dispose(); below?.dispose(); const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; below = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, generateMipmaps: false, format: THREE.RedFormat }); }
+  const below = flat(n); landAt = '';
   Z.copy(bent); X.set(0, 0, 1).addScaledVector(Z, -Z.z).normalize(); Y.crossVectors(Z, X); view.makeBasis(X, Y, Z); const dot = (AROUND * 2) / n; // in whole dots, so that its edges do not crawl as the boat moves
   at.set(Math.round(e.dot(X) / dot) * dot, Math.round(e.dot(Y) / dot) * dot, e.dot(Z)); Object.assign(cam, { left: -AROUND, right: AROUND, bottom: -AROUND, top: AROUND, near: 1, far: 460 }); cam.updateProjectionMatrix();
   cam.matrixWorld.copy(view).setPosition(at.x * X.x + at.y * Y.x + (at.z + 130) * Z.x, at.x * X.y + at.y * Y.y + (at.z + 130) * Z.y, at.x * X.z + at.y * Y.z + (at.z + 130) * Z.z); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); fitBelow.multiplyMatrices(HALF, cam.projectionMatrix).multiply(cam.matrixWorldInverse);

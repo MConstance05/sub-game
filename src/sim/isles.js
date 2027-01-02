@@ -39,11 +39,21 @@ function shores(S, n, size) {
   return { far, isle, isles };
 }
 
-// What each island is like: how much of its coast is cliff, how high, how rugged inside. Taken from its place on the map, so neighbours differ
-function character(q, size, half, sx, sz) {
-  const k = (s) => noise2((q.x * size - half + sx) / 611 + 0.37, (q.z * size - half + sz) / 611 + 0.71, s) * 1.6; // -1 to 1
-  return { cliffs: clamp(0.42 + 0.5 * k(811) + (q.top > 110 ? 0.12 : 0) - (q.top < 50 ? 0.2 : 0), 0.05, 0.92), tall: clamp(1 + 0.5 * k(823), 0.55, 1.5), rugged: clamp(0.85 + 0.5 * k(827), 0.55, 1.25) };
+// What the islands are like. The largest of a map is high, with cliffs; the others take turns, so that no two neighbours are alike.
+// cliffs: how much of its coast is one. tall: how high those are. rugged: how broken inside. low: how high the hill is against what it was. heads: how many headlands drop into the sea.
+// beach: more sand or less. wood and bare: how much grows there, and how much naked rock shows
+const KINDS = {
+  high: { cliffs: 0.5, tall: 1.2, rugged: 1.1, low: 1, heads: 2, beach: 0, wood: 0, bare: 0.1 },
+  wooded: { cliffs: 0.2, tall: 0.85, rugged: 0.8, low: 0.95, heads: 1, beach: 0, wood: 0.5, bare: 0 },
+  dunes: { cliffs: -0.45, tall: 0.6, rugged: 0.5, low: 0.62, heads: 0, beach: 1.4, wood: -0.7, bare: 0 },
+  bare: { cliffs: 0.5, tall: 1.05, rugged: 1.25, low: 1.05, heads: 2, beach: -0.6, wood: -0.9, bare: 1 },
+}, TURN = ['wooded', 'dunes', 'bare', 'high'];
+function kindsOf(isles) {
+  const order = isles.map((_, i) => i).sort((p, q) => isles[q].cells - isles[p].cells || p - q), out = []; let k = 0;
+  order.forEach((i, at) => { let name = at ? TURN[k++ % TURN.length] : 'high'; if (name === 'dunes' && isles[i].cells > 300) name = 'wooded'; out[i] = name; }); return out; // a broad island keeps its height, because boats hide behind it
 }
+// What the island round a place is like, for plants and the picture: { wood, bare }
+export function natureAt(isles, x, z, out = {}) { let sum = 0, wood = 0, bare = 0; for (const q of isles) { const w = (Math.max(1, Math.hypot(q.x - x, q.z - z) / q.r)) ** -6; sum += w; wood += w * KINDS[q.kind].wood; bare += w * KINDS[q.kind].bare; } out.wood = sum > 0 ? wood / sum : 0; out.bare = sum > 0 ? bare / sum : 0; return out; }
 // Two sizes of noise, each turned away from the grid, so that no hill follows it. About -1 to 1
 const lie = (x, z, w, s) => noise2((x * 0.829 - z * 0.559) / w, (x * 0.559 + z * 0.829) / w, s) * 1.15 + 0.5 * noise2((x * 0.391 + z * 0.920) / (w * 0.47), (z * 0.391 - x * 0.920) / (w * 0.47), s + 1);
 
@@ -70,11 +80,18 @@ const SPLINE = Array.from({ length: PARTS }, (_, q) => { const t = q / PARTS, u 
 export function shapeIsles(h, n, size, half, land, homes = [], works = [], coves = []) {
   const bays = [...(land.bays ?? []), ...coves]; // the same thing in two sizes: [x, z, direction out to sea, size]
   const [sx, sz] = land.shift, S = smoothed(h, n, 7); for (let c = 0; c < S.length; c++) S[c] += LIFT * ease(-50, -8, S[c]); const { far, isle, isles } = shores(S, n, size), D = smoothed(far, n, 2, -BAND - 40), old = h.slice(), G = new Float32Array(n * n), m = (n - 1) / BLOCK;
-  const like = isles.map((q) => character(q, size, half, sx, sz));
+  const like = kindsOf(isles).map((k) => KINDS[k]);
   for (let c = 0; c < G.length; c++) G[c] = Math.max(0, S[c]); { const g = smoothed(G, n, 14, -1); G.set(g); } // how high the land is around a place
-  for (const q of isles) q.low = Math.min(1.08, (0.44 * q.broad + 27) / q.top); // a small island is no steep cone
+  isles.forEach((q, i) => { q.low = Math.min(1.08, (0.44 * q.broad + 27) / q.top) * like[i].low; }); // a small island is no steep cone
   // What belongs to an island goes over softly into what belongs to the next one, for those that have grown together
-  const kinds = isles.map((q, i) => [like[i].cliffs, like[i].tall, like[i].rugged, q.broad, q.low, q.top * q.low]), mean = [0, 1, 2, 3, 4, 5].map((e) => kinds.reduce((a, k) => a + k[e], 0) / Math.max(1, kinds.length)), soft = mean.map((m, e) => { const f = new Float32Array(n * n); for (let c = 0; c < f.length; c++) f[c] = isle[c] >= 0 ? kinds[isle[c]][e] : m; return isles.length > 1 ? smoothed(f, n, 9, -1000) : f; }), own = new Float64Array(6);
+  const kinds = isles.map((q, i) => [like[i].cliffs, like[i].tall, like[i].rugged, q.broad, q.low, q.top * q.low, like[i].beach]), mean = [0, 1, 2, 3, 4, 5, 6].map((e) => kinds.reduce((a, k) => a + k[e], 0) / Math.max(1, kinds.length)), soft = mean.map((m, e) => { const f = new Float32Array(n * n); for (let c = 0; c < f.length; c++) f[c] = isle[c] >= 0 ? kinds[isle[c]][e] : m; return isles.length > 1 ? smoothed(f, n, 9, -1000) : f; }), own = new Float64Array(8);
+  // Headlands: in a few directions the hill runs on into the sea and ends in a cliff, away from the bays
+  soft.push(smoothed((() => {
+    const f = new Float32Array(n * n), out = isles.map((q, i) => { // where the coast lies in each direction, and how well a headland would stand there
+      const all = []; for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.2832; let r = 1; while (r < 200) { const c = Math.round(q.z + Math.sin(a) * r) * n + Math.round(q.x + Math.cos(a) * r); if (!(S[c] > 0)) break; r++; } const x = (q.x + Math.cos(a) * r) * size - half, z = (q.z + Math.sin(a) * r) * size - half; if (bays.some((b) => Math.hypot(b[0] - x, b[1] - z) < 240 + 170 * (b[3] ?? 1))) continue; all.push([a, 0.5 + 0.5 * noise2(x / 90, z / 90, 919) + 0.004 * r]); }
+      const best = []; for (const [a] of all.sort((p, q) => q[1] - p[1])) { if (best.length < like[i].heads && best.every((e) => Math.cos(e - a) < 0.3)) best.push(a); } return best; });
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = j * n + i, q = isles[isle[c]]; if (!q) continue; const a = Math.atan2(j - q.z, i - q.x) + 0.35 * noise2(i / 9, j / 9, 923); for (const e of out[isle[c]]) f[c] = Math.max(f[c], ease(0.86, 0.985, Math.cos(a - e))); } return f;
+  })(), n, 3, -1000));
   const row = new Float64Array(6); let sandy = 0;
   const worn = new Float32Array(n * n); // how much is taken off summits that stand up alone, so that none ends in a needle
   const at = (i, j, p, q) => { // S, D and G at a place of the fine net, and the way S rises
@@ -85,28 +102,29 @@ export function shapeIsles(h, n, size, half, land, homes = [], works = [], coves
   const height = (i, j, p, q) => {
     const c = j * n + i, u = p / PARTS, v = q / PARTS, r = p ? c + 1 : c, b = q ? c + n : c, e = p ? b + 1 : b;
     const was = u + v < 1 ? old[c] + (old[r] - old[c]) * u + (old[b] - old[c]) * v : old[e] + (old[b] - old[e]) * (1 - u) + (old[r] - old[e]) * (1 - v);
-    if (far[c] <= -BAND) return was; if (isle[c] < 0) return was; for (let w = 0; w < 6; w++) { const f = soft[w]; own[w] = (f[c] * (1 - u) + f[r] * u) * (1 - v) + (f[b] * (1 - u) + f[e] * u) * v; } const [cliffs, tall, rugged, wide, lower] = own, peak = Math.max(1, own[5]);
+    if (far[c] <= -BAND) return was; if (isle[c] < 0) return was; for (let w = 0; w < 8; w++) { const f = soft[w]; own[w] = (f[c] * (1 - u) + f[r] * u) * (1 - v) + (f[b] * (1 - u) + f[e] * u) * v; } const [cliffs, tall, rugged, wide, lower, , beach] = own, peak = Math.max(1, own[5]);
     at(i, j, p, q); let s = row[0]; if (s > 0) s *= lower; const D0 = row[1], g = row[2] * lower, x = (i + u) * size - half + sx, z = (j + v) * size - half + sz; if (D0 < -200) return was;
     // What the coast is like here: 0 a beach, 1 a cliff
     let k = ease(0.28, 0.72, cliffs + 0.62 * noise2(x / 330, z / 330, 831) + 0.22 * noise2(x / 120, z / 120, 833) + (g - 22) / 90), open = 0, rise = 0, sum = 0; sandy = 0;
     for (const b of bays) { const K = b[3] ?? 1, ax = (i + u) * size - half - b[0], az = (j + v) * size - half - b[1]; if (ax * ax + az * az > (372 * K + 170 * Math.sqrt(K)) ** 2 + (162 * K + 170 * Math.sqrt(K)) ** 2) continue; const sn = Math.sin(b[2]), cs = Math.cos(b[2]), U = ax * sn - az * cs + 42 * K * noise2(x / 130, z / 130, 883), V = az * sn + ax * cs + 42 * K * noise2(x / 130, z / 130, 907), q = 1 - ease(0, 170 * Math.sqrt(K), Math.hypot(Math.max(-290 * K - U, U - 330 * K, 0), Math.max(Math.abs(V) - 120 * K, 0))); if (q > 0) { open = Math.max(open, q); const e = Math.hypot(Math.max((K < 1 ? -75 : -170) * K - U, 0), Math.max(Math.abs(V) - 60 * K, 0)), w = q * q * q; sum += w; rise += w * (0.36 * (Math.sqrt(e * e + 12000 * K) - 110 * Math.sqrt(K)) + 2.2 * noise2(x / 90, z / 90, 887) + 0.9 * noise2(x / 37, z / 37, 911)); } } if (sum > 0) rise /= sum; // a wide bay with level ground behind it
-    k *= 1 - open;
+    const head = own[7] * (1 - open); k = Math.max(k, head) * (1 - open);
     // Sand lies only in bays. Everywhere else the sea has cut a rough shelf into the rock, with the turf above it on a low edge
-    const small = ease(45, 150, wide), bayish = noise2(x / 205, z / 205, 837), lap = noise2(x / 78, z / 78, 839); sandy = Math.max(ease(0.30, 0.62, open), ease(0.10, 0.34, -bayish * 1.1 - lap * 0.35 + 0.25 * noise2(x / 410, z / 410, 843)) * (1 - k)); const hard = 1 - sandy;
-    const d = D0 - mix(44, 8, Math.max(k, hard * 0.75)) * small + 42 * bayish + (mix(7, 21, hard) * lap + (1.2 + 8.5 * hard) * noise2(x / 27, z / 27, 853)) * mix(0.35, 1, small); let y; const fine1 = noise2(x / 13, z / 13, 871), fine2 = noise2(x / 34, z / 34, 873);
+    const small = ease(45, 150, wide), bayish = noise2(x / 205, z / 205, 837), lap = noise2(x / 78, z / 78, 839); sandy = Math.max(ease(0.30, 0.62, open), ease(0.10, 0.34, -bayish * 1.1 - lap * 0.35 + 0.25 * noise2(x / 410, z / 410, 843) + beach * 0.6) * (1 - k)); const hard = 1 - sandy;
+    const d = D0 - mix(44, 8, Math.max(k, hard * 0.75)) * small + 34 * head + 42 * bayish * (1 - head) + (mix(7, 21, hard) * lap + (1.2 + 8.5 * hard) * noise2(x / 27, z / 27, 853)) * mix(0.35, 1, small); let y; const fine1 = noise2(x / 13, z / 13, 871), fine2 = noise2(x / 34, z / 34, 873);
     if (d > 0) {
       const up = Math.max(s, 0), high = ease(6, 46, up), share = Math.min(1, up / peak), steep = Math.hypot(row[3], row[4]), fx = steep > 1e-4 ? -row[3] / steep : 1, fz = steep > 1e-4 ? -row[4] / steep : 0;
       // Long ridges with saddles between them, and gullies that run down from them to the shore
       const wx = x + 55 * noise2(x / 240, z / 240, 861), wz = z + 55 * noise2(x / 240, z / 240, 865), r1 = 1 - Math.min(1, 2.1 * Math.abs(lie(wx, wz, 330, 857))), r2 = 1 - Math.min(1, 2.1 * Math.abs(lie(wx, wz, 145, 859))), run = ease(0.05, 0.32, steep);
-      let hill = least(peak * mix(share, 1 - (1 - share) ** 2.3, 0.7), 8 + Math.max(0, d) * (0.56 + 0.34 * noise2(x / 270, z / 270, 891)) * (0.45 + 0.55 * ease(25, 85, d)), 26) * (1 + rugged * ease(0.06, 0.5, share) * (0.62 * (r1 - 0.42) + 0.27 * (r2 - 0.45)));
+      let hill = least(peak * mix(share, 1 - (1 - share) ** 2.3, 0.7) + 12 * head * ease(0, 60, d), 8 + 16 * head + Math.max(0, d) * (0.56 + 0.34 * noise2(x / 270, z / 270, 891)) * (0.45 + 0.55 * ease(25, 85, d)), 26) * (1 + rugged * ease(0.06, 0.5, share) * (0.62 * (r1 - 0.42) + 0.27 * (r2 - 0.45)));
+      hill = least(hill, 20 + 1.15 * g, 24); // old mountains, worn round: no summit stands far above the land about it
       const cut = ease(3, 34, hill) * run * rugged; if (cut > 0) hill += cut * (Math.min(11, 2.2 + hill * 0.13) * (gullies(x, z, fx, fz, 74, 875) - 0.25) + Math.min(4.2, 1 + hill * 0.05) * (gullies(x, z, fx, fz, 31, 879) - 0.2));
       // Old lava in layers: each ends in a cliff, with grass on the step below it. The layers lie a little askew and their edges are broken off in places
       const P = 25, L = (hill + 7 * lie(x, z, 260, 881) + 0.035 * x - 0.022 * z) / P, e = L - Math.floor(L), w = 0.115, band = noise2(Math.floor(L) * 7.3 + x / 105, z / 105 - Math.floor(L) * 3.1, 885) + 0.45 * noise2(x / 29, z / 29, 887), edge = ease(-0.16, 0.14, band + 0.25 * (cliffs - 0.4)) * ease(9, 20, hill) * ease(0.10, 0.28, steep) * clamp(0.55 + 0.5 * rugged, 0, 1);
       hill += edge * P * (0.74 * (ease(0.5 - w, 0.5 + w, e) - e)) + ease(2, 16, hill) * (1.5 * fine2 + 0.8 * fine1) * (1 + edge);
       const rolling = (2.1 * fine2 + 2.6 * lap + 0.7 * fine1) * ease(14, 60, d) * (1 - 0.75 * open);
-      const dune = 2.3 * Math.exp(-(((d - 44) / 13) ** 2)) * (0.6 + 0.9 * noise2(x / 41, z / 41, 877)), sand = 3.1 * (1 - Math.exp(-d / 30)) + dune + rolling + hill * ease(16, 150, d);
+      const dune = (2.3 + 1.9 * Math.max(0, beach)) * Math.exp(-(((d - 44) / 13) ** 2)) * (0.6 + 0.9 * noise2(x / 41, z / 41, 877)), sand = 3.1 * (1 - Math.exp(-d / 30)) + dune + rolling + hill * ease(16, 150, d);
       const lip = 11 + 9 * fine2 + 5 * lap, stepUp = 2.4 + 2.6 * noise2(x / 62, z / 62, 889) + 0.10 * Math.min(40, g), shelf = (0.25 + 0.085 * Math.min(d, 22)) * (1 + 0.5 * fine2) + 0.75 * Math.max(0, fine1) * ease(0, 8, d), rim = shelf + Math.max(1.3, stepUp) * ease(lip - 3, lip + 4, d) + 0.055 * Math.max(0, d - lip) * ease(lip, lip + 40, d) * (1 - ease(90, 200, d)) + rolling * 0.8, stony = Math.max(rim, mix(rim, rim * 0.5 + hill, ease(10, 90, d)));
-      const top = clamp((9 + 0.66 * g) * tall * (1 + 0.45 * noise2(x / 190, z / 190, 881) + 0.2 * fine2), 5, 58), foot = 8 + top * 0.20, face = top * (0.10 * ease(0, 5, d) + 0.52 * ease(4, 4 + foot * 0.55, d) + 0.38 * ease(4 + foot * 0.75, 5 + foot * 1.25, d)), rock = mix(face, Math.max(hill, face * 0.7), ease(24, 130, d));
+      const top = clamp((9 + 0.66 * g + 13 * head) * tall * (1 + 0.45 * noise2(x / 190, z / 190, 881) + 0.2 * fine2), 5, 58), foot = 8 + top * 0.20, face = top * (0.10 * ease(0, 5, d) + 0.52 * ease(4, 4 + foot * 0.55, d) + 0.38 * ease(4 + foot * 0.75, 5 + foot * 1.25, d)), rock = mix(face, Math.max(hill, face * 0.7), ease(24, 130, d));
       y = mix(mix(stony, sand, sandy), rock, k); if (open > 0) y = mix(y, Math.min(sand, least(y, 4.6 + rise * 1.25 + rolling * 0.5, 8)), open);
       if (row[5] > 0) y = Math.max(y - row[5] * ease(0, 12, d), Math.min(y, 1.5));
     } else {
@@ -135,7 +153,7 @@ export function shapeIsles(h, n, size, half, land, homes = [], works = [], coves
       if (!p && !q) { sandy = 0; height(i, j, 0, 0); } tiles[o + y * SIDE + x] = v; sand[o + y * SIDE + x] = 255 * sandy;
     }
   }
-  const fine = { index, tiles, m, sand }; // sand: how much of it lies at a place, 0 to 255 (only for the picture) 
+  const kind = kindsOf(isles), fine = { index, tiles, m, sand, isles: isles.map((q, i) => ({ x: q.x * size - half, z: q.z * size - half, r: Math.sqrt(q.cells / 3.1416) * size, kind: kind[i] })) }; // isles: what each is like. sand: how much of it lies at a place, 0 to 255 (only for the picture) 
   build(h, n, size, half, fine, homes, works); return fine;
 }
 
