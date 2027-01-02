@@ -83,7 +83,7 @@ export function createYard(stage, group, cranes) {
     people.userData.show([...folk.list, ...crew], dt, stage.camera);
   }
   return {
-    get works() { return works; }, lifts, get people() { return people ? [...folk.list, ...crew] : []; },
+    get works() { return works; }, get height() { return y; }, lifts, get people() { return people ? [...folk.list, ...crew] : []; },
     /** state of the port; pd: what is done to the boat in it, only known to its own people; level: of the water in the dock; far: of the camera */
     update(dt, po, pd, level, far) {
       const st = STATE[po.s], here = HERE.has(st); y = Math.max(level - SUB.surfaceDepth, D.floor + D.block + R); hull.position.y = y; const c = pd?.c?.[0] || null; for (const L of lifts) lift(L, c, here, dt);

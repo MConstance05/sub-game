@@ -56,7 +56,7 @@ export function createCrane(side, no) {
     const t = tip.applyAxisAngle(UP, -s.yaw).setY(tip.y + H); hook.position.set(t.x + Math.sin(sway) * swing[0], s.drop - T, t.z + Math.cos(sway) * swing[1]); hook.rotation.y = -s.yaw; for (const [i, x] of [-0.22, 0.22].entries()) stretch(ropes[i], a3.set(hook.position.x + x, hook.position.y + 0.9, hook.position.z), new THREE.Vector3(t.x + x, t.y, t.z), 0.024);
   };
   lay(); return {
-    group: g, hook, state: s, want, no, side, /** Sets it at once */ put(o) { Object.assign(s, o); Object.assign(want, o); lay(); },
+    group: g, hook, state: s, want, no, side, /** How hard its motors work, 0 to 1 */ get busy() { return Math.min(1, Math.max(...Object.values(pace).map((p) => Math.abs(p[0]) / p[2]))); }, /** Sets it at once */ put(o) { Object.assign(s, o); Object.assign(want, o); lay(); },
     /** True when it has arrived */ step(dt) {
       let there = true, moved = false; for (const k of ['z', 'yaw', 'reach', 'drop']) { const p = pace[k], d = want[k] - s[k]; if (Math.abs(d) < 0.004 && Math.abs(p[0]) < 0.02) { p[0] = 0; continue; } there = Math.abs(d) < 0.03 && there; moved = true; const v = Math.sign(d) * Math.min(p[2], Math.sqrt(2 * p[1] * Math.abs(d))); p[0] += clamp(v - p[0], -p[1] * dt * 1.6, p[1] * dt); s[k] += p[0] * dt; }
       if (moved || swing[0] > 0.003) { sway += dt * 0.85; const k = Math.min(0.25, Math.abs(pace.yaw[0]) * 1.4 + Math.abs(pace.z[0]) * 0.12); swing[0] += (k - swing[0]) * dt * 0.25; swing[1] = swing[0] * 0.6; lay(); } return there;
@@ -82,7 +82,7 @@ export function createBridge(side, no) {
   const s = { z: 0, yaw: 0, reach: side * 20, drop: T + 18 }, want = { ...s }, pace = { yaw: [0, 0.02, 0.09], reach: [0, 0.5, 1.6], drop: [0, 1.4, 3.6] }; let sway = 0, k = 0;
   const lay = () => { const z = s.yaw * 20; span.position.z = z; car.position.x = s.reach; hook.position.set(s.reach + Math.sin(sway) * k, s.drop, z + Math.cos(sway * 1.1) * k); for (const [i, r] of ropes.entries()) { const x = i % 2 ? 0.3 : -0.3, o = i > 1 ? 0.14 : -0.14; stretch(r, a3.set(hook.position.x + x * 0.8, s.drop + 0.9, hook.position.z + o), new THREE.Vector3(s.reach + x, TRACK + 3, z + o), 0.022); } };
   lay(); return {
-    group: g, hook, state: s, want, no, side, put(o) { const { z, ...rest } = o; void z; Object.assign(s, rest); Object.assign(want, rest); lay(); },
+    group: g, hook, state: s, want, no, side, /** How hard its motors work, 0 to 1 */ get busy() { return Math.min(1, Math.max(...Object.values(pace).map((p) => Math.abs(p[0]) / p[2]))); }, put(o) { const { z, ...rest } = o; void z; Object.assign(s, rest); Object.assign(want, rest); lay(); },
     step(dt) { let there = true, moved = false; for (const n of ['yaw', 'reach', 'drop']) { const p = pace[n], d = want[n] - s[n], fine_ = n === 'yaw' ? 0.0002 : 0.004; if (Math.abs(d) < fine_ && Math.abs(p[0]) < 5 * fine_) { p[0] = 0; continue; } there = Math.abs(d) < 8 * fine_ && there; moved = true; const v = Math.sign(d) * Math.min(p[2], Math.sqrt(2 * p[1] * Math.abs(d))); p[0] += clamp(v - p[0], -p[1] * dt * 1.6, p[1] * dt); s[n] += p[0] * dt; } if (moved || k > 0.003) { sway += dt * 1.1; k += (Math.min(0.14, Math.abs(pace.yaw[0]) * 1.2 + Math.abs(pace.reach[0]) * 0.06) - k) * dt * 0.3; lay(); } return there; },
     reachTo(x, z) { return { yaw: z / 20, reach: x }; }, detail(near, close) { low.visible = near; fine.visible = close; for (const r of ropes) r.visible = near; },
   };

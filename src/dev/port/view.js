@@ -52,6 +52,8 @@ export function createPortView(stage) {
       const far = group.worldToLocal(eye.copy(stage.camera.position)).set(Math.max(0, Math.abs(eye.x) - (eye.z > YARD.front ? YARD.wide : O)), Math.max(0, eye.y - 20), Math.max(0, -eye.z - HEAD, eye.z - YARD.back)).length(), [a, b] = SEEN[stage.quality] ?? SEEN.high; for (const o of near) o.visible = far < a; for (const o of close) o.visible = far < b; for (const c of cranes) { c.step(dt); c.detail(far < a, far < b); }
       arms.update(stage, dt, po.a, far); yard.update(dt, po, pd, level, far); lendLight(room, roof.light, zones, far);
     },
+    /** For the ear: where the nearest port lies, its state, the arcs that burn ([how many, and the place of one: u, v, y]) and how hard the cranes work */
+    get noise() { if (!at || !yard) return null; const lit = yard.works.filter((o) => o.on && o.done > 0 && o.done < 1), o = lit[0]; return { at, arcs: o ? [lit.length, -o.z, o.x, yard.height + o.h] : null, moves: Math.max(...cranes.map((c) => c.busy)) }; },
     /** Under the loading screen: works out its shapes and its light, and has the graphics card build the programs, so that a round with a port begins without a stop */
     async warm() { if (group) return; warming = true; for (const k of [1, 2]) roofOf(k); build({ x: 0, z: 0, hdg: 0, fx: 0, fz: -1 }); const g = group; try { await stage.renderer.compileAsync(g, stage.camera, stage.scene); } finally { warming = false; if (group === g) clear(); } },
     /** What the host tells of its defences */
