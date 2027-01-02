@@ -23,6 +23,10 @@ He rejected a version that hid the wall with a shader, laid a ring of bent metal
 - **What stands behind the hole is hit too.** Look at the hole at its usual size with the furniture in front of it: if the racks are whole, the picture is wrong, however good the hole is.
 - **Nothing invented.** What lies about or floats was in the room before. No outline, no black shape without a cause.
 - A repair fits the hole it covers, and is made of things a crew has.
+- **What photographs of real holes show** (USS *West Bridge* and SMS *Seydlitz* after torpedoes, USS *Cole* after a charge at the waterline; Wikimedia Commons and DVIDS): the edge runs straight along seams and beside ribs for a good part of the way and is ragged in between; few flaps, large and of unequal size; plate dished smoothly for metres round it; no even star of cracks; little soot under water.
+- **Water under pressure** (Navy flooding trainers, "wet trainer" on Commons): fans of fine spray and mist that soften what is behind them, long thin streaks, hardly a solid white body. Standing water is dark and choppy, white only where a jet lands, in fine lace. *Still Wakes the Deep* moves the surface from where water enters and lets things in the room ride on it.
+- **Emergency repairs** ("shoring" on Commons, tpub.com damage control manuals): thick pale timber crossed before the patch, driven tight with wedges, everything wet, water still squeezing out at the edges.
+- **Film the moment of the hit.** Still pictures taken afterwards hid that water came out of a whole wall for over half a second.
 
 ## Check separately
 Whole, lightly hurt, badly hurt, broken, sinking, on the bottom, repaired. By day and night. After a hit on bow, middle, stern and superstructure. As a guest who joined later: marks travel in snapshots, and lists there must be fresh copies.
