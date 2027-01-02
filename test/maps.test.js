@@ -18,7 +18,7 @@ test('the usual map stays exactly as it is', () => {
   terrain.use(USUAL);
   const { half, cells, battleRadius, hardRadius, spawnRadius, edge, whales, minutes } = WORLD;
   assert.deepEqual([half, cells, battleRadius, hardRadius, spawnRadius, edge, whales, minutes], [3600, 360, 2600, 2750, 1900, 3150, 4, 10]);
-  assert.equal(createHash('sha1').update(new Uint8Array(terrain.data.buffer)).digest('hex'), '5185d89ad59ba63ed0a255cbb4b510f40826aa89');
+  assert.equal(createHash('sha1').update(new Uint8Array(terrain.data.buffer)).digest('hex'), '9797f73c0f5ef5faa78b1c18b911f63d565aa0d5');
 });
 
 test('another map changes the same terrain object and the sizes with it, and back again', () => {
