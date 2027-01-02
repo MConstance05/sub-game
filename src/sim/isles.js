@@ -204,7 +204,7 @@ function build(h, n, size, half, fine, homes) {
       at: (x, z, was) => { let most = 0, sum = 0, y = 0; for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d >= p.R) continue; const w = 1 - ease(p.flat, p.R, d), k = w / (1.0001 - w); most = Math.max(most, w); sum += k; y += k * p.y; } return sum > 0 ? mix(was, y / sum, most) : was; },
     });
   }
-  apply(h, n, size, half, fine, jobs); level_(1.5, 7); // and once more, since lanes and houses behind it have moved the ground
+  apply(h, n, size, half, fine, jobs); level_(1, 4.5); // and once more, since lanes and houses behind it have moved the ground
 }
 /** Large works, done on a finished floor: [{ x, z, reach, at(x, z, h), sand(x, z, s) }], for whoever has to change the ground altogether (terrain.js). sand: how much of it is left, 0 to 255 */
 export function workGround(h, n, size, half, fine, works) {
