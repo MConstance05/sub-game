@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AWAY, DUTIES, ORDERS, SILENT, SPLITS, STATIONS, createWatchbill, orderOf, orderOfAct, ownersOf, stationOf } from '../src/dev/aboard/stations.js';
+import { AWAY, DUTIES, ORDERS, SILENT, SPLITS, STATIONS, createWatchbill, orderOf, orderOfAct, ownKey, ownersOf, stationOf } from '../src/dev/aboard/stations.js';
 import next from '../src/dev/boats/next.js';
 
 const crew = (n, ...seats) => { const w = createWatchbill(); for (let i = 0; i < n; i++) w.board('abcd'[i]); seats.forEach((p, i) => p && assert.equal(w.take('abcd'[i], p), 'ok')); return w; };
@@ -36,3 +36,8 @@ test('the same shot from two people is one shot, two shots from one person are t
 test('a mate reads the same bill as the captain keeps', () => { const w = crew(3, 'helm', 'table'); w.take('c', 'helm'); const r = createWatchbill(); r.read(JSON.parse(JSON.stringify(w.state()))); assert.deepEqual(r.state(), w.state()); for (const id of 'abc') assert.deepEqual(r.dutiesOf(id), w.dutiesOf(id)); });
 test('point and full stop go round all stations', () => { const w = crew(1); let p = null; const l = []; for (let i = 0; i < 5; i++) { p = w.next('a', 1); w.take('a', p); l.push(stationOf(p)); } assert.deepEqual(l, DUTIES); assert.equal(stationOf(w.next('a', -1)), 'sonar'); });
 test('the keys are those of the game', () => { for (const [k, o] of [['Digit1', 'torpedo'], ['ShiftDigit2', 'hyper'], ['KeyF', 'ping'], ['Digit8', 'icbm'], ['KeyW', 'speed']]) assert.equal(orderOf(k), o); });
+test('from outside the strike plan, the load of a jet and whatever one steers keep their keys, and nothing else is let through', () => {
+  for (const k of ['Enter', 'NumpadEnter', 'KeyY']) { assert.ok(ownKey(k, k, { strike: 'plan' })); assert.ok(!ownKey(k, k)); assert.ok(!ownKey(k, k, { strike: 'cruise' })); } assert.ok(!ownKey('Digit2', 'Digit2', { strike: 'plan' }));
+  for (const k of ['Digit1', 'Digit5']) { assert.ok(ownKey(k, k, { strike: 'jet' })); assert.ok(!ownKey(k, k)); } assert.ok(!ownKey('Digit6', 'Digit6', { strike: 'jet' }));
+  for (const k of ['Space', 'KeyC', 'KeyW', 'KeyA']) { assert.ok(ownKey(k, k, { flying: true })); assert.ok(!ownKey(k, k)); } assert.ok(!ownKey('Digit1', 'Digit1', { flying: true }));
+});
