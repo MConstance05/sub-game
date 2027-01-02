@@ -25,3 +25,11 @@ test('everybody comes back with their token, to the same boat, and is told the r
 });
 test('no match, no text; and what is not a match is refused', () => { const r = room(1); assert.equal(keepRoom(r.r), null); assert.throws(() => reviveRoom(new Room('X', () => {}), write({ room: { phase: 'lobby' } }))); r.end(); });
 test('small and quick enough to be sent every two seconds', async () => { const r = full(4); r.run(60); const t = performance.now(), text = keepRoom(r.r), ms = performance.now() - t, small = await squeeze(text); assert.equal(await unsqueeze(small), text); assert.ok(small.length < 90_000, `${small.length}`); console.log(`match ${text.length} bytes, squeezed ${small.length}, written in ${ms.toFixed(1)} ms`); r.end(); });
+test('the waves of nuclear blasts do not stop it, and run on round the islands as they did', () => {
+  const real = Math.random; try {
+    Math.random = seeded(78); const r = room(1); r.r.rules = { ...RULES, ends: false }; r.start(); const g = r.r.game; g.random = seeded(1); r.run(5); g.torpedoBlast({ x: 300, y: -40, z: 200, owner: null }); g.greats.push({ great: true, much: 0.5, x: -900, z: 400, age: 0, by: null, hit: new Set() });
+    assert.ok(keepRoom(r.r)); r.run(6); const own = [...g.tides, ...g.greats]; assert.ok(own.length > 1 && own.some((w) => w.field) && own.every((w) => w.field === null || w.field.done)); const text = keepRoom(r.r), q = revived(text), his = [...q.game.tides, ...q.game.greats]; assert.equal(keepRoom(q), text);
+    for (const [i, w] of own.entries()) { assert.deepEqual(his[i].field?.data, w.field?.data); assert.deepEqual(his[i].echo?.data, w.echo?.data); assert.ok(!('sea' in his[i])); } assert.ok(text.length < 3e6);
+    for (const one of [r.r, q]) { one.game.random = seeded(5); Math.random = seeded(9); for (let i = 0; i < 10 / DT; i++) one.step(DT); } assert.equal(apart(read(keepRoom(r.r)), read(keepRoom(q))), null); r.end(); over(q);
+  } finally { Math.random = real; }
+});
