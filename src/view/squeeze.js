@@ -68,8 +68,8 @@ export function pack(renderer, texture, what, { kind = null } = {}) {
   const small = new THREE.ExternalTexture(out); Object.assign(small, { colorSpace: texture.colorSpace, flipY: false, name: texture.name }); small.userData.size = [w, h]; small.addEventListener('dispose', () => gl.deleteTexture(out)); return small;
 }
 
-// Several pictures that are not colours, in place of which the packed ones are used; packed once more when the card was taken away and has come back. Where the card cannot read them, or without one, they stay as they are
-export function packAll(renderer, was) {
-  if (!renderer || !canPack(renderer)) return was; const now = was.map((t) => pack(renderer, t, 'data')); packed(renderer); if (now.includes(null)) { for (const t of now) t?.dispose(); return was; } for (const t of was) t.dispose();
-  renderer.domElement.addEventListener('webglcontextrestored', () => { now.forEach((t, i) => { was[i].needsUpdate = true; t.sourceTexture = pack(renderer, was[i], 'data').sourceTexture; was[i].dispose(); }); packed(renderer); }); return now;
+// Several pictures of one kind (see pack), in place of which the packed ones are used; packed once more when the card was taken away and has come back. Where the card cannot read them, or without one, they stay as they are
+export function packAll(renderer, was, what = 'data') {
+  if (!renderer || !canPack(renderer)) return was; const now = was.map((t) => pack(renderer, t, what)); packed(renderer); if (now.includes(null)) { for (const t of now) t?.dispose(); return was; } for (const t of was) t.dispose();
+  renderer.domElement.addEventListener('webglcontextrestored', () => { now.forEach((t, i) => { was[i].needsUpdate = true; t.sourceTexture = pack(renderer, was[i], what).sourceTexture; was[i].dispose(); }); packed(renderer); }); return now;
 }
