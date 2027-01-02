@@ -59,7 +59,10 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | A setting of the match | `cleanRules` or `Room.handle`, `ui/remember.js` (`PLAIN`), the menu in `main.js` (`creator`) or `ui/lobby.js`, `describe` | `remember`, `rules`, `complete` tests |
 | A key | `KEYS` and `CONTROLS` in `main.js`, the table in the README | `complete` test |
 | A model or material | The visual skill, `src/dev`, `view/warm.js` | `models`, `inspect` tests |
-| A map or sea floor | `sim/maps.js`, `sim/layouts.js` | `maps`, `layouts` tests |
+| A map or sea floor | `sim/maps.js`, `sim/layouts.js`, `sim/landform.js` | `maps`, `layouts` tests |
+| The shape of the islands | `sim/isles.js`: `KINDS` says what an island is like (high, wooded, dunes, bare), the net is 5 m fine where there is land. Afterwards always `node tools/isles/plan.mjs`, which finds the places for buildings again (`tools/isles/README.md`) | `isles`, `maps` tests |
+| How the islands look | Ground `view/seabed.js`, trees and stones `view/plants.js`, buildings and lanes `view/homes.js`, surf `view/water.js`, shadows `view/sunshade.js` | the pictures of the visual skill |
+| Something large that changes the ground | `setWorks` in `sim/terrain.js`, `keepClear` in `view/plants.js`. Both before the first map | `isles` test |
 | Work on the carrier's deck | `sim/flightdeck.js` (who may move when), `sim/decktugs.js` (tugs, and `YARD`: where they wait), `sim/deckway.js` (how wheels and tow bars follow a way), `sim/deckroom.js` (who needs which piece of deck). Drawn by `view/deckops.js` and `view/hangar.js`; carts that only look busy: `view/decktraffic.js` | `flightdeck`, `deckway` tests |
 | How an aircraft falls and hits the sea | `sim/fall.js` (the way down, `crash` with speed and angle), `view/aircrash.js` (what it breaks into, fire, floating, sinking), `view/airwreck.js` (pieces cut out of the models), `view/crashwater.js` (spray, foam, waves). Pictures and film: `crash.mjs` of the visual skill | `fall` test |
 | A computer captain | `sim/captains.js`, `PRACTICE.captains` | `game` tests |

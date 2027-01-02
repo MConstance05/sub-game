@@ -1210,7 +1210,7 @@ export class Stage {
     this.renderer.toneMappingExposure = 1.05;
     this.ocean.position.set(c.x, 0, c.z);
     this.snow.visible = under; this.snow.userData.quality(this.quality);
-    this.seabed.userData.show(under, c, this.quality);
+    this.seabed.userData.looks(this.camera.getWorldDirection(this.tmpLook ??= new THREE.Vector3())); this.seabed.userData.show(under, c, this.quality);
     this.sonar.show(under); this.survey.show(under); this.echoes.show(under);
   }
 

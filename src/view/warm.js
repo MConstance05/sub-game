@@ -28,6 +28,7 @@ import { bookLimit } from './crewbook.js';
 import { warmWaves } from './water.js';
 import { warmSeaLight } from './sealight.js';
 import { warmShade } from './sunshade.js';
+import { homesWarm } from './homes.js';
 import { bakeGround } from './ground.js';
 
 const hurtShip = () => { const o = createShip(); o.userData.damage({ i: 0, ht: [[14, -5, 0, 7, 0], [0, 12, 30, 5, 1]], fv: 1, br: 10, fo: 0.2 }); return o; }; // holes, the inside and both halves
@@ -66,7 +67,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
       () => [1, 2, 3].map((k) => { const boat = createSubmarine(); boat.userData.pod([1, 1, 0, 0.3, k === 1 ? 1 : 0, k]); return boat; }), // what else the launcher in the deck can be
       () => { const half = createSubmarine(); half.userData.slice(-99, 0); return [half]; }, // with the torn ends of a boat that has broken in two
       () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createNukeTorp(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createHyper(), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDart('slim'), createRound(), createDecoy(), createArray()],
-      () => [hurtShip()], warships, carriers, decksWarm, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm, () => airCrash.warm(),
+      () => [hurtShip()], warships, carriers, homesWarm, decksWarm, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm, () => airCrash.warm(),
       () => [...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine()],
     ]) { spare.add(...make(), new THREE.Group()); await pause(); }
     spare.traverse((o) => { o.visible = true; });
