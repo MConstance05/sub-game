@@ -8,7 +8,7 @@ import { WATER, WIDE, FINE, REACH, FIELD_GLSL } from './sealightshader.js';
 import { SHADE_GLSL } from './nearshader.js';
 
 // fine, wide: dots along the side of each picture; rays: along each side of the sheet; steps: along each line of sight through the shafts; share: the size of their picture against the screen
-const LEVELS = { low: { fine: 640, wide: 512, rays: 320, steps: 12, share: 0.125 }, medium: { fine: 768, wide: 768, rays: 420, steps: 20, share: 0.2 }, high: { fine: 1024, wide: 1024, rays: 512, steps: 32, share: 0.25 } };
+const LEVELS = { low: { fine: 640, wide: 512, rays: 256, steps: 12, share: 0.125 }, medium: { fine: 768, wide: 768, rays: 420, steps: 20, share: 0.2 }, high: { fine: 1024, wide: 1024, rays: 512, steps: 32, share: 0.25 } };
 const SPAN = { fine: 172, wide: 520 }, OVER = 0.12; // metres across; how far the sheet of rays hangs over each edge
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -68,11 +68,18 @@ const sunIn = shared.uBent.value, black = new THREE.Color(0), was = new THREE.Co
 export function bendSun() { const e = 1 / WATER.index, up = Math.sqrt(1 - e * e * (1 - SUN.y * SUN.y)); sunIn.set(SUN.x * e, up, SUN.z * e); } // SUN points to the light, and is one long
 
 let turn = 0; const drawn = [], drew = { at: -9 };
-function cast(renderer, k, x, z, depths) {
+// Where pictures come slowly, all of this would fall into every one of them and make them slower still. So there the light round the boat and the wide one take turns, and of the wide
+// one a third is made each time. By the clock of the game, so that it goes by the pictures that are shown and is the same in every test with fixed steps
+const pace = { last: 0, mean: 0, slow: false, turn: 0 };
+function slowly(now) {
+  const dt = now - pace.last; pace.last = now; if (dt <= 0 || dt > 0.5) return pace.slow; // the same picture again, or a pause
+  pace.mean += (dt - pace.mean) * 0.12; pace.slow = pace.mean > (pace.slow ? 0.02 : 0.026); return pace.slow;
+}
+function cast(renderer, k, x, z, depths, slow = false) {
   const L = level[k], span = SPAN[k], dot = span / L, cx = Math.round(x / dot / 8) * dot * 8, cz = Math.round(z / dot / 8) * dot * 8, all = span * (1 + 2 * OVER); // whole dots, so that nothing crawls as it moves along
   at.value.set(cx, cz, all, 0); renderer.setRenderTarget(slopes[k]); renderer.render(scene, eye);
   const u = rays.uniforms; u.uSlopes.value = slopes[k].texture; u.uSunUp.value.copy(SUN); u.uSize.value.set(all, span, (L / span) ** 2, 0); const cell = all / level.rays, texture = sheets[k].texture, wide = k === 'wide', far = shared.uWideAt.value, now = shared.uTime.value;
-  if (wide) turn++; const list = depths.map((_, i) => i).filter((i) => !wide || (i + turn) % 2 === 0 || drawn[i] !== level || Math.hypot(far[i].x - cx, far[i].y - cz) > 10 || Math.abs(now - far[i].at) > 0.1); // the wide ones every other time
+  if (wide) turn++; const list = depths.map((_, i) => i).filter((i) => !wide || (i + turn) % (slow ? 3 : 2) === 0 || drawn[i] !== level || Math.hypot(far[i].x - cx, far[i].y - cz) > (slow ? 40 : 10) || Math.abs(now - far[i].at) > (slow ? 1 : 0.1)); // the wide ones every other time
   list.forEach((i) => { const d = depths[i]; u.uDeep.value = d + 8 * Math.exp(-d / 15); /* the ripples too small for these pictures would gather the light sooner */ u.uSoft.value = Math.max(0, Math.log2(Math.max(cell * 1.25, d * WATER.blur * 1.5) / (all / L))); renderer.setRenderTarget(drafts[k]); renderer.render(scene2, eye); softly.uniforms.uPic.value = drafts[k].texture; softly.uniforms.uStep.value = 0.7 / L; texture.mipmapsAutoUpdate = i === list.at(-1); renderer.setRenderTarget(sheets[k], i); renderer.render(scene5, eye); });
   if (wide) for (const i of list) { far[i].set(cx, cz, span, 1); far[i].at = now; drawn[i] = level; } else shared.uFineAt.value.set(cx, cz, span, 1); shared[k === 'fine' ? 'uFine' : 'uWide'].value = texture;
 }
@@ -83,10 +90,11 @@ export function drawSeaLight(renderer, camera, quality, { clear = 1, sun = 1, un
   if (day <= 0.01 || !near || (under && e.y < -235)) return; const L = fit(quality), to = renderer.getRenderTarget(), auto = renderer.autoClear, alpha = renderer.getClearAlpha(); renderer.getClearColor(was); renderer.setClearColor(black, 0); renderer.autoClear = true;
   const d = Math.max(-e.y, 0), first = Math.max(0.8, d - 14), last = Math.max(d + 1, first + 7), fine = [first, (first + last) / 2, last, clamp(-floor, last + 5, last + 42)]; // the last of them on the sea floor, when that is near
   // From above only a little of it shows through the surface, and at a high frame rate it hardly changes from one picture to the next: then the last one is used again
-  const now = shared.uTime.value, still = drew.level === L && drew.under === under && Math.abs(now - drew.at) < (under ? 0.012 : 0.03) && Math.hypot(c.x - drew.x, c.z - drew.z) < 3 && Math.abs(d - drew.d) < 0.3;
+  const now = shared.uTime.value, slow = slowly(now), still = drew.level === L && drew.under === under && Math.abs(now - drew.at) < (under ? 0.012 : 0.03) && Math.hypot(c.x - drew.x, c.z - drew.z) < 3 && Math.abs(d - drew.d) < 0.3;
   if (still) shared.uFineAt.value.w = drew.fine; else {
-    cast(renderer, 'wide', c.x * 0.6 + e.x * 0.4, c.z * 0.6 + e.z * 0.4, under ? WIDE : WIDE.slice(0, 3)); /* from above the water hides whatever lies deeper than this */ if (d < (under ? 130 : 30)) { const lean = Math.min(0.4, 26 / Math.max(1, Math.hypot(c.x - e.x, c.z - e.z))); /* a little towards the camera, for the sea floor in front of it */ cast(renderer, 'fine', e.x + (c.x - e.x) * lean + (sunIn.x / sunIn.y) * d, e.z + (c.z - e.z) * lean + (sunIn.z / sunIn.y) * d, fine); shared.uFineDeep.value.fromArray(fine); }
-    Object.assign(drew, { level: L, under, at: now, x: c.x, z: c.z, d, fine: shared.uFineAt.value.w });
+    const close = d < (under ? 130 : 30), again = slow && close && drew.fine && drew.level === L && drew.under === under && Math.hypot(c.x - drew.x, c.z - drew.z) < 12 && Math.abs(d - drew.d) < 3, mine = again ? (pace.turn = 1 - pace.turn) : -1; // 0: only the wide one this time, 1: only the one round the boat
+    if (mine !== 1) cast(renderer, 'wide', c.x * 0.6 + e.x * 0.4, c.z * 0.6 + e.z * 0.4, under ? WIDE : WIDE.slice(0, 3), slow); /* from above the water hides whatever lies deeper than this */ if (mine === 0) shared.uFineAt.value.w = drew.fine; else if (close) { const lean = Math.min(0.4, 26 / Math.max(1, Math.hypot(c.x - e.x, c.z - e.z))); /* a little towards the camera, for the sea floor in front of it */ cast(renderer, 'fine', e.x + (c.x - e.x) * lean + (sunIn.x / sunIn.y) * d, e.z + (c.z - e.z) * lean + (sunIn.z / sunIn.y) * d, fine); shared.uFineDeep.value.fromArray(fine); }
+    Object.assign(drew, { level: L, under, at: now, fine: shared.uFineAt.value.w }, mine !== 0 && { x: c.x, z: c.z, d });
   }
   shared.uNet.value = day; const strong = under ? day * daylight(e.y) ** 1.2 : 0;
   if (strong > 0.02) {

@@ -82,7 +82,10 @@ export function shadeBelow(renderer, bent, objects, ground, strong) {
 }
 // While loading: its programs, for things that stand alone and for rows of the same thing
 // shapes: of those that are only ever drawn here
-export function warmShade(renderer, shapes = []) {
+export async function warmShade(renderer, shapes = []) {
   const g = new THREE.Group(), box = new THREE.BoxGeometry(), m = new THREE.MeshBasicMaterial(), a = new THREE.InstancedMesh(box, m, 1), b = new THREE.InstancedMesh(box, m, 1); b.setColorAt(0, new THREE.Color(1, 1, 1)); g.add(new THREE.Mesh(box, m), a, b, ...shapes.map((s) => new THREE.Mesh(s, m))); g.updateMatrixWorld(true);
+  // Asked for first and drawn with once they are there: drawing at once would hold up the page until the graphics card has built all that was asked for before them
+  const was = renderer.getRenderTarget(); caster ??= material(); g.traverse((o) => { if (o.isMesh) o.material = caster; }); scene.children = [g]; renderer.setRenderTarget(screen(...SIZE[quality])); renderer.compile(scene, cam); renderer.setRenderTarget(was); scene.children = []; g.traverse((o) => { if (o.isMesh) o.material = m; });
+  const asked = [...renderer.properties.get(caster).programs.values()]; while (!asked.every((p) => p.isReady())) await new Promise((next) => setTimeout(next, 10));
   draw(renderer, { o: g, torn: null }, []); box.dispose(); m.dispose(); a.dispose(); b.dispose();
 }
