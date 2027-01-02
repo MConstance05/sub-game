@@ -27,7 +27,7 @@ export default {
     ...[-15.6, -13.6].map((z, n) => ({ id: `scope.${n}`, name: 'Periscope', kind: 'sensor', tube: [[0, LOW, z], [0, 4.8, z], 0.34] })), ...sides((s) => ({ id: `bunks.${s < 0 ? 'port' : 'star'}`, name: 'Bunks', kind: 'crew', box: [s * 3.6, LOW + 1.4, s < 0 ? -17.5 : -16.4, 1.1, 2.6, s < 0 ? 11 : 8.8] })),
     { id: 'battery', name: 'Batteries', kind: 'power', box: [0, LOW - 1.15, -14.8, 5.6, 1.2, 15.6] }, { id: 'buoy', name: 'Radio buoy', kind: 'weapon', for: 'b0', tube: [[0, 0.7, -7.75], [0, 5, -7.75], 0.84] },
     ...pairs(along(-3.6, 2.75, 8), 1.5, 0).map(([x, , z], n) => ({ id: `silo.${n}`, name: `Silo ${n + 1}`, kind: 'weapon', for: `n${n}`, tube: [[x, -4.6, z], [x, 4.9, z], 1.1] })),
-    ...pairs([19.55, 20.75, 21.95], 0.74, 0).map(([x, , z], n) => ({ id: `anti.${n}`, name: `Anti-missile tube ${n + 1}`, kind: 'weapon', for: `a${n}`, tube: [[x, 1.65, z], [x, 5.2, z], 0.32] })),
+    ...pairs([19.55, 20.75, 21.95], 0.74, 0).map(([x, , z], n) => ({ id: `anti.${n}`, name: `Interceptor tube ${n + 1}`, kind: 'weapon', for: `a${n}`, tube: [[x, 1.65, z], [x, 5.2, z], 0.32] })),
     { id: 'launcher', name: 'Launcher and its lift', kind: 'weapon', for: 'r0', box: [0, 3.7, 26.2, 3.5, 3.9, 4] },
     { id: 'reactor', name: 'Reactor', kind: 'power', tube: [[0, -3.58, 21.55], [0, 0.9, 21.55], 1.17] }, ...sides((s) => ({ id: `steam.${s < 0 ? 'port' : 'star'}`, name: 'Steam generator', kind: 'power', tube: [[s * 2.2, -3.4, 24.5], [s * 2.2, 0.9, 24.5], 0.72] })),
     ...sides((s) => ({ id: `turbine.${s < 0 ? 'port' : 'star'}`, name: 'Turbine', kind: 'drive', tube: [[s * 1.08, 0.43, 29.4], [s * 1.08, 0.43, 33.4], 0.8] })), { id: 'gear', name: 'Gearbox', kind: 'drive', box: [0, 0.06, 35.9, 2.7, 1.8, 1.4] },

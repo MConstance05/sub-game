@@ -116,7 +116,7 @@ export const GUIDE = {
       ['tomahawk', 'Tomahawk', {
         is: 'A cruise missile that you can fire from the deep.',
         does: `Its capsule climbs to the surface, then the missile flies low to a ship, a shallow submarine or a spot you pick. It gives away where the capsule came up, not where you are.`,
-        counter: `Dive below ${m(TOMAHAWK.dives)}. It goes no deeper. Anti-missile missiles and a destroyer's close-in guns can shoot it down, and in the sea a decoy may fool it.`,
+        counter: `Dive below ${m(TOMAHAWK.dives)}. It goes no deeper. Interceptors and a destroyer's close-in guns can shoot it down, and in the sea a decoy may fool it.`,
         facts: [['Fire from', `${m(TOMAHAWK.deepest)} or shallower`], ['Reach', span(TOMAHAWK.minRange, TOMAHAWK.maxRange)], ['You carry', TOMAHAWK.count]],
       }],
     ]],
@@ -124,19 +124,19 @@ export const GUIDE = {
       ['cruise', 'Cruise missile', {
         is: 'A strong, fast blow at long range.',
         does: `For ships and submarines you have found. Fire it at a locked target or at a spot on the map. It flies over the water and dives on what it is after. It goes no deeper than ${m(MISSILE.full)}, so use torpedoes against deep submarines.`,
-        counter: `Shoot it down with an anti-missile missile, early. Otherwise dive: it does less and less harm below ${m(MISSILE.full)} and none below ${m(MISSILE.deepest)}. Moving helps too, because it goes for a place. It explodes if an island is in the way.`,
+        counter: `Shoot it down with an interceptor, early. Otherwise dive: it does less and less harm below ${m(MISSILE.full)} and none below ${m(MISSILE.deepest)}. Moving helps too, because it goes for a place. It explodes if an island is in the way.`,
         facts: [['Fire from', `${m(SUB.missileDepth)} or shallower`], ['Reach', span(MISSILE.minRange, MISSILE.maxRange)], ['Deepest target', m(MISSILE.deepest)], ['A direct hit takes', hull(MISSILE.damage)], ['You carry', `${MISSILE.count - HYPER.count}, or up to ${MISSILE.count}`]],
       }],
       ['hyper', 'Hypersonic missile', {
         is: 'Five times the speed of sound. Almost nothing stops it.',
         does: `For distant targets that are shallow. It flies dead straight to where you aimed and is there in seconds. It can also put out the light of the orbital ship for ${ORBITAL.blind} seconds.`,
-        counter: `Turn and dive at once. It does half its harm at ${m(HYPER.half)} and none below ${m(HYPER.deepest)}. An anti-missile missile stops only about one in ${Math.round(1 / HYPER.caught)}.`,
+        counter: `Turn and dive at once. It does half its harm at ${m(HYPER.half)} and none below ${m(HYPER.deepest)}. An interceptor stops only about one in ${Math.round(1 / HYPER.caught)}.`,
         facts: [['Fire from', `${m(SUB.missileDepth)} or shallower`], ['Nearest target', m(HYPER.minRange)], ['A direct hit takes', hull(HYPER.damage)], ['You carry', `${HYPER.count}, in place of cruise missiles`]],
       }],
       ['slbm', 'SLBM', {
         is: 'A nuclear missile for everything near the surface.',
         does: `It sinks ships and shallow submarines over a wide area, and its wave does more. Everyone hears it leave, and it needs time to get ready. It can also bring down the orbital ship.`,
-        counter: `Dive below ${m(ICBM.safe)}, or get more than ${m(ICBM.radius)} away. Near the surface the shockwave still does a little damage out to ${m(ICBM.shock.reach)}. Only a destroyer can shoot it down, and only if it comes down near that destroyer. Anti-missile missiles can't.`,
+        counter: `Dive below ${m(ICBM.safe)}, or get more than ${m(ICBM.radius)} away. Near the surface the shockwave still does a little damage out to ${m(ICBM.shock.reach)}. Only a destroyer can shoot it down, and only if it comes down near that destroyer. Interceptors can't.`,
         facts: [['Fire from', `${m(SUB.missileDepth)} or shallower`], ['Gets ready in', `${ICBM.prepare} seconds`], ['Flight', `${ICBM.flight} seconds`], ['You carry', ICBM.count]],
       }],
       ['deep', 'Deep SLBM', {
@@ -153,7 +153,7 @@ export const GUIDE = {
       }],
     ]],
     ['Submarine: defence', [
-      ['anti', 'Anti-missile missile', {
+      ['anti', 'Interceptor', {
         is: 'Shoots down missiles before they reach you.',
         does: `Use it against cruise missiles and Tomahawks, your own trouble or someone else's. Fire early: the chance is ${pc(ANTI.chance)} at best and falls to ${pc(ANTI.least)} as the missile gets close. While you fly a jet or helicopter, your crew fires them for you.`,
         counter: `Fire several missiles at once, or hypersonic ones. It can't touch SLBMs or anything lower than ${m(ANTI.low)}. Using it shows its owner to enemies within ${m(ANTI.heard)} for ${ANTI.exposed} seconds.`,

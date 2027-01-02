@@ -58,7 +58,7 @@ export function lose(g, s, names) {
 }
 export const lostOf = (s) => (s.razed.size ? { xp: [...s.razed] } : null); // for a snapshot
 // 'Surface-to-air hatches 3 and 4, decoy tube 1'
-const CALLED = { c: 'cruise missile hatch', s: 'surface-to-air hatch', n: 'silo', a: 'anti-missile hatch', t: 'torpedo tube', d: 'decoy tube', m: 'mine hatch', b: 'radio buoy hatch', p: 'SeaScan door', r: 'launcher' };
+const CALLED = { c: 'cruise missile hatch', s: 'surface-to-air hatch', n: 'silo', a: 'interceptor hatch', t: 'torpedo tube', d: 'decoy tube', m: 'mine hatch', b: 'radio buoy hatch', p: 'SeaScan door', r: 'launcher' };
 export function lostNames(names) {
   const by = new Map(); for (const p of names) by.set(p[0], [...(by.get(p[0]) ?? []), +p.slice(1) + 1]);
   const text = [...by].map(([k, n]) => `${CALLED[k]}${n.length > 1 ? (CALLED[k].endsWith('h') ? 'es' : 's') : ''}${PLACES[k].length > 1 ? ` ${n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]}` : ''}`).join(', ');

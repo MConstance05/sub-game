@@ -40,7 +40,7 @@ test('the host and the captain\'s page give the same answer to every question', 
 // [name, places, what orders it, the news of a launch]
 const WAYS = [
   ['torpedo', 't', (g) => g.action('a', { a: 'torpedo', hdg: 0, depth: 10 }), ['launch']], ['Tomahawk', 't', (g, s) => { s.load = 1; g.action('a', { a: 'torpedo', ...FAR }); }, ['launch']], ['cruise missile', 'c', (g) => g.action('a', { a: 'missile', ...FAR }), ['missile']],
-  ['hypersonic', 'c', (g) => g.action('a', { a: 'hyper', ...FAR }), ['missile']], ['SLBM', 'n', (g) => g.action('a', { a: 'icbm', ...FAR }), ['icbm', 'icbmUp']], ['surface-to-air', 's', (g) => g.action('a', { a: 'sam' }), ['sam']], ['anti-missile', 'a', (g) => g.action('a', { a: 'anti' }), ['anti']],
+  ['hypersonic', 'c', (g) => g.action('a', { a: 'hyper', ...FAR }), ['missile']], ['SLBM', 'n', (g) => g.action('a', { a: 'icbm', ...FAR }), ['icbm', 'icbmUp']], ['surface-to-air', 's', (g) => g.action('a', { a: 'sam' }), ['sam']], ['interceptor', 'a', (g) => g.action('a', { a: 'anti' }), ['anti']],
   ['mine', 'm', (g) => g.action('a', { a: 'mine' }), ['mine']], ['decoy', 'd', (g) => g.action('a', { a: 'decoy' }), ['decoy']], ['buoy', 'b', (g) => g.action('a', { a: 'buoy' }), ['buoy']], ['SeaScan', 'p', (g) => g.action('a', { a: 'scan' }), ['scan']], ['canisters', 'r', (g, s) => g.action('a', { a: 'rockets', x: s.x, z: s.z - 600 }), ['rocket']],
 ];
 const stock = (s) => [s.missiles, s.hypers, s.icbms, s.deeps, s.sams, s.antis, s.mines, s.decoys, s.buoys, s.salvos, ...(s.racks ?? [])];
