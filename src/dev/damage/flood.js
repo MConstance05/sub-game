@@ -7,7 +7,7 @@ import { kindOf } from '../aboard/loose.js';
 import { createDrift } from './drift.js';
 import { deckAt, solid, solidNear } from './solid.js';
 import { PLATED as SHUTS, spanOf } from './patch.js';
-import { OPEN, closesAt, createCarry, torn as tornNow } from './carry.js';
+import { closesAt, createCarry, torn as tornNow } from './carry.js';
 import { LIGHTS } from '../aboard/room.js';
 import { ZONES } from '../aboard/zones.js';
 import { holesOf, hurt, isOpen, teamsOf, lampsOf, levelOf, shareOf, upOf, waterOver } from './read.js';
@@ -26,7 +26,6 @@ const ROOM = /* glsl */ `uniform samplerCube uRoom; uniform vec3 uFrom, uLow, uH
 // How bright white foam is in each light, before the lamps fail
 const LIT = { white: [0.62, 0.65, 0.63], night: [0.20, 0.035, 0.028], reserve: [0.34, 0.07, 0.045] };
 
-export { OPEN };
 // Into how many streams the torn plate parts the water, and which way each of them goes: the same on every page
 function spoutsOf(hole, tear) { const r = seeded(hole.n * 31 + 5), turn = r() * 6.2832, wild = tear ? 1 : 0.4; return Array.from({ length: SPOUTS }, (_, i) => { const f = turn + i * 2.4 + r() * 0.5, k = i ? (0.14 + 0.34 * r()) * wild : 0; return new THREE.Vector4(Math.cos(f) * k, Math.sin(f) * k, 0.3, i ? 0.70 + 0.35 * r() : 1); }); }
 export function createFlood({ scene, rooms }) {

@@ -2,7 +2,7 @@
 // signal lamps. The light was worked out beforehand and lies in the points, four numbers for four groups of lamps (white, displays, red, battery lanterns): `light` mixes them, so
 // lamps can dim, flicker and fail for nothing. What shines back comes from a picture of the room taken in the room itself whenever the light changes.
 import * as THREE from 'three';
-import { takeOut } from './crew/chairs.js';  import { MOST_BITS } from '../damage/rend.js'; import { BENT, HURT, NOISE, RENT, SCORCH, SOAK, TEAR, TORN, soakUniforms } from '../damage/soaked.js'; // holes and water
+import { slopeAt } from '../damage/tear.js'; import { takeOut } from './crew/chairs.js';  import { MOST_BITS } from '../damage/rend.js'; import { BENT, HURT, NOISE, RENT, SCORCH, SOAK, TEAR, TORN, soakUniforms } from '../damage/soaked.js'; // holes and water
 
 const EMPTY = new Uint8Array(0);
 export const SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished', 'sheet', 'epoxy', 'grit', 'studs', 'quarry', 'plate'];
@@ -114,7 +114,7 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   const handed = []; // shapes that only carried one list of numbers to the card
   const me = { group: g, solid, rents, adrift,
     // hole: from tear.js, d: what rend.js made of this room there. null takes it away
-    tear(hole, d) { let i = slots.indexOf(hole.n); /* its place in the lists of the shader, which it keeps */ if (!d) { for (const k of [hole.n, `${hole.n} patch`]) { const q = rents.get(k); if (q) { g.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); rents.delete(k); } } if (i >= 0) { u.uRent.value[i].set(0, 0, 0, 0); slots[i] = null; this.stale = true; } return null; } if (i < 0) i = slots.indexOf(null); if (i < 0) return { bits: [], empty: true }; slots[i] = hole.n; u.uRent.value[i].set(hole.z, hole.a, hole.reach, hole.far); u.uRound.value[i] = hole.R; this.stale = true; return rent(d, hole.n); },
+    tear(hole, d) { let i = slots.indexOf(hole.n); /* its place in the lists of the shader, which it keeps */ if (!d) { for (const k of [hole.n, `${hole.n} patch`]) { const q = rents.get(k); if (q) { g.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); rents.delete(k); } } if (i >= 0) { u.uRent.value[i].set(0, 0, 0, 0); slots[i] = null; this.stale = true; } return null; } if (i < 0) i = slots.indexOf(null); if (i < 0) return { bits: [], empty: true }; slots[i] = hole.n; u.uRent.value[i].set(hole.z, hole.a, hole.reach, hole.far); u.uRound.value[i].set(hole.R, slopeAt(hole.z)); this.stale = true; return rent(d, hole.n); },
     patch(d, n) { rent(d, `${n} patch`).m.visible = false; },
     // A loose chair, pushed back from its table by so many metres
     slide(id, by) { const o = loose.find((q) => q.c.id === id); if (!o || o.by === by) return; o.by = by; o.m.matrix.makeTranslation(-Math.sin(o.c.h) * by, 0, Math.cos(o.c.h) * by); o.m.matrixWorldNeedsUpdate = true; }, fine, dots, data, uniforms: u, target, movers,

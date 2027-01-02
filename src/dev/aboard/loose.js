@@ -3,9 +3,8 @@
 //   kind: 'floats' (bottles, cushions, insulation, wood), 'sinks' (tins, tools, metal), 'soaks' (paper, cloth, bedding: it floats, fills with water and goes down)
 // To add one: { id: 'mess.cup.1', zone: 'mess', box: [x0, y0, z0, x1, y1, z1], kind: 'sinks' }. The box has to hold the whole thing; what only reaches into it stays where it is (test/submarine-loose.test.js looks at that)
 import { LOOSE_LIVING } from './loose-living.js';
-const SHOWN = new Set(['mess', 'bunks']); // the living quarters' other rooms follow when the owner has approved the damage in the mess; the berths lie below it, and its water runs there
 export const LOOSE = [
-  ...LOOSE_LIVING.filter((o) => SHOWN.has(o.zone)), // written by tools/boat/model/loose.py
+  ...LOOSE_LIVING, // written by tools/boat/model/loose.py
   // the reactor, the auxiliary rooms and the engine room
   { id: 'reactor.dosemeter.1', zone: 'reactor', box: [-0.62, 4.375, 19.82, -0.603, 4.429, 19.848], kind: 'sinks' },
   { id: 'reactor.dosemeter.2', zone: 'reactor', box: [-0.62, 4.375, 19.694, -0.603, 4.429, 19.722], kind: 'sinks' },

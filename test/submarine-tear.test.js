@@ -44,12 +44,13 @@ test('what came off lies on the deck, and only what can swim rises with the wate
   for (const y of go(3, -99)) assert.ok(Math.abs(y - 0.364) < 0.01, y); let [f, s, p] = go(8, 1); assert.ok(f > 0.9 && p > 0.9 && s < 0.4); [f, s, p] = go(90, 1); assert.ok(f > 0.9 && p < 0.4 && s < 0.4); for (const y of go(10, -99)) assert.ok(y < 0.4); for (const o of d.list) assert.ok(o.p.every(Number.isFinite));
 });
 // Every kind of hole, several sizes, all along the rooms that are torn open so far, on each deck: what the owner saw in the first example was timber that seemed to run through the missile tubes, and a gap left under the plates
-const PLACES = [...[-36.6, -35, -33.7, -32.3, -31, -29.4, -28, -26.4, -25].flatMap((z) => [1.25, -1.25, 0.95, 1.75, -1.9].map((a) => ['cruise', z, a])), ...[-22.5, -20.2, -18, -15.6, -13, -10.5].flatMap((z) => [1.75, -1.75].map((a) => ['command', z, a]))];
-const made = []; // one in five of them each time, all of them with ALL_HOLES=1 (two minutes)
+const PLACES = [...[-36.6, -35, -33.7, -32.3, -31, -29.4, -28, -26.4, -25].flatMap((z) => [1.25, -1.25, 0.95, 1.75, -1.9].map((a) => ['cruise', z, a])), ...[-22.5, -20.2, -18, -15.6, -13, -10.5].flatMap((z) => [1.75, -1.75, 0.95, -2.2].map((a) => ['command', z, a])),
+  ...[-50, -46.5, -43, -40].flatMap((z) => [1.25, -1.25, 0.95, 1.75, -1.9].map((a) => ['torpedo', z, a])), ...[-5, 0, 5, 10, 15.5].flatMap((z) => [1.25, -1.25, 0.95, 1.75, -1.9].map((a) => ['silos', z, a])), ...[20.5, 23.5, 26].flatMap((z) => [1.25, -1.25, 1.75].map((a) => ['reactor', z, a])), ...[30, 33.5, 37].flatMap((z) => [1.25, -1.25, 0.95, 1.9].map((a) => ['auxiliary', z, a])), ...[41.5, 45, 49, 52].flatMap((z) => [1.25, -1.25, 1.75].map((a) => ['engine', z, a]))];
+const made = []; // one in eleven of them each time, all of them with ALL_HOLES=1 (two minutes)
 async function repairs(each) {
   if (made.length) { for (const o of made) each(o); return; }
-  const { patchOf } = await import('../src/dev/damage/patch.js'), { deckAt, postAt, solid } = await import('../src/dev/damage/solid.js'), { WAYS } = await import('../src/dev/damage/tear.js'), ways = Object.keys(WAYS), areas = [0.06, 0.2, 0.35, 0.5], step = process.env.ALL_HOLES ? 1 : 5; let n = 0;
-  for (const [room, z, a] of PLACES) for (const by of ways) { if (++n % step) continue; const h = { n, room, z, a, area: areas[n % 4], by, at: [Math.sin(a) * R, Math.cos(a) * R, z] }, t = tearOf(h, R), d = patchOf(t, { blocked: solid, deck: deckAt, postAt }); made.push({ h, t, d, solid, deckAt, name: `${room} ${z} ${a} ${by} ${h.area}` }); }
+  const { patchOf } = await import('../src/dev/damage/patch.js'), { deckAt, postAt, solid } = await import('../src/dev/damage/solid.js'), { WAYS } = await import('../src/dev/damage/tear.js'), ways = Object.keys(WAYS), areas = [0.06, 0.2, 0.35, 0.5], step = process.env.ALL_HOLES ? 1 : 11, { pressureAt } = await import('../src/boats/shape.js'), { default: next } = await import('../src/dev/boats/next.js'); let n = 0, R_ = 0;
+  for (const [room, z, a] of PLACES) for (const by of ways) { if (++n % step) continue; const h = { n, room, z, a, area: areas[n % 4], by, at: [Math.sin(a) * (R_ = pressureAt(next, z)), Math.cos(a) * R_, z] }, t = tearOf(h, R_), d = patchOf(t, { blocked: solid, deck: deckAt, postAt }); made.push({ h, t, d, solid, deckAt, name: `${room} ${z} ${a} ${by} ${h.area}` }); }
   return repairs(each);
 }
 test('no gap is left under the plates of a finished repair, whatever the hole', () => repairs(({ t, d, name }) => {

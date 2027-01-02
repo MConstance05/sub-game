@@ -2,6 +2,8 @@
 // Everybody who draws something of a hole takes it from here (rend.js, the outer skin, the water, the patch) and adds no edge, soot or hole of their own. No three.js.
 // Places are told in the plating: u metres round the hull, v metres along it (towards the stern), deep metres inwards from the outside of the pressure hull
 import { seeded } from './chance.js';
+import next from '../boats/next.js';
+import { pressureAt, radiusAt } from '../../boats/shape.js';
 
 export const PLATE = 0.042, LINING = 0.25, FRAMES = 0.8; // thickness of the pressure hull; how far inside of it the room's own wall lies; metres from rib to rib
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
@@ -23,6 +25,8 @@ export const WAYS = {
 };
 /** Which of them a weapon makes; the causes are those of the rules (damage/numbers.js) */
 export const wayOf = (cause) => ({ needle: 'n', mine: 'm', rocket: 's', sdb: 's', hellfire: 's', gun: 's', light: 's', collision: 'c', grounding: 'c', blast: 'f' })[cause] ?? 'h';
+/** How much wider the hull gets there for each metre towards the stern, for it narrows at both ends: the pressure hull, or the outer skin. The round cap in front is too steep to be followed by a straight line */
+export const slopeAt = (z, skin = false) => { const r = (q) => (skin ? radiusAt(next.hull, q) : pressureAt(next, q)), a = r(z - 0.8), b = r(z + 0.8); return a && b ? clamp((b - a) / 1.6, -0.3, 0.3) : 0; };
 /** hole: { n, z, a, area, by } as the host tells of it; R: radius of the pressure hull there. skin: the same hole in the thin outer hull over it, a little wider, its tongues short and laid over the edge of the plate */
 export function tearOf({ n, z, a, area, by = 'h' }, R, skin = false) {
   const own_ = Object.hasOwn(WAYS, by) ? WAYS[by] : WAYS.h, way = skin && own_.skin ? { ...own_, ...own_.skin } : own_, rnd = seeded(7919 * n + Math.round(z * 10)), r = Math.max(0.15, Math.sqrt(area / Math.PI) * 1.55) * (skin ? 1.2 : 1), long = way.long[0] + rnd() * way.long[1], turn = (rnd() - 0.5) * (way.along ? 0.3 : 1.1), waves = [2, 3, 4, 5, 7].map((k) => [k, (rnd() * 0.17 * way.ragged) / Math.sqrt(k - 1), rnd() * TAU]);
@@ -38,7 +42,7 @@ export function tearOf({ n, z, a, area, by = 'h' }, R, skin = false) {
   // Metres to the nearest crack, below 0 inside it
   const split = (f, d, e) => { let best = 9; for (const c of cracks) { let q = Math.abs(f - c.at - 0.16 * rough((d / r) * 3.3, c.at * 7)) % TAU; if (q > Math.PI) q = TAU - q; if (q > 0.7) continue; const past = d - e, w = past < 0 ? c.wide * (1 + (-past / e) * 1.5) : c.wide * (1 - past / c.long); if (past > c.long || w < 0.011) continue; /* a hair's breadth is no gap, and no mesh could show it */ best = Math.min(best, q * d - w - 0.006 * rough(d * 31, c.at * 9)); } return best; };
   const mean = r / Math.sqrt((long + 1 / long) / 2), reach = Math.max(r * 2.5 + 0.45, 1.5 * r * Math.max(long, 1 / long) + 0.35), far = (r * 1.5 + 0.35) * clamp(way.into, 0.5, 1.4) + 0.55, window = (d, deep) => (1 - soft(reach * 0.72, reach * 0.97, d)) * (1 - soft(far * 0.6, far * 0.97, deep));
-  const wall = (u, v, deep = 0) => { const t = a + u / R, q = R - deep; return [Math.sin(t) * q, Math.cos(t) * q, z + v]; }, own = ([x, y, w]) => { let t = Math.atan2(x, y) - a; if (t > Math.PI) t -= TAU; if (t < -Math.PI) t += TAU; return [t * R, w - z, R - Math.hypot(x, y)]; };
+  const slope = slopeAt(z, skin), wall = (u, v, deep = 0) => { const t = a + u / R, q = R + slope * v - deep; return [Math.sin(t) * q, Math.cos(t) * q, z + v]; }, own = ([x, y, w]) => { let t = Math.atan2(x, y) - a; if (t > Math.PI) t -= TAU; if (t < -Math.PI) t += TAU; return [t * R, w - z, R + slope * (w - z) - Math.hypot(x, y)]; };
   // ---- the plate: [metres to where it ends, below 0: gone]. Inside of the edge it lies folded in tongues
   const plate = (u, v) => { const d = Math.hypot(u, v), f = Math.atan2(v, u), e = edge(f), s = split(f, d, e); if (d >= e) return s; const t = tongueAt(f), k = (e - d) / e; return Math.min(s, (t.long * (1 + 0.20 * rough(u * 5 / r, v * 5 / r, t.seed)) - k) * e + 0.02 * rough(u * 23, v * 23, 3)); };
   // Round the hole the plates have buckled: flat between sharp folds, some pressed in, some standing proud, less and less the farther off. The thin outer hull does it much more than the thick one

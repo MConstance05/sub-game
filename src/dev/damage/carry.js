@@ -2,10 +2,8 @@
 // of them until it sits. The hands are led to the very part that moves, so nothing ever travels by itself. The rules (rules.js) only say how far a hole is closed; this file shows what that looks like. No three.js
 import { jobsOf, teamsOf } from './read.js';
 
-// The rooms whose own walls and machines are torn open (tear.js, rend.js). The others keep the older look until the owner has approved this one
-export const OPEN = new Set(['cruise']);
-/** And the mess, on the middle deck of the command section: the second example */
-export const torn = (hole) => OPEN.has(hole.room) || (hole.room === 'command' && hole.at?.[1] > 0.35 && hole.at[1] < 2.9 && hole.at[0] < 0 && hole.z < -15);
+/** The hull is torn open there, and what stands behind it with it (tear.js, rend.js); a hole in a wall between two rooms is not one of those */
+export const torn = (hole) => !hole.wall;
 /** What is still open of a hole when the first lasting part goes on: until then somebody holds a small plate against it. Here every part is seen being handled, which takes longer */
 export const closesAt = (hole) => (torn(hole) ? 0.75 : 0.5);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
