@@ -148,7 +148,8 @@ test('other players are told how somebody climbs in one small number', () => {
 
 test('in an emergency dive every free hatch is shut by the time the sea stands over it, and none opens again', () => {
   for (const fps of [8, 30, 120]) { const h = createHatches(), dt = 1 / fps; for (const k of Object.keys(TRUNKS)) h.order(`way.${k}`, true); for (let i = 0; i < 4 * fps; i++) h.step(dt); const line = [];
-    for (let t = 0; t < 12; t += dt) { h.crew(dt, { diving: true, hurry: true, keep: () => true }); h.step(dt, () => -1.5 + 2.8 * t); line.push(h.get('hatch.fore.top').v); } assert.ok(h.shut, `${fps}`); assert.equal(turnsOf(line), 0); }
+    for (let t = 0; t < 5; t += dt) { h.crew(dt, { diving: true, keep: () => true }); h.step(dt); } assert.ok(h.passable('hatch.fore.top'), 'kept open for the last one until the limit');
+    for (let t = 0; t < 12; t += dt) { h.crew(dt, { diving: true, hurry: true, keep: () => true }); h.step(dt, () => -1.5 + 2.8 * t); line.push(h.get('hatch.fore.top').v); for (const q of h.list.values()) assert.ok(!(q.part === 'top' && q.v > 0 && q.head > 0), `${q.id} still open under the sea at ${t.toFixed(2)} s, ${fps} a second`); } assert.ok(h.shut, `${fps}`); assert.equal(turnsOf(line), 0); }
   const h = createHatches(); h.order('hatch.fore.top', true); for (let i = 0; i < 200; i++) h.step(DT); h.step(DT, () => 2); h.order('hatch.fore.top', false); h.step(DT, () => 2); assert.equal(h.get('hatch.fore.top').want, 1, 'one that stands fully open under a stream stays there');
 });
 
