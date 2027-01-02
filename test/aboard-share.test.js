@@ -37,4 +37,8 @@ test('the crew holds its fire until told, and then sinks a boat that lies still'
 });
 test('alone and outside nothing is added to the game as it was: what the page sends is what goes out', () => { const x = boat(1), n = x.sent.length, m = { t: 'in', thr: 3, rud: 1, dive: -1, auto: false, autoSam: true }; x.captain.input(m); assert.deepEqual(x.sent.slice(n), [m]); x.go(3); assert.equal(x.sent.length, n + 1); x.captain.gate({ t: 'act', a: 'ping' }); assert.equal(acts(x, 'ping'), 1); x.end(); });
 test('a new round clears what was planned', () => { const x = boat(2); x.captain.order('route', { list: [{ x: 1, z: 1 }] }); x.captain.match({ t: 'round' }); assert.equal(x.captain.plan().route.length, 0); assert.equal(x.a.ms.at(-1).t, 'round'); x.end(); });
+test('what is repaired first is said by the helm or engineering; who is on foot is told to sit down', () => {
+  const x = boat(2), m = { t: 'act', a: 'dc', want: 'power' }, sent = () => x.sent.filter((q) => q.a === 'dc').length; x.captain.sit('me', 'helm'); x.a.m.send('act', { m }); x.go(0.5); assert.equal(sent(), 0); assert.match(x.a.words.at(-1), /^Sit down at a station first/);
+  x.a.m.send('sit', { post: 'damage' }); x.go(0.5); x.a.m.send('act', { m }); x.go(0.5); assert.equal(sent(), 1); x.captain.gate({ ...m, want: undefined, first: 'reactor' }); assert.equal(sent(), 2, 'another wish at the same moment is not lost'); x.end();
+});
 test('a fifth person finds the boat full', () => { const x = boat(5); assert.equal(x.bill.size, 4); assert.match(x.mates[3].words[0], /full/); x.end(); });
