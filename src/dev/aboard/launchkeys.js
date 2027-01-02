@@ -5,7 +5,7 @@
 import { ICBM } from '../../sim/constants.js';
 
 export const KEYS = { a: { duty: 'command', name: 'Command key', officer: 'officer' }, b: { duty: 'weapons', name: 'Weapons key', officer: 'missiles' } };
-export const TOGETHER = 6, TURN = 1.1, SECOND = 0.7, WALK = 1.8, ALONE = 2.5, LATEST = ICBM.doors + 0.6, HURRY = LATEST + 4; // seconds: how long the first key waits for the second, how long a hand needs, how long after the first key is round an officer follows, so that it is seen (WALK at the command key, to which one has to go; at once if less than HURRY is left), when the crew begins by itself, what has to be left
+export const TOGETHER = 6, TURN = 1.1, SECOND = 1.1, WALK = 1.8, ALONE = 2.5, LATEST = ICBM.doors + 0.6, HURRY = LATEST + 4; // seconds: how long the first key waits for the second, how long a hand needs, how long after the first key is round an officer follows, so that it is seen (WALK at the command key, to which one has to go; at once if less than HURRY is left), when the crew begins by itself, what has to be left
 export const nuclear = (m) => (m?.a === 'icbm' && !m.off) || (m?.a === 'plan' && Array.isArray(m.shots) && m.shots.some((q) => q?.k === 'n' || q?.k === 'd'));
 const other = (k) => (k === 'a' ? 'b' : 'a');
 
