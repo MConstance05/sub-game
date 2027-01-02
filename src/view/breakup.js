@@ -35,7 +35,8 @@ export function createBreakup(stage) {
   function laden(w, p, a, b) { let all = 0, full = 0, lean = 0; for (const [from, to, share] of w.e.wa ?? []) { const l = Math.min(to, b) - Math.max(from, a); if (l > 0) { full += l * share; lean += l * share * ((Math.min(to, b) + Math.max(from, a)) / 2 - (a + b) / 2); } } all = Math.max(1, b - a); p.sink *= 0.85 + 0.6 * Math.min(1, full / all); p.w.x += Math.max(-0.12, Math.min(0.12, (lean / (all * all)) * 0.9)); }
   // The pieces are made one a frame while the hull still bends, because all at once would hold up the picture
   function prepare(w, cuts) {
-    w.fine = !!w.o?.userData.readyEnd; /* its strips are still there, so what flies off is small */ for (const z of cuts) { w.ahead.push(() => w.spare.push(boat(w))); for (const s of [1, -1]) if (Math.abs(z) < 50) w.ahead.push(() => { if (w.o?.userData.readyEnd) w.o.userData.readyEnd(z, s); else w.loose.set(looseKey(z, s), looseEnds(z, s)); }); }
+    w.fine = !!w.o?.userData.readyEnd; /* its strips are still there, so what flies off is small */ for (const z of cuts) for (const s of [1, -1]) if (Math.abs(z) < 50) w.o?.userData.askEnd?.(z, s); // made beside the page, where that is possible
+    for (const z of cuts) { w.ahead.push(() => w.spare.push(boat(w))); for (const s of [1, -1]) if (Math.abs(z) < 50) w.ahead.push(function end() { const u = w.o?.userData; if (u?.askEnd?.(z, s)) w.ahead.push(end); else if (u?.readyEnd) u.readyEnd(z, s); else w.loose.set(looseKey(z, s), looseEnds(z, s)); }); }
   }
   function split(w, cuts, motions, sailToo = true) {
     scene.remove(w.o);
