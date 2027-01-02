@@ -59,6 +59,10 @@ test('the way of a team is walked at the speed of people, through doors and down
 test('wanting one thing first changes the order of work', () => {
   const first = (want) => { const { g, a } = start(); a.dmg.touched = true; a.dmg.health.set('sonar', 90); a.dmg.health.set('racks.bow', 20); a.dmg.health.set('turbine.port', 20); a.dmg.health.set('turbine.star', 20); a.dmg.health.set('racks.sonar', 20); g.action('a', { a: 'dc', want }); run(g, 2); return a.dmg.teams.map((t) => t.job.target); }; for (const [want, like] of [['propulsion', 'turbine'], ['sensors', 'racks']]) { const l = first(want); assert.ok(l.every((t) => t.startsWith(like)), `${want}: ${l}`); }
 });
+test('the list of work that is sent stands in the order of what is wanted', () => {
+  const list = (want) => { const { g, a } = start(); a.dmg.touched = true; for (const k of ['cruise.0', 'switches.aux', 'racks.sonar']) a.dmg.health.set(k, 20); g.action('a', { a: 'dc', want }); run(g, 2); return g.snapshotFor('a').me.dm.j.map((j) => j[2]); };
+  assert.equal(list('power')[0], 'switches.aux'); assert.equal(list('weapons')[0], 'cruise.0'); assert.equal(list('sensors')[0], 'racks.sonar');
+});
 test('a way out left open floods the room below when the sea is over it, and only while both its hatches stand open', () => {
   const water = (y, open) => { const { g, a } = start({ depth: -y }); g.action('a', { a: 'lids', open }); run(g, 4); return [a.dmg.water.torpedo, g.snapshotFor('a').me.dm]; }, both = { 'hatch.fore.top': 1, 'hatch.fore.low': 1 };
   const [w, dm] = water(-20, both); assert.ok(w > 5, `${w}`); assert.ok(dm.i.fore > 0); assert.ok(dm.f.torpedo > 0); assert.equal(water(-20, { 'hatch.fore.top': 1 })[0], 0); assert.equal(water(-20, { 'hatch.fore.low': 1 })[0], 0);
