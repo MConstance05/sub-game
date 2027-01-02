@@ -23,7 +23,7 @@ const helpLine = (g, text, w) => { g.font = `600 17px ${FONT}`; const size = Mat
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`;
 
 const SLOTS = [
-  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Cruise missile'], ['hyper', '⇧ 2', 'Hypersonic missile: Shift with 2. Very fast, never turns, from 2 km away. For targets near the surface'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Anti-missile missile. Z turns auto fire on or off'], ['rockets', '7', ''], ['icbm', '8', 'SLBM for the surface, aimed on the map'], ['deep', '9', 'SLBM that sinks and goes off deep under water, aimed on the map'],
+  ['torpedo', '1', 'Torpedo'], ['missile', '2', 'Cruise missile'], ['hyper', '⇧ 2', 'Hypersonic missile: Shift with 2. Very fast, never turns, from 2 km away. For targets near the surface'], ['decoy', '3', 'Decoy'], ['scan', '4', 'SeaScan drone. N turns its fake submarine noise on or off'], ['mine', '5', 'Sonar mine'], ['anti', '6', 'Interceptor. Z turns auto fire on or off'], ['rockets', '7', ''], ['icbm', '8', 'SLBM for the surface, aimed on the map'], ['deep', '9', 'SLBM that sinks and goes off deep under water, aimed on the map'],
   ['ping', 'F', 'Active ping'], ['array', 'H', 'Towed sonar array'], ['quiet', 'Q', 'Silent running'], ['repair', '', 'Damage control. It starts by itself when something is damaged, then takes a minute to recharge'], ['blow', '⇧ Space', 'Emergency surface: Shift with Space'], ['plunge', '⇧ C', 'Emergency dive: Shift with C floods the ballast tanks and sinks to 150 m. Again levels off'],
 ];
 

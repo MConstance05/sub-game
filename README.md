@@ -33,8 +33,8 @@ The host's browser runs the match, so the host has to keep the tab open. If the 
 | 4 | Launch the SeaScan drone, then switch between it and your submarine. It maps the sea floor |
 | N | Make the SeaScan sound like a submarine, to lure enemies |
 | 5 | Drop a sonar mine. It pings when an enemy comes in range and explodes when they come within 70 m |
-| 6 | Fire an anti-missile missile at one that is coming for you (60 m or shallower). |
-| Z | Automatic anti-missile missiles on or off |
+| 6 | Fire an interceptor at a missile that is coming for you (60 m or shallower). |
+| Z | Automatic interceptors on or off |
 | 7 | Canister launcher, on the surface only: twelve explosive canisters at the locked target, or at a spot picked on the map, 150 to 1400 m away. Hold 7 to raise the launcher without firing, and hold it again to fold it away |
 | 8 | Aim the round's one SLBM (a nuclear missile) on the map, then click to launch it (30 m or shallower). It leaves 40 seconds later. It sinks ships within 300 m, harms everything within 400 m that is less than 150 m deep, and its shockwave does a little damage near the surface out to 800 m. Press 8 again to call it off |
 | 9 | The same with the round's one deep SLBM. While you pick its spot the mouse wheel sets how deep it goes off, from 50 m down to just above the sea floor, and Shift with the wheel zooms the map. It is deadly to submarines in the deep and, unless it goes off shallow and close by, does little near the surface, but its wave damages ships and shallow submarines close by |
