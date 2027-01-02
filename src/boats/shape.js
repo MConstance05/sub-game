@@ -7,6 +7,11 @@ export const radiusAt = ({ radius: R, nose: n, tail: t }, z) => {
 };
 // Half the width of the hull at this height
 export const widthAt = (r, y) => (r > Math.abs(y) ? Math.sqrt(r * r - y * y) : 0);
+// The pressure hull at this place, 0 where there is none. A description without one of its own has it the same distance in everywhere, between its first and last bulkhead
+export const pressureAt = (boat, z) => {
+  const p = boat.pressure, r = radiusAt(boat.hull, z) - boat.hull.gap; if (!p) return z < boat.rooms[0].from || z > boat.rooms.at(-1).to ? 0 : Math.max(0, r);
+  if (z < p.from || z > p.to) return 0; const k = Math.min(1, (z - p.from) / p.cap); return Math.max(0, Math.min(r, p.radius)) * Math.sqrt(1 - (1 - k) ** 2);
+};
 // The room at a place along the hull. In front of the first bulkhead and behind the last one the sea is inside
 export const roomAt = (boat, z) => boat.rooms.find((q) => z >= q.from && z < q.to) ?? null;
 

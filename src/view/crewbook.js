@@ -7,7 +7,11 @@ let data = new Float32Array(WIDE * ROWS * 4); const book = new THREE.DataTexture
 export const crewBook = { value: book };
 // More lines at the end of the same picture; -1 if it cannot get any taller. The shadows read them all from here
 export const bookLimit = (n) => { tallest = Math.max(tallest, n); };
-function moreLines(n) { const from = book.image.height; if (from + n > tallest) return -1; const d = new Float32Array(WIDE * (from + n) * 4); d.set(data); data = d; book.dispose(); book.image = { data: d, width: WIDE, height: from + n }; book.needsUpdate = true; return from; }
+// Only the lines that were written go to the card (wrote); whoever does not say which sends all of it (wroteAll), and so does a picture that is new there
+let whole = true; book.onUpdate = () => { whole = false; };
+export const wroteAll = () => { whole = true; book.clearUpdateRanges(); book.needsUpdate = true; };
+export const wrote = (row, lines) => { if (book.updateRanges.length > 600) wroteAll(); /* nobody has drawn for a while */ if (!whole) for (let i = 0; i < lines; i++) book.addUpdateRange((row + i) * WIDE * 4, WIDE * 4); book.needsUpdate = true; };
+function moreLines(n) { const from = book.image.height; if (from + n > tallest) return -1; const d = new Float32Array(WIDE * (from + n) * 4); d.set(data); data = d; book.dispose(); book.image = { data: d, width: WIDE, height: from + n }; wroteAll(); return from; }
 export const bookData = () => data;
 // Places in it for one kind of figure, each of so many lines one after the other (the detailed people of crewman.js have more bones). There is no fixed number of people: every ship says
 // how many it may show when its crew is made (room), and the picture grows then, once, and not while they walk about. What is given back is used again

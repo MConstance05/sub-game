@@ -601,7 +601,7 @@ const IGNORED = {
 };
 const bearingText = (e) => { const me = interp.latest?.me; return me ? String(Math.round((bearingTo(me.x, me.z, e.x, e.z) * 180) / Math.PI + 360) % 360).padStart(3, '0') : ''; };
 const NAMES = { engine: 'engine', sonar: 'sonar', tubes: 'torpedo tubes', rudder: 'steering' };
-const CAUSES = { torpedo: 'a torpedo', missile: 'a missile', icbm: 'an SLBM', deep: 'a deep SLBM', nuketorp: 'a nuclear torpedo', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', podgun: 'a close-in gun', gun: 'a naval gun', tide: 'a tidal wave', shock: 'the shockwave of a nuclear blast', orbital: 'the orbital ship', mine: 'a mine', jetmissile: 'an anti-ship missile', bomb: 'a bomb', sdb: 'a small bomb', cannon: 'a jet\'s gun', doorgun: 'a helicopter\'s door gun', jetnuke: 'a nuclear bomb', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
+const CAUSES = { 'command room': 'the flooding of the command room', torpedo: 'a torpedo', missile: 'a missile', icbm: 'an SLBM', deep: 'a deep SLBM', nuketorp: 'a nuclear torpedo', hellfire: 'a Hellfire missile', rocket: 'an explosive canister', podgun: 'a close-in gun', gun: 'a naval gun', tide: 'a tidal wave', shock: 'the shockwave of a nuclear blast', orbital: 'the orbital ship', mine: 'a mine', jetmissile: 'an anti-ship missile', bomb: 'a bomb', sdb: 'a small bomb', cannon: 'a jet\'s gun', doorgun: 'a helicopter\'s door gun', jetnuke: 'a nuclear bomb', flooding: 'flooding', collision: 'a collision', grounding: 'running aground', 'crush depth': 'diving too deep', abandoned: 'leaving the match' };
 // White all over for a moment. With several blasts at once a weaker flash never cuts a stronger one short
 let dazzled = null;
 function dazzle(k) {
@@ -805,6 +805,7 @@ function happen(e) {
     case 'fooled': hud.note('Decoy worked', 'ribbons', 4000, 'good'); sound.good(); break;
     case 'repaired': hud.note('Repairs complete', 'ribbons', 3500, 'good'); sound.repaired(); break;
     case 'lost': hud.note(`Destroyed for the rest of the round<small>${lostNames(e.p)}</small>`, 'ribbons', 7000, 'bad'); break;
+    case 'refused': hud.note(`Not possible: ${e.why}`, 'ribbons', 4000, 'warn'); break;
     case 'bump': stage.shake = 0.9; sound.crunch(Math.min(1, 0.3 + e.d / 25)); sound.creak(0.3, 0.9); hud.note(`Hull struck: ${Math.round(e.d)}% damage`, 'ribbons', 4000, 'bad'); break;
     case 'hit':
       if (e.to === meId) {
@@ -813,16 +814,20 @@ function happen(e) {
         hud.note(`Hit by ${CAUSES[e.k]}: ${e.d}% damage${parts.length ? `<small>${parts.join(', ')}</small>` : ''}`, 'ribbons', 5000, 'bad');
       } else { hud.note(`${{ missile: 'Missile', icbm: 'SLBM', deep: 'Deep SLBM', nuketorp: 'Nuclear torpedo', rocket: 'Canister', podgun: 'Gun', tide: 'Tidal wave', orbital: 'Orbital strike', mine: 'Mine', jetmissile: 'Anti-ship missile', bomb: 'Bomb', sdb: 'Small bomb', cannon: 'Jet gun', doorgun: 'Door gun', jetnuke: 'Nuclear bomb' }[e.k] ?? 'Torpedo'} hit: ${e.d}%${e.broken.length ? `<small>${e.broken.map((k) => NAMES[k]).join(', ')} damaged</small>` : ''}`, 'ribbons', 5000, 'good'); sound.good(); }
       break;
+    case 'hulk': // a lost boat that was still whole
+      if (e.k === 'implode') { const key = `hk${e.i}`; stage.implode(key, { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: 0, sc: e.sc, fz: e.fz }); sound.implode(sound.at(e.x, e.y, e.z)); } else sound.breakup(sound.at(e.x, e.y, e.z, 2200));
+      break;
     case 'sunk': {
       play.sunk.add(e.id); stage.echoes.drop(e.id); play.contacts.delete(e.id); planSunk(e.id);
-      const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, xp: e.xp, k: e.k }, key = mineSunk ? 'me' : `s${e.id}`;
+      const mineSunk = e.id === meId, wreck = { x: e.x, y: e.y, z: e.z, h: e.h, p: e.p, r: e.r, v: e.v, sc: e.sc, dt: e.dt, xp: e.xp, k: e.k, wa: e.wa }, key = mineSunk ? 'me' : `s${e.id}`;
       if (e.crushed) {
-        stage.implode(key, wreck);
+        stage.implode(key, { ...wreck, fz: e.fz });
         sound.implode(sound.at(e.x, e.y, e.z));
+      } else if (e.wh) { stage.gone.add(key); sound.breakup(sound.at(e.x, e.y, e.z, 3600)); // it goes on by itself, as the host says
       } else { stage.wreck(key, wreck); sound.breakup(sound.at(e.x, e.y, e.z)); }
       hud.note(e.by ? `${who(e.by)} sank ${e.id === selfId ? '<b>you</b>' : who(e.id)}` : `${who(e.id)} ${e.id === selfId ? 'were' : 'was'} lost to ${CAUSES[e.k] ?? 'the sea'}`, 'feed', 10000);
       if (e.by === meId) hud.note('Submarine sunk', 'ribbons', 6000, 'good big');
-      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = eyes.id ? { title: `${round.players.find((p) => p.id === eyes.id)?.name} was sunk`, text: 'Back to the free camera in a moment.', until: performance.now() + 5000 } : { title: e.crushed ? 'The sea crushed your hull' : 'You were sunk', text: round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.', until: performance.now() + 6000 }; }
+      if (e.id === meId) { rideDrone(false); play.chase = null; play.dead = performance.now(); play.banner = eyes.id ? { title: `${round.players.find((p) => p.id === eyes.id)?.name} was sunk`, text: 'Back to the free camera in a moment.', until: performance.now() + 5000 } : { title: e.crushed ? 'The sea crushed your hull' : e.st === 2 ? 'Command room lost' : 'You were sunk', text: (e.st === 2 && !e.crushed ? 'The hole was too wide to close, and nobody is left to command. ' : e.k === 'flooding' ? 'Too much water aboard to stay up. ' : '') + (round.practice ? 'You get a new submarine in a moment.' : round.roam ? 'You can fly around freely until the round ends.' : 'Watching the rest of the round. Left and right arrows change player.'), until: performance.now() + 6000 }; }
       refreshRoster();
       break;
     }
@@ -1744,7 +1749,9 @@ function keepUp(dt) {
 }
 
 try {
+  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /\bnextboat\b/.test(location.href)) { await (await import('./dev/aboard/outer.js')).sail(); idleState.me.y = -SUB.surfaceDepth; } // the next submarine in place of today's, for the developers only
   faults.starting = true; stage = await new Stage(view, terrain).build((part, text) => loading.step(0.2 + part * 0.35, text));
+  stage.resize(); // the window may have changed while the ship was still loading
   stage.onBlast = (p, k) => sound.boom(sound.at(p.x, p.y, p.z, 900), k);
   stage.onSplash = (p, k) => sound.splash(sound.at(p.x, 0, p.z, 900), Math.min(1, k));
   stage.onPod = (p) => sound.canister(sound.at(p.x, p.y, p.z, 420));
@@ -1766,7 +1773,7 @@ try {
   flight = eitherFlight(createFlight(stick), createJetFlight(stick));
   stage.setQuality(settings.quality);
   const bench = /^#bench/.test(location.hash);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch, get eyes() { return eyes; } };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { act, terrain, playing, press, onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch, get eyes() { return eyes; } };
   // The model viewer of the developers (src/dev), in builds made for that only: in the public one this is never true, and nothing of it is in there
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && location.hash.startsWith('#inspect')) { loading.done(); await (await import('./dev/inspect.js')).start(window.game); } else {
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play
@@ -1780,6 +1787,7 @@ try {
   last = performance.now(); stage.renderer.setAnimationLoop(tick);
   watchGraphics(); loading.done(); floors.ready(settings.solo.map, settings.solo.layout);
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]perf\b/.test(location.search)) await (await import('./dev/perf.js')).start(window.game); // what each frame costs, for the developers only
+  if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /\bnextboat\b/.test(location.href) && !bench) await (await import('./dev/aboard/game.js')).start(window.game); // into the next submarine with Y, for the developers only
   if (bench) import('./bench.js').then((b) => { window.bench = b; if (location.hash === '#bench') b.run(window.game); });
   }
 } catch (err) {

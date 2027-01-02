@@ -31,6 +31,9 @@ export default {
     p: [[5.37, -0.81, -25.93]], // the door of the SeaScan
     r: [[0, 5.93, 26.2]], // the launcher in the deck
   },
+  // How a weapon lies in its place before it leaves: metres from the mouth to its middle, along the tube (silo: the height of its middle; mine: share of the way out from the boat's middle). drone: middle of the SeaScan, and its way
+  // outwards and down. thrown: the way the decoy tubes point to starboard, how deep their pods lie, and the middle of all of them. array: where the towed sonar leaves
+  lies: { tube: 7.4, cruise: 4.4, silo: 0.35, anti: 2.3, sam: 2.15, buoy: 1.6, mine: 0.72 }, drone: { x: 3.07, y: -0.81, z: -25.93, out: 0.307, down: 0.073 }, thrown: { way: [0.88, 0.46, 0.115], deep: 1.1, middle: [0, 1.5, 34.2] }, array: [7.8, 0, 49.5],
   lean: 0.349, splay: 0.2, // how far the surface-to-air tubes lean out, and how far the torpedo tubes point outwards
 
   // Watertight rooms, from the bow to the stern. In front of the first and behind the last one the sea is inside

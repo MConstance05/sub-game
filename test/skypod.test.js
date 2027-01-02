@@ -90,6 +90,6 @@ test('an SLBM from the rearmost silo passes clear of the raised launcher, also a
 });
 test("a computer's boat with its launcher up launches its missiles from the surface", () => {
   const g = new Game({ players: [{ id: 'a', name: 'Ann' }], terrain: { ...terrain, heightAt: () => -400, lineBlocked: () => false }, practice: true, captains: ['gunner'] }), s = [...g.subs.values()].find((q) => q.target), a = g.subs.get('a'); g.time = 200; let sent = 0;
-  for (let i = 0; i < 60 * 30 && !sent; i++) { Object.assign(a, { x: 0, z: 0, y: -20, orderY: -20, v: 0, thr: 1, hull: 100 }); s.hull = 100; s.podLoad = 1; if (i === 0) Object.assign(s, { x: 1100, z: 0, y: -3, orderY: -3 }); s.deck ??= { kind: 1, left: 45, idle: 0 }; s.deck.idle = 0; s.deck.left = 45; s.raidCd = s.fireCd = s.icbms = s.deeps = 0; a.exposed = 10; const was = s.missiles + s.hypers; g.tick(1 / 30); g.takeEvents(); if (s.missiles + s.hypers < was) { sent++; assert.equal(s.pod?.stage, 'up'); assert.ok(-s.y < 8); } }
+  for (let i = 0; i < 120 * 30 && !sent; i++) { Object.assign(a, { x: 0, z: 0, y: -20, orderY: -20, v: 0, thr: 1, hull: 100 }); s.hull = 100; s.podLoad = 1; if (i === 0) Object.assign(s, { x: 1100, z: 0, y: -3, orderY: -3 }); s.deck ??= { kind: 1, left: 45, idle: 0 }; s.deck.idle = 0; s.deck.left = 45; s.raidCd = s.fireCd = s.icbms = s.deeps = 0; a.exposed = 10; const was = s.missiles + s.hypers; g.tick(1 / 30); g.takeEvents(); if (s.missiles + s.hypers < was) { sent++; assert.equal(s.pod?.stage, 'up'); assert.ok(-s.y < 8); } }
   assert.equal(sent, 1);
 });

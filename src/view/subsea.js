@@ -12,8 +12,9 @@ import { createWetness, SAIL } from './wetness.js';
 import { RISINGS, RINGS, lowWave, lowWaves } from './risingsea.js';
 import { createLapping } from './lapping.js';
 
-const G = 9.81, REST = 2.4, STEM = 53.6, LONG = 101.6, N = 27, R = Math.random, j = (k) => (R() - 0.5) * k, soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-const ALONG = Array.from({ length: N }, (_, i) => STEM - (i / (N - 1)) * LONG), WIDE = ALONG.map((s) => radiusAt(-s)); // metres forward of the middle, and how thick the hull is there
+let STEM = 53.6, LONG = 101.6, REST = 2.4; const G = 9.81, N = 27, R = Math.random, j = (k) => (R() - 0.5) * k, soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const ALONG = Array(N), WIDE = Array(N), measure = () => { for (let i = 0; i < N; i++) { ALONG[i] = STEM - (i / (N - 1)) * LONG; WIDE[i] = radiusAt(-ALONG[i]); } }; measure(); // metres forward of the middle, and how thick the hull is there
+let front = null; export const takeSea = (stem, long, rest, bow = null) => { STEM = stem; LONG = long; REST = rest; front = bow; measure(); }; // for the model of the next submarine, which has a bow wave of its own too (bowflow.js of the new boat)
 const PARTS = [46, 34, 20, 4, -14, -34]; // each part of the hull that can come out and fall back by itself
 const PITCH = 2.1, PITCH_CALM = 0.3, HEAVE = 1.25, HEAVE_CALM = 0.24; // how fast it rocks and bobs, and how soon that dies away
 
@@ -72,7 +73,7 @@ function curtain(mat, few) {
 
 const spot = [0, 0]; // for the many places of one net, so that none leaves anything behind for the memory clean-up
 export function createSubSea(stage) {
-  const { scene, effects: fx, wakes } = stage, lapping = createLapping(scene), lees = [], boats = new Map(), rings = (lowWaves.list = []), mat = curtainMaterial(), sheets = Array.from({ length: SHEETS }, () => { const m = curtain(mat); scene.add(m); return m; }), humps = [], pouring = [], thrown = [], bursts = Array.from({ length: BURSTS }, () => { const m = curtain(mat, true); scene.add(m); return m; }), cover = crownMaterial(), crowns = Array.from({ length: CROWNS }, () => { const m = crown(cover); scene.add(m); return m; }), pushing = [];
+  const { scene, effects: fx, wakes } = stage, lapping = createLapping(scene), flow = front?.(stage), lees = [], boats = new Map(), rings = (lowWaves.list = []), mat = curtainMaterial(), sheets = Array.from({ length: SHEETS }, () => { const m = curtain(mat); scene.add(m); return m; }), humps = [], pouring = [], thrown = [], bursts = Array.from({ length: BURSTS }, () => { const m = curtain(mat, true); scene.add(m); return m; }), cover = crownMaterial(), crowns = Array.from({ length: CROWNS }, () => { const m = crown(cover); scene.add(m); return m; }), pushing = [];
   const get = (key, e) => { let b = boats.get(key); if (!b) boats.set(key, (b = { y: e.y, v: 0, up: 0, p: e.p ?? 0, pv: 0, h: 0, hv: 0, lift: 0, plane: 0, d: new Float32Array(N), still: new Float32Array(N), was: new Float32Array(N).fill(NaN), half: new Float32Array(N), parts: PARTS.map((s) => ({ s, d: 9, low: 9, fast: 0 })), slams: [], quiet: 0 })); return b; };
   const ring = (x, z, h, high, half, from, long) => { if (high < 0.04) return; if (rings.length >= RINGS) rings.sort((a, b) => a.now - b.now).shift(); rings.push({ x, z, sin: Math.sin(h), cos: Math.cos(h), high, half, run: from, from, long, now: high, t: 0 }); };
   const at = (list, s) => { const f = clamp(((STEM - s) / LONG) * (N - 1), 0, N - 1.001), i = f | 0; return list[i] + (list[i + 1] - list[i]) * (f - i); };
@@ -114,20 +115,21 @@ export function createSubSea(stage) {
       const deck = at(d, 16) - 5.95; b.boil = Math.max(0, (b.boil ?? 0) - dt / 3.5); for (let i = 0; i < N; i++) if (!fresh && dt > 0 && Math.abs(d[i]) < WIDE[i] + 0.5) { const w = (was[i] - still[i]) / dt; if (w > 0.8) b.boil = Math.max(b.boil, clamp((w - 0.8) / 7, 0, 1)); }
       b.gone = ((b.gone ?? 0) + v * dt) % 34000; const lies = (s) => { const q = at(d, STEM - s), r = at(WIDE, STEM - s); return clamp((q + r * 0.9) / (r * 0.5 + 0.1), 0, 1) * clamp((r + 1.3 - q) / 1.6, 0, 1); }; // 0 where it hangs clear, and where it is well under
       if (Math.min(...d) < 7.6) {
-        const hull = (b.hull ??= { stem: STEM, long: LONG, draught: 8, screws: -0.01, flare: 0.1, calm: 0.4, white: 8, tall: 0.74, kick: 0.45, arms: 2.3, half: (s) => at(b.half, STEM - s) }), dip = clamp((bow + 4.5) / 6, 0, 1) * clamp((6.8 - bow) / 2.2, 0, 1);
-        if (press > 0.15 && dip > 0.05 && above && far < 1300) pushing.push({ far, high: press * 1.12 * dip, stem: STEM, size: 1, run: b.gone, place, half: (s) => at(b.half, STEM - s), v });
+        const hull = (b.hull ??= { stem: STEM, long: LONG, draught: 8, screws: flow ? -0.02 : -0.01, flare: 0.1, calm: 0.4, white: 8, tall: flow ? 0 : 0.74, kick: flow ? 0 : 0.45, arms: flow ? 0 : 2.3, half: (s) => at(b.half, STEM - s) }), dip = clamp((bow + 4.5) / 6, 0, 1) * clamp((6.8 - bow) / 2.2, 0, 1);
+        if (flow) { if (above && far < 1300) flow.follow(b, o, { v, bow, gone: b.gone, far, dt: fresh ? 0 : dt, place, few, time, sin, cos }); } else if (press > 0.15 && dip > 0.05 && above && far < 1300) pushing.push({ far, high: press * 1.12 * dip, stem: STEM, size: 1, run: b.gone, place, half: (s) => at(b.half, STEM - s), v });
         wakes.follow(key + ' hull', p, e.h, v, dip, dt, time, hull, (s) => lies(s) * (1 + Math.max(0.95 * b.boil, 0.62 * clamp((v - 4) / 11, 0, 1) * soft(12, 30, s))));
       }
-      for (const [name, z0, z1, foot, head, h] of [['sail', SAIL.fore, SAIL.aft, 5.9, 12.6, SAIL.half], ['mast', -17.3, -11.4, 12.6, 16.3, () => 0.34]]) {
+      for (const [name, z0, z1, foot, head, h] of [['sail', SAIL.fore, SAIL.aft, flow ? SAIL.foot : 5.9, flow ? SAIL.top : 12.6, SAIL.half], ['mast', -17.3, flow ? -13.4 : -11.4, flow ? SAIL.top : 12.6, flow ? SAIL.top + 8 : 16.3, () => 0.34]]) {
         const deep = at(d, -(z0 + z1) / 2) - foot, up = name === 'mast' ? clamp((o.userData.mastsUp ?? 0) * 4 - 3, 0, 1) : 1; if (deep < 0.4 || deep > head - foot + 0.2 || !up) continue; // the sea stands somewhere up its height
-        const long = z1 - z0, on = clamp((deep - 0.4) / 1.2, 0, 1) * clamp((head - foot + 0.2 - deep) / 0.6, 0, 1), hull = (b[name] ??= { stem: -z0, long, draught: 4, screws: -0.01, flare: 0, calm: 0.5, white: 8, tall: name === 'mast' ? 0.7 : 1.05, arms: name === 'mast' ? 2 : 4.4, half: (s) => h(z0 + s) });
-        if (press > 0.15 && above && far < 500) pushing.push({ far: far + 1, high: Math.min(press, 3) * (name === 'mast' ? 0.32 : 0.76) * on, stem: -z0, size: name === 'mast' ? 0.07 : 0.2, run: b.gone, place, half: (s) => h(z0 + s), v });
+        const long = z1 - z0, on = clamp((deep - 0.4) / 1.2, 0, 1) * clamp((head - foot + 0.2 - deep) / 0.6, 0, 1), hull = (b[name] ??= flow ? { stem: 1 - z1, long: 1, draught: 4, screws: -0.01, flare: 0, calm: 0.5, white: 8, tall: 0, arms: 0, half: () => 0.25 } : { stem: -z0, long, draught: 4, screws: -0.01, flare: 0, calm: 0.5, white: 8, tall: name === 'mast' ? 0.7 : 1.05, arms: name === 'mast' ? 2 : 4.4, half: (s) => h(z0 + s) });
+        if (flow) { if (above && far < 700) flow.cut(name, { v, far, high: Math.min(press, 3) * (name === 'mast' ? 0.11 : 0.30) * on, stem: -z0, run: b.gone, place, sin, cos }); } else if (press > 0.15 && above && far < 500) pushing.push({ far: far + 1, high: Math.min(press, 3) * (name === 'mast' ? 0.32 : 0.76) * on, stem: -z0, size: name === 'mast' ? 0.07 : 0.2, run: b.gone, place, half: (s) => h(z0 + s), v });
         wakes.follow(`${key} ${name}`, p, e.h, v, on, dt, time, hull, () => on * (1 + 0.6 * b.boil));
         if (above && dt > 0 && v > 2.5) for (let n = dt * (name === 'mast' ? 110 : 700) * clamp((v - 2) / 11, 0, 1.2) ** 1.4 * on * few; R() < n; n--) { // spray off its leading edge
           const a = R() < 0.5 ? -1 : 1, s = R() ** 1.6 * long * 0.4, [x, z] = place(-z0 - s, a * (h(z0 + s) + 0.15 + s * 0.05)), k = name === 'mast' ? 0.5 : 1;
           fx.emit('spray', x, seaAt(x, z, time) + R() * press * 0.45 * k, z, cos * a * (1 + 3 * R()) * k + sin * v * 0.4, (1 + 4 * R() ** 2) * k * clamp(v / 9, 0.4, 1.3), sin * a * (1 + 3 * R()) * k - cos * v * 0.4, (0.03 + R() ** 4 * 0.1) * (0.5 + 0.5 * k), 0.3 + R() * 0.4, 0.2, 0.5 + 0.4 * R()); }
       }
 
+      if (flow && above && far < 700) flow.cut('rudder', { v, far, high: Math.min(press, 3) * 0.16 * soft(8.6, 7.6, at(d, -54)) * soft(3, 4, at(d, -54)), stem: -54, run: b.gone, place, sin, cos }); // the tall rudder of the next submarine
       // A sea that meets the sail at speed bursts up on either side of it
       const met = at(d, 23) - 5.9; b.sailed = Math.max(0, (b.sailed ?? 0) - dt); if (above && dt > 0 && !fresh && far < 900 && v > 5 && !b.sailed && met > 0.3 && met < 6.5) {
         const rise = (at(still, 23) - at(was, 23)) / dt; if (rise > 0.3 && rise < 14) { const k = clamp(0.3 + 0.4 * R() + rise / 3, 0.2, 1.2) * clamp((v - 4) / 10, 0.2, 1.3); b.sailed = 1.9 + R() * 1.4; b.burst = { k, t: 0 };
@@ -173,7 +175,7 @@ export function createSubSea(stage) {
           return m.t < m.T;
         });
         // Bow spray under way
-        if (above && v > 3 && bow > -3 && bow < 6) for (let n = dt * 520 * clamp((v - 2) / 12, 0, 1.2) ** 2 * few; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = 47 - R() ** 1.3 * 24, tall = wakes.height(key + ' hull') * 0.8, [x, z] = place(s, side * (at(half, s) + 2 + R() * 2.4)); fx.emit('spray', x, seaAt(x, z, time) + tall * (0.4 + 0.6 * R()), z, cos * side * (1.5 + 5 * R()) + sin * v * 0.5, 0.6 + 5 * R() ** 2, sin * side * (1.5 + 5 * R()) - cos * v * 0.5, 0.05 + R() ** 3 * 0.34, 0.6 + R() * 0.8, 1.3, 0.3 + 0.35 * R()); }
+        if (!flow && above && v > 3 && bow > -3 && bow < 6) for (let n = dt * 520 * clamp((v - 2) / 12, 0, 1.2) ** 2 * few; R() < n; n--) { const side = R() < 0.5 ? -1 : 1, s = 47 - R() ** 1.3 * 24, tall = wakes.height(key + ' hull') * 0.8, [x, z] = place(s, side * (at(half, s) + 2 + R() * 2.4)); fx.emit('spray', x, seaAt(x, z, time) + tall * (0.4 + 0.6 * R()), z, cos * side * (1.5 + 5 * R()) + sin * v * 0.5, 0.6 + 5 * R() ** 2, sin * side * (1.5 + 5 * R()) - cos * v * 0.5, 0.05 + R() ** 3 * 0.34, 0.6 + R() * 0.8, 1.3, 0.3 + 0.35 * R()); }
       }
       const planeOut = at(d, 17) < 9.6; b.plane = planeOut ? Math.max(0, b.plane - dt / 4.5) : clamp(0.35 + rising / 9, 0, 1); let much = b.plane * (planeOut ? 1 : 0); if (b.wet) for (const q of b.wet.pour) much = Math.max(much, q);
       if (above && much > 0.03 && far < 900) pouring.push({ b, p, sp, cp, sin, cos, v, far, place });
@@ -181,7 +183,7 @@ export function createSubSea(stage) {
     },
 
     // After the boats
-    done(dt) {
+    done(dt) { flow?.done();
       lowWaves.x = stage.camera.position.x; lowWaves.z = stage.camera.position.z;
       humps.sort((a, b) => a.far - b.far); const n = Math.min(RISINGS, humps.length); shared.uRisings.value = n; for (let i = 0; i < n; i++) { const h = humps[i]; shared.uRiseAt.value[i].set(h.x, h.z, h.sin, h.cos); shared.uRiseHow.value[i].set(h.deep, h.slope, h.lift, 0); } humps.length = 0;
       lowWaves.rises.count = n; lowWaves.rises.at = shared.uRiseAt.value; lowWaves.rises.how = shared.uRiseHow.value; lapping.done(); lees.sort((a, b) => a.far - b.far); shared.uLees.value = Math.min(RISINGS, lees.length); for (let i = 0; i < shared.uLees.value; i++) { const q = lees[i]; shared.uLeeAt.value[i].set(q.x, q.z, q.sin, q.cos); shared.uLeeOn.value[i] = q.lee; } lees.length = 0;
@@ -192,7 +194,7 @@ export function createSubSea(stage) {
       pushing.sort((a, b) => a.far - b.far); crowns.forEach((m, i) => { m.visible = i < pushing.length; if (m.visible) heap(m, pushing[i]); }); pushing.length = 0;
       for (const [key, b] of boats) { if (!b.seen) { b.wet?.dispose(); boats.delete(key); } b.seen = false; }
     },
-    clear() { lapping.clear(); lees.length = lowWaves.rises.count = shared.uLees.value = 0; thrown.length = 0; for (const m of bursts) m.visible = false; for (const b of boats.values()) b.wet?.dispose(); boats.clear(); rings.length = humps.length = pouring.length = pushing.length = 0; shared.uRisings.value = shared.uRings.value = 0; for (const m of [...sheets, ...crowns]) m.visible = false; },
+    clear() { lapping.clear(); flow?.clear(); lees.length = lowWaves.rises.count = shared.uLees.value = 0; thrown.length = 0; for (const m of bursts) m.visible = false; for (const b of boats.values()) b.wet?.dispose(); boats.clear(); rings.length = humps.length = pouring.length = pushing.length = 0; shared.uRisings.value = shared.uRings.value = 0; for (const m of [...sheets, ...crowns]) m.visible = false; },
   };
 
   // Heap the water up in front of a stem and over what follows
@@ -223,7 +225,7 @@ export function createSubSea(stage) {
   function hang(m, { b, p, sp, sin, cos, v, place }) {
     const P = m.geometry.attributes.position, A = m.geometry.attributes.aFall; let i = 0;
     const drop = (x, z, lip, outX, outZ, along, much, floor = 0) => { const h = Math.max(0, lip - floor), T = (-1 + Math.sqrt(1 + 2 * G * h)) / G; for (let k = 0; k < FALL; k++, i++) { const t = (T * k) / (FALL - 1), y = lip - t - (G / 2) * t * t; P.setXYZ(i, x + outX * t, y, z + outZ * t); A.setXYZW(i, along, lip - y, k / (FALL - 1), much * soft(0.25, 1.4, h)); } };
-    for (const layer of [0, 1]) for (const side of [-1, 1]) for (let n = 0; n < POSTS; n++) { const s = 53 - (n / (POSTS - 1)) * 100, r = radiusAt(-s), [x, z] = place(s, side * r * 0.985), sea = at(b.d, s) + p.y + sp * s, much = clamp(b.wet.pourAt(-s) * 1.25, 0, 1) * soft(54, 41, s), uneven = clamp(0.66 + 0.22 * Math.sin(s * 0.37 + side + stage.time * 0.9) + 0.18 * Math.sin(s * 0.91 - stage.time * 1.3 + side * 2) + 0.16 * Math.sin(s * 1.87 + stage.time * 2.1), 0, 1.1), out = (0.4 + 2.4 * much * uneven) * (layer ? 1.75 : 0.8) + 1.5 * soft(38, 53, s), on = v * (0.45 + 0.2 * uneven); drop(x, z, p.y + sp * s - r * 0.12, cos * side * out + sin * on, sin * side * out - cos * on, s + side * 200 + layer * 71, much * (0.6 + 0.5 * uneven) * (layer ? 0.72 : 0.95), sea); }
+    for (const layer of [0, 1]) for (const side of [-1, 1]) for (let n = 0; n < POSTS; n++) { const s = STEM - 0.6 - (n / (POSTS - 1)) * (LONG - 1.6), r = radiusAt(-s), [x, z] = place(s, side * r * 0.985), sea = at(b.d, s) + p.y + sp * s, much = clamp(b.wet.pourAt(-s) * 1.25, 0, 1) * soft(STEM + 0.4, STEM - 12.6, s), uneven = clamp(0.66 + 0.22 * Math.sin(s * 0.37 + side + stage.time * 0.9) + 0.18 * Math.sin(s * 0.91 - stage.time * 1.3 + side * 2) + 0.16 * Math.sin(s * 1.87 + stage.time * 2.1), 0, 1.1), out = (0.4 + 2.4 * much * uneven) * (layer ? 1.75 : 0.8) + 1.5 * soft(38, 53, s), on = v * (0.45 + 0.2 * uneven); drop(x, z, p.y + sp * s - r * 0.12, cos * side * out + sin * on, sin * side * out - cos * on, s + side * 200 + layer * 71, much * (0.6 + 0.5 * uneven) * (layer ? 0.72 : 0.95), sea); }
     for (const side of [-1, 1]) for (let n = 0; n < PLANE; n++) { const L = 1.9 + (n / (PLANE - 1)) * 4.7, s = 16.4, [x, z] = place(s, side * L), base = p.y + sp * s, sea = at(b.d, s) + base; drop(x, z, base + 9.45, sin * v * 0.8, -cos * v * 0.8, L + side * 90, b.plane * 0.85, Math.max(sea, L < 5 ? base + Math.sqrt(Math.max(0, 5.95 ** 2 - L * L)) : sea)); }
     P.needsUpdate = A.needsUpdate = true;
   }

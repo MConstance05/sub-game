@@ -75,7 +75,7 @@ const close = async () => { await browser.close().catch(() => {}); server.close(
 const problems = [];
 try {
   const page = await quietPage(browser, problems, { viewport: { width: 480, height: 270 } });
-  await page.goto(`http://127.0.0.1:${server.address().port}/#benchx`); const began = Date.now();
+  await page.goto(`http://127.0.0.1:${server.address().port}/${opt.address ? `?${opt.address}` : ''}#benchx`); const began = Date.now();
   await page.waitForFunction(() => window.game?.shows && window.bench && document.querySelector('.menu, main'), null, { timeout: 600000, polling: 500 });
   console.log(`Loaded in ${Math.round((Date.now() - began) / 1000)} s`);
 

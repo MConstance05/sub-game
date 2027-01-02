@@ -40,6 +40,7 @@ const bones = {}, hold = (body) => { for (const [n, b, fit] of fitting(body.rig)
 
 const GRIP = { l: 1, r: 1 }, shines = (p) => p.wands && lampDark.value > 0.05 && p.act !== 'walk'; // with light wands in the hands, once it is dark
 // Room for `count` people, to hang on a ship; null if they could not be fetched. crew: whose they are, { ship: its number, kind: carrier, navy or cargo }
+// drives(m, dt) on one of the list: it moves that body (m.body) itself, instead of `act`
 // show(list, dt, camera): each of the list is { x, y, z, h, v, act, look, wear (from outfit), n, off }, in the ship's own directions; `act` names the movement
 export function createPeople(count, crew = { ship: 0, kind: 'carrier' }) {
   if (!ready) return null; const rig = crewmanRig(), g = createCrewmen(count), draw = g.userData.show, done = g.userData.dispose, who = new Map(), list = [], held = createHeld(count), heads = [], bald = []; let bare = null; g.add(held); let turn = 0; const FITS = new Set(['wheel', 'sit', 'reach', 'paint']);
@@ -50,7 +51,7 @@ export function createPeople(count, crew = { ship: 0, kind: 'carrier' }) {
   g.userData.show = (people, dt, camera) => {
     turn++; list.length = 0; g.updateWorldMatrix(true, false); up.set(0, 1, 0).applyQuaternion(g.getWorldQuaternion(q).invert());
     for (const [i, p] of people.entries()) {
-      const m = who.get(p) ?? join(p, i), b = m.body, name = moveOf(p.act, rig); m.turn = turn; m.off = p.off; list.push(m); if (p.off) continue; m.x = p.x; m.y = p.y; m.z = p.z; m.h = p.h;
+      const m = who.get(p) ?? join(p, i), b = m.body, name = moveOf(p.act, rig); m.turn = turn; m.off = p.off; list.push(m); if (p.off) continue; m.x = p.x; m.y = p.y; m.z = p.z; m.h = p.h; if (p.drives) { p.drives(m, dt); m.x = p.x; m.y = p.y; m.z = p.z; m.h = p.h; continue; } // moved by somebody else, who keeps a figure for that body
       if (name !== b.clip) { const low = LOW.has(name) !== LOW.has(b.clip); b.play(name, { steps: !GOES.has(name), over: low ? 0.55 : 0.35, at: GOES.has(name) && GOES.has(b.clip) ? (b.time / b.length) % 1 * rig.clips[name].n / rig.clips[name].fps : GOES.has(name) ? 0 : ((m.n = (m.n ?? i) + 0.618) % 1) * 0.2 }); }
       b.speed(GOES.has(name) ? Math.min(1.7, Math.max(0.55, (p.v ?? 0) / (b.v * m.size))) : 0.90 + 0.2 * ((m.person.n * 13.7) % 1)); b.gaze = p.look && (p.look[0] || p.look[1]) ? [-p.look[0], p.look[1]] : null; b.near = b.gaze ? 40 : 2.5; b.fist = shines(p) ? GRIP : null; b.step(Math.min(dt, 0.1));
       if (HOLDS.has(name)) b.lean = null; else { const s = Math.sin(p.h), c = Math.cos(p.h); b.lean = [-Math.asin(up.x * c + up.z * s), -Math.asin(up.x * s - up.z * c)]; } // they stand upright on a deck that leans

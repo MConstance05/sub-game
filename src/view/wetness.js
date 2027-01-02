@@ -5,16 +5,17 @@
 import * as THREE from 'three';
 import { radiusAt } from './hull.js';
 import { waveHeight } from './water.js';
-import { W, H, ROUND, UP, SAIL } from './wetshader.js';
+import { W, H, ROUND, UP, SAIL, GRID } from './wetshader.js';
 export { SAIL };
 
 const STATIONS = 17;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const X = new Float32Array(W * H), Y = new Float32Array(W * H), Z = new Float32Array(W * H), FLAT = new Float32Array(W * H);
-for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-  const i = r * W + c; if (r < ROUND) { const z = ((c + 0.5) / W) * 112 - 56, a = ((r / (ROUND - 1)) * 2 - 1) * Math.PI, q = Math.max(radiusAt(clamp(z, -54.8, 54.8)), 0.3), deck = z > -6 && z < 33 ? 5.95 : 0; X[i] = Math.sin(a) * q; Y[i] = Math.cos(a) * q; if (deck && Y[i] > 4.6) Y[i] = deck; Z[i] = z; FLAT[i] = clamp(Math.cos(a) * 1.6 - 0.6, 0, 1); }
+export function layOut(decked = (z) => (z > -6 && z < 33 ? 5.95 : 0)) { for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+  const i = r * W + c; if (r < ROUND) { const z = ((c + 0.5) / W) * GRID.long - GRID.long / 2, a = ((r / (ROUND - 1)) * 2 - 1) * Math.PI, q = Math.max(radiusAt(clamp(z, 1.2 - GRID.long / 2, GRID.long / 2 - 1.2)), 0.3), deck = decked(z); X[i] = Math.sin(a) * q; Y[i] = Math.cos(a) * q; if (deck && Y[i] > 4.6) Y[i] = deck; Z[i] = z; FLAT[i] = clamp(Math.cos(a) * 1.6 - 0.6, 0, 1); }
   else { const side = c < W / 2 ? -1 : 1, z = SAIL.fore + ((c % (W / 2)) / (W / 2 - 1)) * (SAIL.aft - SAIL.fore); Z[i] = z; X[i] = side * SAIL.half(z); Y[i] = SAIL.foot + ((r - ROUND) / (UP - 1)) * (SAIL.top - SAIL.foot); }
-}
+} }
+layOut();
 
 export function createWetness() {
   const data = new Uint8Array(W * H * 4), map = new THREE.DataTexture(data, W, H); map.magFilter = map.minFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; for (let i = 3; i < data.length; i += 4) data[i] = 255;
@@ -26,10 +27,10 @@ export function createWetness() {
     // m: where the hull is. over(z): how much higher than the sea round it the water stands over the hull there, and splash how far up spray reaches
     update(m, time, dt, over, splash) {
       const e = m.elements; soaked = false;
-      for (let s = 0; s < STATIONS; s++) for (let n = 0; n < 2; n++) { const z = (s / (STATIONS - 1)) * 112 - 56, x = n ? 4.5 : -4.5; sea[s * 2 + n] = waveHeight(e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14], time); }
+      for (let s = 0; s < STATIONS; s++) for (let n = 0; n < 2; n++) { const z = (s / (STATIONS - 1)) * GRID.long - GRID.long / 2, x = n ? 4.5 : -4.5; sea[s * 2 + n] = waveHeight(e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14], time); }
       rush.fill(0); const off = Math.min(1, dt), lose = Math.exp(-dt / 1.5);
       for (let i = 0; i < W * H; i++) {
-        const z = Z[i], q = clamp((z + 56) / 112, 0, 0.9999) * (STATIONS - 1), a = q | 0, f = q - a, k = clamp(X[i] / 9 + 0.5, 0, 1), s0 = sea[a * 2] + (sea[a * 2 + 2] - sea[a * 2]) * f, s1 = sea[a * 2 + 1] + (sea[a * 2 + 3] - sea[a * 2 + 1]) * f;
+        const z = Z[i], q = clamp(z / GRID.long + 0.5, 0, 0.9999) * (STATIONS - 1), a = q | 0, f = q - a, k = clamp(X[i] / 9 + 0.5, 0, 1), s0 = sea[a * 2] + (sea[a * 2 + 2] - sea[a * 2]) * f, s1 = sea[a * 2 + 1] + (sea[a * 2 + 3] - sea[a * 2 + 1]) * f;
         const high = e[1] * X[i] + e[5] * Y[i] + e[9] * z + e[13] - (s0 + (s1 - s0) * k) - over(z), before = was[i]; was[i] = high;
         if (high < 0) { if (started || high < -1.5) { damp[i] = 1; run[i] = 1; } if (high < -0.3) hard[i] = 0; else hard[i] *= lose; continue; }
         if (before < 0 && dt > 0) hard[i] = Math.max(hard[i], clamp(((high - before) / dt - 0.5) / 6.5, 0, 1)); // it has just come out, this fast
@@ -40,8 +41,8 @@ export function createWetness() {
       for (let c = 0; c < W; c++) pour[c] = Math.max(pour[c] * Math.exp(-dt / 3), rush[c]);
       started = true; show();
     },
-    pourAt(z) { return pour[clamp(Math.floor(((z + 56) / 112) * W), 0, W - 1)]; },
-    rushAt(z) { return rush[clamp(Math.floor(((z + 56) / 112) * W), 0, W - 1)]; },
+    pourAt(z) { return pour[clamp(Math.floor((z / GRID.long + 0.5) * W), 0, W - 1)]; },
+    rushAt(z) { return rush[clamp(Math.floor((z / GRID.long + 0.5) * W), 0, W - 1)]; },
     dispose() { map.dispose(); },
   };
 }

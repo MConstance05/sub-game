@@ -36,6 +36,8 @@ All in `src/view`; the first lines of each file say what it does.
 - **People as pegs.** Use the crew figure (`crewman.js`) or a properly shaped body; if you can't make a good one, use a base whose licence allows publishing it (CC0). The owner accepts an import over a poor own model.
 - **Identical copies in a row.** Vary angle, spacing, wear, load, wing fold.
 - **Decimated far versions with stray corners.** The far shape must stay inside the near one (there is a test for parked aircraft).
+- **Paint and lines laid on a surface** break up and flicker from a few hundred metres, sooner through a periscope. Let them into the surface (`mark` in `tools/boat/model/hull.py`) or draw them in the shader. Check with a slow camera from 300 m with a narrow lens, not from nearby.
+- **Lids without hinges** hang in the air once they open. Open every one and look from both sides.
 
 ## Restraint
 Detail follows the reference. Large plates may stay clean: give them seams, slight unevenness and drains, not clutter. Do not add things nobody can explain.
