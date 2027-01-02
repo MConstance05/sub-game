@@ -151,3 +151,11 @@ test('in an emergency dive every free hatch is shut by the time the sea stands o
     for (let t = 0; t < 12; t += dt) { h.crew(dt, { diving: true, hurry: true, keep: () => true }); h.step(dt, () => -1.5 + 2.8 * t); line.push(h.get('hatch.fore.top').v); } assert.ok(h.shut, `${fps}`); assert.equal(turnsOf(line), 0); }
   const h = createHatches(); h.order('hatch.fore.top', true); for (let i = 0; i < 200; i++) h.step(DT); h.step(DT, () => 2); h.order('hatch.fore.top', false); h.step(DT, () => 2); assert.equal(h.get('hatch.fore.top').want, 1, 'one that stands fully open under a stream stays there');
 });
+
+test('going under with somebody on the ladder: in the opening the sea takes them, below it the hatch shuts over them, and nothing stays open at depth', () => {
+  for (const fps of [8, 60]) for (const k of Object.keys(TRUNKS)) for (const where of ['opening', 'below']) {
+    const q = scene(), { s, h } = q, dt = 1 / fps, t = TRUNKS[k]; let deep = -9; const step = (want = {}, hurry = false) => { if (s.way) h.hold(s.way, 'me', s.past); else h.release('me'); h.crew(dt, { diving: hurry, hurry, busy: s.busy }); h.step(dt, (y) => (hurry ? deep - (y - t.top) : -9), s.busy); h.stepLadders(dt); s.step(dt, want, q.now); };
+    h.order(`way.${k}`, true); for (let i = 0; i < 3.5 * fps; i++) step(); s.enter(k, [0, 2.9, t.at[1] + 0.6]); for (let i = 0; i < 40 * fps && s.at[1] < (where === 'opening' ? t.top - 0.9 : t.foot + 0.8); i++) step({ ahead: 1 }); assert.equal(s.where, 'ladder');
+    deep = -1.5; for (let i = 0; i < 12 * fps; i++) { deep += 2.8 * dt; step({}, true); } assert.ok(h.shut, `${k} ${where} at ${fps} stays open`); assert.equal(s.where, where === 'opening' ? 'swim' : 'ladder'); if (where === 'below') { for (let i = 0; i < 20 * fps && s.where === 'ladder'; i++) step({ ahead: -1 }, true); assert.equal(s.where, 'below'); }
+  }
+});
