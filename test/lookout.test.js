@@ -18,5 +18,5 @@ test('who looks out of an opening sees nothing of what lies before it, and all b
   }
 });
 test('the cut gives way to an eye that stands in the opening, and is left out behind it', () => {
-  const c = eye(0, 0), n = new THREE.Vector3(0, 0, -1); assert.equal(cutAt(c, new THREE.Vector3(3, 9, -4.01), n), true); assert.equal(on(c, new THREE.Vector3(3, 9, -4.07)).z).toBeGreaterThan(-0.07); expect(cutAt(eye(0, 0), new THREE.Vector3(3, 9, -3.9), n), false);
+  const c = eye(0, 0), n = new THREE.Vector3(0, 0, -1); assert.equal(cutAt(c, new THREE.Vector3(3, 9, -4.01), n), true); assert.ok(on(c, new THREE.Vector3(3, 9, -4.07)).z > -0.07); assert.equal(cutAt(eye(0, 0), new THREE.Vector3(3, 9, -3.9), n), false);
 });
