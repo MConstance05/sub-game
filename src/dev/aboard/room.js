@@ -118,8 +118,8 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
     patch(d, n) { rent(d, `${n} patch`).m.visible = false; },
     // A loose chair, pushed back from its table by so many metres
     slide(id, by) { const o = loose.find((q) => q.c.id === id); if (!o || o.by === by) return; o.by = by; o.m.matrix.makeTranslation(-Math.sin(o.c.h) * by, 0, Math.cos(o.c.h) * by); o.m.matrixWorldNeedsUpdate = true; }, fine, dots, data, uniforms: u, target, movers,
-    // Draws only the stretches in view, and the small things only within `near` metres
-    cull(frustum, eye, near = 9) { put(solid, runs[0].filter((r) => frustum.intersectsBox(r.box))); put(fine, runs[1].filter((r) => r.box.distanceToPoint(eye) < near && frustum.intersectsBox(r.box))); }, whole() { put(solid, runs[0]); put(fine, runs[1]); },
+    // Draws only the stretches in view, and the small things only within `near` metres. from, to: of a piece of a broken boat, whose rooms end there
+    cull(frustum, eye, near = 9, from = -99, to = 99) { const in_ = (r) => r.box.max.z > from && r.box.min.z < to && frustum.intersectsBox(r.box); put(solid, runs[0].filter(in_)); put(fine, runs[1].filter((r) => r.box.distanceToPoint(eye) < near && in_(r))); }, whole() { put(solid, runs[0]); put(fine, runs[1]); },
     // For a picture from the sea of a broken boat (damage/broken.js): cut off, lit by the sea and by what is left of the lamps. Returns what puts it back
     lay(cut, sea, day, holes, power) {
       const names = ['uWhite', 'uScreen', 'uRed', 'uLantern', 'uWater'], was = names.map((k) => u[k].value.clone()), shine = u.uShine.value, torn = u.uTorn.value.map((h) => h.clone()), hid = g.children.filter((m) => m.visible && m.material !== solid.material), rented = u.uRent.value.map((h) => h.z); for (const m of hid) m.visible = false; for (const h of u.uRent.value) h.z = 0;
