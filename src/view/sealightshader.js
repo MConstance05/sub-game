@@ -1,5 +1,6 @@
 // The shader side of the light under water (sealight.js): what every surface, the water itself and the shafts of light in it look up. A file of its own,
 // because the sea and everything in it need it before anything else is there
+import { DOCKS, DOCK_GLSL } from './docked.js';
 import { Vector2, Vector3, Vector4, DataArrayTexture, Texture, DataTexture } from 'three';
 
 // What the water does to light. absorb: how much more quickly than blue each colour is lost, for each metre. view: the share of that which is lost again on the way
@@ -44,13 +45,13 @@ export const FIELD_GLSL = /* glsl */ `
   }`;
 
 // For anything with the light of three.js on it, after SHADE_GLSL: the sun as it is under water, bent, coloured, and gathered into a net by the waves. seaTop: how high the sea stands there
-export const SEA_SUN_GLSL = FIELD_GLSL + /* glsl */ `
+export const SEA_SUN_GLSL = FIELD_GLSL + DOCK_GLSL + /* glsl */ `
   // The colour of daylight d metres down: how light it is comes from elsewhere, so this changes only the colour
   vec3 dimmed(vec3 c, float len) { return c * exp(-uAbsorb * min(len, 160.0) * ${WATER.view.toFixed(3)}); } // and what is lost on the way from there to the eye
   vec3 dyed(float d) { vec3 t = exp(-uAbsorb * d); return t / max(dot(t, vec3(0.25, 0.6, 0.15)), 0.5); }
   float seaTop = 0.0; vec3 pushed = vec3(0.0); // pushed: how far a dent has moved this spot. Shadows are drawn from the whole hull, so they are looked up where the spot was
   void seaSun(inout IncidentLight l, vec3 w, vec3 n) {
-    vec2 gx = dFdx(w.xz), gy = dFdy(w.xz); float d = seaTop - w.y; l.color *= mix(1.0, sunShade(w - pushed, n), exp(-max(d, 0.0) / 80.0)); if (d <= 0.0) return; // deep down the light comes from all round, and shadows melt away
+    vec2 gx = dFdx(w.xz), gy = dFdy(w.xz); float d = ${DOCKS ? '(inWalls(w.xz) ? uDockIs.z : seaTop)' : 'seaTop'} - w.y; l.color *= mix(1.0, sunShade(w - pushed, n), exp(-max(d, 0.0) / 80.0)); if (d <= 0.0) return; // deep down the light comes from all round, and shadows melt away
     l.direction = normalize((viewMatrix * vec4(uBent, 0.0)).xyz); vec3 dye = dyed(d / uBent.y), white = vec3(dot(dye, vec3(0.25, 0.6, 0.15))), sun = l.color; dye = mix(dye, white, 0.12 * exp(-d / 60.0)); l.color *= dye;
     if (uNet <= 0.0 || dot(n, uBent) <= 0.0) return;
     vec3 more = (net(w, d, gx, gy) - 1.0) * uNet * exp(-d * ${WATER.scatter.toFixed(5)}) * smoothstep(0.0, 1.5, d);

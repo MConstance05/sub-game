@@ -1,8 +1,34 @@
 # Naval port: rearming afloat and a working dry dock
 
-A design for the owner to review, 30 December 2026. **Nothing here is built or approved for building.** Related: [damage design](submarine-damage-design.md), [architecture](submarine-architecture.md), [roadmap and decisions](submarine-roadmap.md).
+A design of 30 December 2026, approved with changes on 2 January 2027 and being built in `src/dev/port` for the new submarine (not in the public game). Related: [damage design](submarine-damage-design.md), [architecture](submarine-architecture.md), [roadmap and decisions](submarine-roadmap.md).
 
 **Marks:** **Confirmed**: decided by the owner. **Recommended**: my proposal. **First number**: a starting value to be changed in play. **To be tried**: needs a prototype.
+
+## 0. Where it stands, 2 January 2027
+
+**What the owner decided** (this goes before everything below that says otherwise):
+
+- **A boat in the port can't be attacked:** not aimed at, not hurt, from the moment it is moored until it is towed out. Nothing stops an enemy from waiting outside.
+- **The port defends itself** with SAMs against missiles and aircraft, ABMs (anti-ballistic missiles) against SLBMs, and CIWS. They can be destroyed, and very little gets through. What is destroyed stays so for the round.
+- **Rounds last 25 minutes** on maps with a port. A repair team that was lost is not replaced.
+
+- **The port is part of an island** (2 January, after the first picture): ground rises behind it, with buildings that belong there and roads between them. **Variants of the dock**: some under a large metal roof on square posts, some open. **Up to three ports** on large maps. A full detail pass over all of it.
+
+| | State |
+| --- | --- |
+| Up to three ports on 8 km maps, at least 2.2 km apart, each with a dock, queue and defences of its own. A boat asks at the nearest | Built, tested (`test/submarine-port.test.js`), seen |
+| Their places: taken from the islands (`land.bays` in `src/sim/layouts.js`) as soon as those are joined; until then looked for where the least ground has to be moved | Built; bays not tried yet |
+| Queue, towing, gate, loading, repair step by step, leaving in a hurry, defences, computer captains, key Shift+P, messages | Built, tested |
+| Three kinds of dock: open with quay cranes, a round roof over the stern, one roof from gate to head with travelling cranes. Same rules, same times | Built, seen |
+| The yard: plate shop, steel yard, warehouse, substation, offices, quarters, water tower, place for helicopters, fuel, power house, missile bunkers, gate, fence, roads, signs, goods | Built, seen by day, by night and on Low |
+| Sounds of gate, pumps, water, cranes, welding | Built, seen to play; loudness not judged by ear |
+| Graphics memory: about 20 MB for everything that stands in a port (shapes, light, boat's scaffolds), shapes shared by all three | Counted from the data, not measured on the card |
+| Speed with boat and port together | Open, with the next full benchmark |
+| Port on the sea chart, damage to cranes and gate | Planned, not begun |
+
+**In the code.** `numbers.js` all numbers. `site.js` where they lie, and the ground. `rules.js`, `work.js`, `defence.js`, `captain.js` the host's side (`g.ports`; `g.port` is the first and says that there are some). `build.js` dock and quays, `roof.js` the roofs, `town.js` and `bits.js` the yard, `house.js` the builders they share, `coat.js` concrete, asphalt, grass and steel, and how shapes are stored small (`slim`), `gear.js` cranes and defences, `yard.js` people and work, `view.js` all of it together, `talk.js` words and key, `noises.js` sounds. The port nearest to the camera is drawn whole, the others with what is large. Pictures: `tools/boat/port.mjs` (PORT, LAYOUT, NIGHT, QUALITY, SHOTS).
+
+**In the messages.** To everybody `po`, a list with one entry for each port: state, level, gate, defences. To the boat in a dock `pd`: `i` which port, `c` what is being loaded (kind, share done, number of its hatch), `y` the places mended (along the hull, angle, size, share done), or `null`. The quays are 26 m wide, not 12. An SLBM goes down out of an upright tube that the crane holds over the open silo, as on real boats, so the crane only moves from hatch to hatch.
 
 ## 1. Summary
 

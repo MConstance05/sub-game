@@ -2,6 +2,7 @@
 // nothing tells the player which. They go by what their own sonar tells them, as a player would, so staying
 // quiet works, and they are held to the same weapons and limits. They hunt only the player and never harm each
 // other, unless practice is set to every sub for itself (`ffa`).
+import { sheltered } from './boatrules.js';
 import { shyOf } from './orbital.js';
 import { SUB, TORPEDO, torpedoOf, NEEDLE, NUKETORP, needleTime, LOADS, MISSILE, HYPER, ICBM, DEEPNUKE, ANTI, QUIET, ARRAY, WORLD, PRACTICE, clamp, wrapAngle, bearingTo, missileFlightTime } from './constants.js';
 import { planFlight, hitsLand, SINK } from './flight.js';
@@ -42,7 +43,7 @@ function steerFor(g, s, a) {
 // Whom to hunt. In a free for all that is whoever it hears nearest by, or whoever is shooting at it, and it
 // sticks with them until it loses them or somebody comes much closer
 function choosePrey(g, s, chaser) {
-  const foes = [...g.subs.values()].filter((o) => !g.sameSide(o.id, s.id));
+  const foes = [...g.subs.values()].filter((o) => !g.sameSide(o.id, s.id) && !sheltered(g, o));
   if (!g.ffa && foes.length < 2) { s.prey = foes[0]?.alive ? foes[0].id : null; return s.prey ? foes[0] : null; }
   const known = (id) => { const c = g.contacts.get(s.id).get(id)?.heard; return g.subs.get(id)?.alive && c && g.time - c.at < 12 ? Math.hypot(c.x - s.x, c.z - s.z) : Infinity; };
   let best = s.prey && known(s.prey) < Infinity ? s.prey : null, d = best ? known(best) * 0.6 : Infinity;

@@ -4,6 +4,7 @@ import { WORLD } from '../sim/constants.js';
 import { noise2 } from '../sim/noise.js';
 import { shared, MURK } from './water.js';
 import { NEAR_GLSL, CARRIED_GLSL, SHADE_GLSL } from './nearshader.js';
+import { built } from './docked.js';
 import { SEA_SUN_GLSL } from './sealightshader.js';
 import { GROUND_GLSL, RELIEF_GLSL } from './groundshader.js';
 import { mapGround, createPatch } from './ground.js';
@@ -254,11 +255,11 @@ function scatterRocks(terrain) {
   group.userData.list = list;
   group.userData.fill = () => {
   const rnd = seeded(4242), more = seeded(977), all = large.map(() => []), bits = little.map(() => []), wide = WORLD.half * 2 - 1600, count = Math.round(2600 * (wide / 5600) ** 2); list.length = 0; // as close together on every map
-  const small = (x, z, s) => { const y = terrain.heightAt(x, z); if (y > -12) return; q.setFromEuler(e.set(more() * 6, more() * 6, more() * 6)); bits[Math.floor(more() * bits.length)].push([new THREE.Matrix4().compose(new THREE.Vector3(x, y + s * 0.12, z), q, new THREE.Vector3(s * (0.8 + more() * 0.5), s * (0.6 + more() * 0.5), s)), new THREE.Color().setScalar(0.6 + more() * 0.7)]); };
+  const small = (x, z, s) => { const y = terrain.heightAt(x, z); if (y > -12 || built(x, z)) return; q.setFromEuler(e.set(more() * 6, more() * 6, more() * 6)); bits[Math.floor(more() * bits.length)].push([new THREE.Matrix4().compose(new THREE.Vector3(x, y + s * 0.12, z), q, new THREE.Vector3(s * (0.8 + more() * 0.5), s * (0.6 + more() * 0.5), s)), new THREE.Color().setScalar(0.6 + more() * 0.7)]); };
   for (let i = 0; i < count; i++) {
     const x = (rnd() - 0.5) * wide, z = (rnd() - 0.5) * wide, s = 1.5 + rnd() ** 5 * 15;
     const y = terrain.heightAt(x, z);
-    if (y > -12) continue;
+    if (y > -12 || built(x, z)) continue;
     q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6));
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s * (0.6 + rnd() * 0.5), s));
     if (s > 2.5) list.push([x, y, z, s]);
@@ -277,7 +278,7 @@ function scatterTrees(terrain) {
   const find = () => {
   const rnd = seeded(777), spots = [], wide = WORLD.woods, tries = 400000 * (wide / 4600) ** 2;
   for (let i = 0; i < tries && spots.length < 9000 * Math.max(1, WORLD.wide); i++) {
-    const x = (rnd() - 0.5) * wide, z = (rnd() - 0.5) * wide, low = terrain.heightAt(x, z);
+    const x = (rnd() - 0.5) * wide, z = (rnd() - 0.5) * wide, low = built(x, z) ? -99 : terrain.heightAt(x, z);
     if (low < 7 || low > 118) continue;
     if (noise2(x / 95, z / 95, 3) + noise2(x / 31, z / 31, 8) * 0.6 < rnd() * 0.7 - 0.2) continue; // woods and clearings
     const y = f(x, z), slope = Math.hypot(f(x + 5, z) - y, f(x, z + 5) - y) / 5;

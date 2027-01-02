@@ -31,7 +31,7 @@ import { startOrbital, moveOrbital, orbitalSeen, doorsSeen, climb, eyeOf, aimUp,
 import { breach, bowOut, settled } from './breach.js';
 import { raisePod, workPod, moveRocket, podOf, podWaits } from './rockets.js';
 import { hole, dentOf, nearBlast, dentsOf } from './hullmarks.js';
-import { adrift, begin, harmOf, wrecksSeen } from './boatrules.js';
+import { adrift, begin, foundPort, harmOf, portOf, sheltered, wrecksSeen } from './boatrules.js';
 import { pickPod } from './podcaptain.js';
 import { podKit, loadPod, podStateOf } from './skypod.js';
 import { planFlight, planCruise, planHoming, planTurn, placeAt, planSwim, underAt, hitsLand } from './flight.js';
@@ -88,7 +88,7 @@ export class Game {
     this.contactTimer = 0;
     this.nextSweep = this.sweeps[0] ?? Infinity;
     this.over = null; this.traffic = []; this.sea = traffic; this.shells = []; this.buoys = []; this.aircraft = []; this.sams = []; this.chutes = []; this.fires = []; this.shields = []; this.baits = []; this.salvos = []; this.jetShots = []; this.bombs = []; this.slugs = [];
-    const turn = random() * Math.PI * 2;
+    foundPort(this); const turn = random() * Math.PI * 2;
     const allies = targets.length > 0 && !ffa; players.forEach((p, i) => this.spawn(p, turn + i * turnBetween(players.length, allies)));
     for (const t of targets) this.spawnTarget(t);
     if (traffic) startTraffic(this);
@@ -131,9 +131,9 @@ export class Game {
 
   // Limited torpedoes: what this boat has taken along
   stock(s, racks) {
-    if (this.loadout) { s.racks = LOADS.map((k) => this.full(k)); s.load = Math.max(0, LOADS.findIndex((_, i) => this.canLoad(s, i))); return; }
+    if (this.loadout) { s.racks = LOADS.map((k) => this.full(k)); s.stores = [...s.racks]; s.load = Math.max(0, LOADS.findIndex((_, i) => this.canLoad(s, i))); return; }
     if (!this.limited) return;
-    s.taken = racks; s.racks = fitRacks(racks, [...this.off]); s.load = Math.max(0, LOADS.findIndex((_, i) => this.canLoad(s, i)));
+    s.taken = racks; s.racks = fitRacks(racks, [...this.off]); s.stores = [...s.racks]; s.load = Math.max(0, LOADS.findIndex((_, i) => this.canLoad(s, i)));
   }
 
   // The twelve hatches: `hyper` of them hold a hypersonic and the rest cruise missiles, unless the host has set how many everyone has. That stays so for the round
@@ -207,7 +207,7 @@ export class Game {
   }
 
   // What happens to aircraft says when (`due`): they are drawn a moment late, and it must be seen when they are drawn there
-  emit(ev, to = null) { if (LATE.has(ev.e) || (ev.e === 'boom' && (ev.k === 'intercept' || ev.k === 'puff')) || (ev.e === 'flyOff' && ev.why === 'down')) ev.due ??= r3(this.time); this.events.push({ to: to ? new Set(to) : null, ev }); }
+  emit(ev, to = null) { if (LATE.has(ev.e) || (ev.e === 'boom' && (ev.k === 'intercept' || ev.k === 'puff')) || (ev.e === 'flyOff' && ev.why === 'down')) ev.due ??= r3(this.time); if (ev.e === 'boom' && this.port) portOf(this).blast(this, ev); this.events.push({ to: to ? new Set(to) : null, ev }); }
   takeEvents() { const e = this.events; this.events = []; return e; }
 
   // ---- player input ------------------------------------------------------
@@ -231,6 +231,7 @@ export class Game {
   action(id, m) {
     const s = this.subs.get(id);
     if (!s || !s.alive || this.time < 0 || this.over) return;
+    if (m.a === 'port' || s.berth) { const r = portOf(this), no = m.a === 'port' ? (r ? r.order(this, s, m) : 'there is no port on this map') : r?.holds(s, m.a) ? 'the port has the boat' : null; if (no) this.emit({ e: 'refused', a: m.a, why: no }, [id]); if (no || m.a === 'port') return; }
     if (airAction(this, s, m)) return;
     if (m.a === 'torpedo') this.fireTorpedo(s, m);
     else if (m.a === 'missile') this.fireMissile(s, m);
@@ -586,7 +587,7 @@ export class Game {
   shipNamed(s, name) { return this.traffic.find((q) => `f${q.id}` === name && q.known.has(s.id) && afloat(q)) ?? null; }
   whoIs(s, name) {
     if (typeof name !== 'string') return null;
-    return this.subs.has(name) ? name : [...this.contacts.get(s.id)].find(([, c]) => c.key === name)?.[0] ?? null;
+    const id = this.subs.has(name) ? name : [...this.contacts.get(s.id)].find(([, c]) => c.key === name)?.[0] ?? null, o = id && this.subs.get(id); return o && sheltered(this, o) ? null : id; // nobody can aim at a boat in the port
   }
 
   dropDecoy(s) {
@@ -885,8 +886,9 @@ export class Game {
   tick(dt) {
     this.time += dt;
     if (this.time < 0) return;
+    portOf(this)?.step(this, dt);
     for (const s of this.subs.values()) {
-      if (s.target && s.alive) { command(this, s, dt); if (s.dmg) harmOf(s).captain(this, s, dt); else s.orderY = Math.max(s.orderY, 25 - crushDepthOf(s.hull)); } // no captain goes deeper than the hull can stand
+      if (s.target && s.alive) { if (!s.berth) command(this, s, dt); if (s.dmg) harmOf(s).captain(this, s, dt); else s.orderY = Math.max(s.orderY, 25 - crushDepthOf(s.hull)); portOf(this)?.captain(this, s, dt); } // no captain goes deeper than the hull can stand
       this.moveSub(s, dt);
     }
     adrift(this, dt);
@@ -1026,6 +1028,7 @@ export class Game {
       if (over > 0) this.hurt(s, (0.8 + over * 0.07) * dt, null, 'crush depth'); else if (past > 0) this.hurt(s, Math.min(2, 0.6 + past * 0.02) * dt, null, 'crush depth');
     }
 
+    if (s.berth && s.alive && portOf(this)?.tow(this, s, dt)) return;
     const fit = s.alive && s.dmg ? s.fit : null, towing = s.array > 0 || s.arrayOn, most = s.quietOn ? QUIET.throttle : towing ? ARRAY.throttle : THROTTLES.length - 1;
     const target = s.alive ? THROTTLES[Math.min(s.thr, most)].f * SUB.vmax * (towing ? ARRAY.drag : 1) * (fit ? fit.speed : ok('engine') ? 1 : 0.5) * (1 - 0.18 * Math.abs(s.rud)) : 0;
     const before = s.v; s.v = approach(s.v, target, SUB.accel * (Math.abs(target) < Math.abs(s.v) ? 1.3 : 1) * dt); s.gain = (s.v - before) / dt;
@@ -1092,7 +1095,7 @@ export class Game {
   touches(x, y, z, hdg, pitch, s) {
     const { hull, probes } = boatOf(s), sin = Math.sin(hdg), cos = Math.cos(hdg), rise = Math.sin(pitch);
     for (const f of probes.floor) {
-      if (this.terrain.heightAt(x + sin * f, z - cos * f) > y + rise * f - hull.radius) return true;
+      if (this.terrain.heightAt(x + sin * f, z - cos * f) > y + rise * f - hull.radius || (this.port && portOf(this).wall(this, x + sin * f, y, z - cos * f))) return true;
     }
     return false;
   }
@@ -1188,7 +1191,7 @@ export class Game {
     const owner = t.wire && this.subs.get(t.owner), steer = owner?.steer?.i === t.id && (owner.steer.rud || owner.steer.dive) ? owner.steer : null;
     t.held = Math.max(0, t.held - dt);
     if (steer) { this.takeOver(t); wantHdg = t.hdg + steer.rud; wantPitch = steer.dive ? steer.dive * WIRE.pitch : 0; }
-    else if (owner && t.lock && !t.held && !t.target && !t.decoy && !t.to && !t.search && this.contact(owner.id, t.lock).level === 2) { // the shooter has a fix on the target, and passes it on
+    else if (owner && t.lock && !t.held && !t.target && !t.decoy && !t.to && !t.search && this.contact(owner.id, t.lock).level === 2 && !sheltered(this, this.subs.get(t.lock) ?? {})) { // the shooter has a fix on the target, and passes it on
       const q = this.subs.get(t.lock), lead = Math.min(20, Math.hypot(q.x - t.x, q.z - t.z) / t.v);
       wantHdg = t.cmd = bearingTo(t.x, t.z, q.x + Math.sin(q.hdg) * q.v * lead, q.z - Math.cos(q.hdg) * q.v * lead); t.depthY = q.y;
     }
@@ -1253,7 +1256,7 @@ export class Game {
         this.burst(t); return;
       }
     }
-    if (this.terrain.heightAt(t.x, t.z) > t.y - 1) { this.burst(t); return; }
+    if (this.terrain.heightAt(t.x, t.z) > t.y - 1 || (this.port && portOf(this).wall(this, t.x, t.y, t.z))) { this.burst(t); return; }
     if (t.nuke && t.age > Math.min(N.life, t.until ?? N.life)) { this.burst(t); return; } // the end of its run
     if (t.age > Math.min(N.life, t.until ?? N.life) || Math.hypot(t.x, t.z) > WORLD.half - 50) t.dead = true;
   }
@@ -1352,7 +1355,7 @@ export class Game {
     }
     let best = Infinity;
     for (const s of this.subs.values()) {
-      if (!s.alive || this.sameSide(s.id, t.owner)) continue;
+      if (!s.alive || this.sameSide(s.id, t.owner) || sheltered(this, s)) continue;
       let d = sees(s, reach(s), N.seekerCone);
       if (d < Infinity && this.lyingLow(s)) { // one that is already homing keeps its lock, but a new one can't get it
         if (s.id === t.lock && !t.blind) { t.blind = true; this.emit({ e: 'blind' }, [t.owner]); }
@@ -1407,7 +1410,7 @@ export class Game {
     }
     let best = null, range = Infinity;
     for (const s of this.subs.values()) {
-      if (!s.alive || this.sameSide(s.id, m.owner) || (m.lock && m.lock !== s.id) || -s.y > K.dives + 3) continue;
+      if (!s.alive || this.sameSide(s.id, m.owner) || (m.lock && m.lock !== s.id) || -s.y > K.dives + 3 || sheltered(this, s)) continue;
       const d = Math.hypot(s.x - m.x, s.z - m.z), see = m.lock || -s.y <= K.awash ? K.seeSurfaced : this.mastUp(s) ? K.seeMast : 0;
       if (d < see && d < range && !this.terrain.lineBlocked(m.x, m.y, m.z, s.x, 6, s.z)) { best = s; range = d; }
     }
@@ -1423,7 +1426,7 @@ export class Game {
     if (this.antis.some((a) => a.target === m && a.hit && !a.dead)) return; // about to be shot down
     m.looked = m.t; let best = null, range = Infinity;
     for (const s of this.subs.values()) {
-      if (!s.alive || this.sameSide(s.id, m.owner) || (m.homing && m.lock !== s.id)) continue;
+      if (!s.alive || this.sameSide(s.id, m.owner) || (m.homing && m.lock !== s.id) || sheltered(this, s)) continue;
       const d = Math.hypot(s.x - m.x, s.z - m.z), see = -s.y <= K.awash ? K.seeSurfaced : this.mastUp(s) ? K.seeMast : 0;
       if (d < see && d < range && Math.abs(wrapAngle(bearingTo(m.x, m.z, s.x, s.z) - m.hdg)) < 1.2 && !this.terrain.lineBlocked(m.x, m.y, m.z, s.x, 6, s.z)) { best = s; range = d; }
     }
@@ -1437,7 +1440,7 @@ export class Game {
     const K = TOMAHAWK; if (m.ship || m.decoy || this.tomahawkFooled(m) || (m.looked !== undefined && m.flight.under && m.t - m.flight.under.t0 < 0.2)) return;
     let best = null, range = Infinity;
     for (const s of this.subs.values()) {
-      if (!s.alive || this.sameSide(s.id, m.owner) || -s.y > K.dives + 3 || (m.homing && m.lock !== s.id) || this.lyingLow(s)) continue;
+      if (!s.alive || this.sameSide(s.id, m.owner) || -s.y > K.dives + 3 || (m.homing && m.lock !== s.id) || this.lyingLow(s) || sheltered(this, s)) continue;
       const d = this.hullPoint(s, m.x, m.y, m.z).d; if (d < K.near * (m.homing ? 2 : 1 - 0.5 * s.quiet) && d < range && !this.terrain.lineBlocked(m.x, m.y, m.z, s.x, s.y, s.z)) { best = s; range = d; }
     }
     if (!best) return;
@@ -1528,6 +1531,7 @@ export class Game {
 
   // A weapon hit: hull damage, flooding and one or two broken systems
   strike(s, damage, by, cause, flood, at) {
+    if (sheltered(this, s)) return;
     const broken = [];
     const z = !at ? null : flood && damage >= DENT.hole ? hole(this, s, at, cause) : dentOf(this, s, at, damage, cause); // flooding without a hole comes in through seams that have opened
     if (s.dmg) harmOf(s).struck(this, s, { damage, cause, flood, at, mark: at && flood && damage >= DENT.hole ? s.scars.at(-1) : null, fast: !!at?.fast, light: !!at?.harm });
@@ -1549,6 +1553,7 @@ export class Game {
   }
 
   hurt(s, damage, by, cause, lost = false) { // lost: the boat is over although its hull still holds
+    if (!lost && sheltered(this, s)) return;
     if (!s.alive || this.over) return;
     s.hull -= damage;
     if (s.hull <= 0 || lost) {
@@ -1647,6 +1652,7 @@ export class Game {
         const c = this.contact(v.id, s.id);
         if (s.alive && !v.target && !s.target && this.sameSide(v.id, s.id)) c.until = Math.max(c.until, this.time + 2.5); // players on one side tell each other where they are
         if (!s.alive) { c.level = c.solved = 0; continue; }
+        if (v.target && sheltered(this, s)) { c.level = c.solved = 0; c.until = -1e9; c.heard = c.sat = null; continue; } // the computer's captains let it be. A player still sees it lie there, but can't aim at it
         const d = Math.hypot(s.x - v.x, s.y - v.y, s.z - v.z);
         const r = this.passiveRange(v, s);
         const sight = -s.y < SIGHT.awash ? sightOf(SIGHT.hull) : this.mastUp(s) ? sightOf(SIGHT.mast) : 0;
@@ -1708,7 +1714,7 @@ export class Game {
       const c = me && this.contacts.get(id).get(s.id);
       if (all || c?.level === 2) {
         contacts.push({
-          k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll),
+          k: s.id, l: 2, x: r2(s.x), y: r2(s.y), z: r2(s.z), h: r3(s.hdg), p: r3(s.pitch), r: r3(s.roll), ...(sheltered(this, s) && { sl: 1 }),
           v: r2(s.v), vy: r2(s.vy), ...leapOf(s), hull: Math.ceil(s.hull), alive: s.alive, ...(me && s.id !== id && this.sameSide(id, s.id) ? { fr: 1 } : {}), cav: s.cav, ...(s.array > 0 ? { ar: r2(s.array) } : {}), fl: s.flood > 0, ...harmOf(s)?.shown(s), sc: [...s.scars], ...dentsOf(s), ...lostOf(s), ...bayOf(s), ...podOf(s), ...portsOf(s), ...(c && this.time - c.drone < 1 ? { dr: 1 } : {}),
         });
       } else if (c?.level === 1 && !(c.sat?.radar && c.sat.until > this.time)) { // a radar fix says more than a bearing
@@ -1735,7 +1741,7 @@ export class Game {
       },
       nb: this.blasts.filter((q) => this.time - q.at < ICBM.cloud),
       ...(this.orbital && { ob: orbitalSeen(this, all || !!me && radarUp(this, id)) }), by: air.by, ac: air.ac, sa: air.sa, ch: air.ch, hf: air.hf, jm: air.jm, jb: air.jb,
-      c: contacts, ...wrecksSeen(this, (q) => near(q, 1600)), pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
+      c: contacts, ...wrecksSeen(this, (q) => near(q, 1600)), ...portOf(this)?.seen(this, id), pr: [...(me?.prints ?? [])].map(([k, worn]) => [k, r3(worn)]),
       sd: this.drones.filter((d) => d.owner === id || all || this.seesDrone(me, d)).map((d) => ({
         i: d.id, ...whose(d), x: r2(d.x), y: r2(d.y), z: r2(d.z), h: r3(d.hdg), p: r3(d.pitch), f: d.age < SCAN.launch ? 0 : 1, age: r2(d.age),
         ...(d.owner === id ? { bat: Math.ceil(d.left), q: d.lure ? 1 : 0, ...(d.lure ? { thr: d.thr, v: r1(d.v), oy: r1(d.orderY) } : {}), idle: d.manual || d.goal || d.lure ? 0 : 1, ...(d.goal ? { to: [Math.round(d.goal.x), Math.round(d.goal.z)] } : {}), ...(d.route.length ? { way: d.route.map((p) => [Math.round(p.x), Math.round(p.z)]) } : {}) } : {}),

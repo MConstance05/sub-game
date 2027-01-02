@@ -79,7 +79,7 @@ export function struck(g, s, { damage, cause, flood = 0, at = null, mark = null,
 // The ways out to the deck. The captain's page moves the hatches and says how far they stand open (order `lids`); how much sea comes in is counted here. It gets into a room when both stand open
 const SHAFTS = Object.entries(TRUNKS).map(([k, t]) => ({ k, room: roomOfZone(t.into), area: t.area, at: [t.at[0], t.top, t.at[1]] })), LIDS = new Set(SHAFTS.flatMap(({ k }) => [`hatch.${k}.top`, `hatch.${k}.low`]));
 const gapOf = (s, k) => { const l = s.dmg.lids; return l ? Math.min(l[`hatch.${k}.top`] ?? 0, l[`hatch.${k}.low`] ?? 0) : 0; }, seaIn = (s) => !!s.dmg.lids && SHAFTS.some((q) => gapOf(s, q.k) > 0 && worldY(s, q.at, upOf({ p: s.pitch, r: s.roll })) < 0);
-const worldY = (s, [x, y, z], up) => s.y + x * up[0] + y * up[1] + z * up[2];
+const worldY = (s, [x, y, z], up) => s.y - (s.sea ?? 0) /* in a dock the water stands lower than the sea */ + x * up[0] + y * up[1] + z * up[2];
 // The height of the water over a place inside, metres, 0 if it is dry there
 function over(s, levels, room, [x, y, z], up) { const l = levels.get(room); return l === undefined ? 0 : Math.max(0, l - (x * up[0] + y * up[1] + (z - V.get(room).mid) * up[2])); }
 function flow(g, s, dt) {
@@ -258,6 +258,14 @@ export function seen(s) {
 /** `dv`: what anybody who sees the boat can see of it */
 export function shown(s) {
   const d = s.dmg; if (!d.touched) return null; const dv = put({ ...plating(d), h: d.holes.length ? d.holes.map((h) => [r1(h.z), r2(h.a), r2(h.area), d.water[h.room] < V.get(h.room).holds * 0.97 ? r1(h.left) : 0, ...(h.left === 0 ? [1] : [])]) : undefined, s: some(Object.fromEntries(ids.filter((r) => d.strength[r] < 60).map((r) => [r, Math.round(d.strength[r] / 10) * 10]))), st: d.state || undefined }); return Object.keys(dv).length ? { dv } : null;
+}
+/** For the yard of the port (src/dev/port): what works now and how deep the boat may go, after its hull has become better */
+export const ROOMIDS = ids;
+export function refit(g, s) { s.fit = fitOf(g, s); s.limit = Math.max(s.limit, s.fit.limit); }
+/** One damaged part is put right by the people of the yard, what matters most first. What is destroyed stays so */
+export function yardmend(g, s) {
+  const d = s.dmg; if (!d) return null; const id = [...d.health].filter(([, h]) => h > 0 && h < 100).sort(([a, x], [b, y]) => VITAL.test(b) - VITAL.test(a) || x - y)[0]?.[0]; if (!id) return null;
+  d.health.delete(id); d.parts = null; d.think = 0; say(g, s, { e: 'part', id, state: 0 }); return id;
 }
 export const RULES = { begin, struck, step, order, seen, shown, canUse, lost, adrift, wrecks, captain };
 setRules(RULES);

@@ -2,6 +2,7 @@
 // bearings where a sound comes from, pings when it is on to something, and can be fooled by quiet, by rock and by decoys. It is
 // nobody's friend. It sends torpedoes through the air on rockets, drops them from its tubes close by, shells boats on
 // the surface, and defends itself. It can be hit and sunk like the cargo ships (shipwreck.js).
+import { portOf, sheltered } from './boatrules.js';
 import { WARSHIP, HYPER, HELI, WORLD, TORPEDO, SIGHT, COVER, PING, clamp, wrapAngle, bearingTo } from './constants.js';
 import { whole, shipAt, hitShip } from './shipwreck.js';
 import { identify } from './traffic.js';
@@ -50,7 +51,7 @@ const ears = (q) => ({ x: q.x, y: -5, z: q.z, hdg: q.hdg, v: q.v, quiet: 0, arra
 export function listen(g, q, dt) {
   const T = build(q), v = ears(q), far = 0.35 + 0.65 * works(q, 'radar');
   for (const s of g.subs.values()) {
-    const c = g.contact(q.cid, s.id); if (!s.alive || g.sameSide(q.cid, s.id)) { c.level = c.solved = 0; c.heard = null; continue; }
+    const c = g.contact(q.cid, s.id); if (!s.alive || g.sameSide(q.cid, s.id) || sheltered(g, s)) { c.level = c.solved = 0; c.heard = null; continue; }
     const d = Math.hypot(s.x - q.x, s.y - v.y, s.z - q.z), r = g.passiveRange(v, s) * (T.hears ?? 1), blocked = () => g.terrain.lineBlocked(q.x, v.y, q.z, s.x, s.y, s.z);
     const sight = (-s.y < W.gun.awash ? SIGHT.lookout.hull : g.mastUp(s) ? SIGHT.lookout.mast : 0) * far, near = g.sureOf(s);
     if ((d < sight && !g.terrain.lineBlocked(q.x, 14, q.z, s.x, 12, s.z)) || d < Math.min(near, COVER.close) || (d < near && !blocked())) c.until = Math.max(c.until, g.time + 2.5);
@@ -236,7 +237,7 @@ export function warArms(g, dt) {
     const struck = !hit && shipAt(g, { x: o.x, y: 2, z: o.z }); if (struck && struck.cid !== o.by) { hit = true; hitShip(g, struck, { x: o.x, y: 9, z: o.z }, 'gun', o.by); }
     g.emit({ e: 'shell', x: r0(o.x), z: r0(o.z), ...(hit ? { h: 1 } : {}), ...(g.terrain.heightAt(o.x, o.z) > 0 ? { y: r0(g.terrain.heightAt(o.x, o.z)) } : {}) }); return false;
   });
-  for (const o of g.shields) (o.pod ? flyDart : o.cvn ? flyGuard : flyShield)(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
+  for (const o of g.shields) (o.port ? portOf(g).fly : o.pod ? flyDart : o.cvn ? flyGuard : flyShield)(g, o, dt); g.shields = g.shields.filter((o) => !o.dead);
   for (const q of warships(g)) defend(g, q, dt);
   workCarriers(g, dt);
   workBaits(g, dt);

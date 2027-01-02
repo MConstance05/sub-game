@@ -212,7 +212,7 @@ The [performance audit](https://github.com/MConstance05/sub-game/pull/141) is a 
 | **8** | Does the picture tilt with the boat? | **A little:** a third of the angle, at most 4°, can be switched off. Aim stays level | Fully level, or fully tilted |
 | **9** | In the port panel a fired hatch is red. In the new blueprint red means lost | **Red only for lost, everywhere** | |
 
-**Before the port is built:**
+**Before the port is built** (10 and 12 were decided on 2 January 2027: nobody can be attacked in the port, it defends itself with SAM, ABM and CIWS, rounds there last 25 minutes. Port and dry dock are being built, see section 0 of [the port design](naval-port-design.md)):
 
 | | Question | Recommended | Otherwise |
 | --- | --- | --- | --- |

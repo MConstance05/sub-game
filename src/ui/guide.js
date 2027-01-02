@@ -289,7 +289,7 @@ export const GUIDE = {
         counter: `The jammer, which works ${pc(JET.jam.chance)} of the time. Flares do nothing for a jet, but work ${pc(HELI.dodge)} of the time for a helicopter. A helicopter below ${JET.hover.low} m can get as close as ${m(Math.ceil(JET.hover.range * JET.hover.clutter / 50) * 50)} unseen.`,
         facts: [['Reach', `${m(JET.sam.range)}, ${m(JET.hover.range)} for helicopters`], ['One destroyer has', JET.sam.count]],
       }],
-      ['shield', 'Anti-SLBM missile', {
+      ['shield', 'ABM (anti-ballistic missile)', {
         is: 'The only thing that stops a nuclear missile in flight.',
         does: `It goes up to meet an SLBM that would come down within ${m(W.shield.near)} of the destroyer.`,
         counter: `Aim a little further away, or fire a second SLBM if the host allows more than one.`,
