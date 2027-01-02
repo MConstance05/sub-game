@@ -20,3 +20,9 @@ Small faults that hardly show in play are collected here and corrected together 
 - Crew: hands lie limp on the edge of a table after a jolt; in a fall the hips stay up a moment too long; a kneeling repairer's tool sometimes is in mid-air.
 - Crew: the name on the overalls is from the crew list, not the name a player typed (others see it).
 - Crew: getting from a ladder onto the deck or through a hatch is not yet a movement of its own.
+- Repairs: in the mess some parts move for a moment before a hand is on them; near z -17 hands are up to 13% of the time beside the part.
+- Repairs: heads of the team come close to, or into, bent cabinet metal.
+- Repairs: late in a repair both people stay stooped for long with nothing in their hands.
+- Repairs: wedges lie on the deck where hands hardly reach; over the mess tables nobody reaches the hull.
+- A faint line where the dents of two near holes meet.
+- Reactor compartment: nobody can get to most of its hull, yet holes there are closed (out of sight). Either stairs down or no repair by hand.

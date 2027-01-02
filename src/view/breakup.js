@@ -35,7 +35,7 @@ export function createBreakup(stage) {
   function laden(w, p, a, b) { let all = 0, full = 0, lean = 0; for (const [from, to, share] of w.e.wa ?? []) { const l = Math.min(to, b) - Math.max(from, a); if (l > 0) { full += l * share; lean += l * share * ((Math.min(to, b) + Math.max(from, a)) / 2 - (a + b) / 2); } } all = Math.max(1, b - a); p.sink *= 0.85 + 0.6 * Math.min(1, full / all); p.w.x += Math.max(-0.12, Math.min(0.12, (lean / (all * all)) * 0.9)); }
   // The pieces are made one a frame while the hull still bends, because all at once would hold up the picture
   function prepare(w, cuts) {
-    for (const z of cuts) { w.ahead.push(() => w.spare.push(boat(w))); for (const s of [1, -1]) if (Math.abs(z) < 50) w.ahead.push(() => w.loose.set(looseKey(z, s), looseEnds(z, s))); }
+    w.fine = !!w.o?.userData.readyEnd; /* its strips are still there, so what flies off is small */ for (const z of cuts) { w.ahead.push(() => w.spare.push(boat(w))); for (const s of [1, -1]) if (Math.abs(z) < 50) w.ahead.push(() => { if (w.o?.userData.readyEnd) w.o.userData.readyEnd(z, s); else w.loose.set(looseKey(z, s), looseEnds(z, s)); }); }
   }
   function split(w, cuts, motions, sailToo = true) {
     scene.remove(w.o);
@@ -57,7 +57,7 @@ export function createBreakup(stage) {
       f.burst('cloud', 46 * size, p.x, p.y, p.z, 20, 10, 5, { growth: 1.9, up: 4, alpha: 0.3, spread: 5 });
     } else f.burst('smoke', 60 * size, p.x, p.y + 4, p.z, 15, 8, 5, { growth: 2.4, up: 9, alpha: 0.6, spread: 5 });
     if (p.y < -2) f.emit('glow', p.x, p.y, p.z, 0, 0, 0, 22 * size, 0.14, 0.6, 0.9); else f.burst('fire', 24 * size, p.x, p.y, p.z, 13, 8, 0.6, { growth: 1.3, spread: 4 });
-    stage.scatter(p, Math.round(22 * size), 2.7, null, 26);
+    stage.scatter(p, Math.round(22 * size), w.fine ? 1.1 : 2.7, null, 26);
   }
 
   // Each plan is a list of [seconds, what happens]

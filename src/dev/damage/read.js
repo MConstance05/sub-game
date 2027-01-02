@@ -41,8 +41,8 @@ export function behind(me, id) {
   if (!me?.dm?.w) return 0; const o = opening(next, id); if (o?.kind !== 'door') return 0; const up = upOf(me), [x, z] = [o.at[0], o.at[2]];
   return Math.max(0, ...o.rooms.map((r) => { const share = shareOf(me, r), v = vessel(r); return share > 0 ? levelOf(r, share, up) * up[1] - (x * up[0] + o.sill * up[1] + (z - v.mid) * up[2]) : 0; }));
 }
-// Holes: { n, room, z, a, area, left, kind: 's' seep, 'l' leak, 'b' breach, wall, at: the place on the hull in the boat's metres }
-export const holesOf = (me) => (me?.dm?.h ?? none).map(([n, room, z, a, area, left, kind, wall]) => { const v = vessel(room), R = v ? v.high : 5.9; return { n, room, z, a, area, left, kind, wall: wall ?? null, at: [Math.sin(a) * R, Math.cos(a) * R, z] }; });
+// Holes: { n, room, z, a, area, left, kind: 's' seep, 'l' leak, 'b' breach, wall, by: what opened it (tear.js, WAYS), at: the place on the hull in the boat's metres }
+export const holesOf = (me) => (me?.dm?.h ?? none).map(([n, room, z, a, area, left, kind, wall, by]) => { const v = vessel(room), R = v ? v.high : 5.9; return { n, room, z, a, area, left, kind, wall: wall || null, by: by ?? 'h', at: [Math.sin(a) * R, Math.cos(a) * R, z] }; });
 export const teamsOf = (me) => (me?.dm?.t ?? none).map(([n, x, y, z, job, todo, stage, locker]) => ({ n, at: [x, y, z], job: job || null, todo, stage: STAGE[stage ?? 0], locker: locker || null }));
 export const jobsOf = (me) => (me?.dm?.j ?? none).map(([n, kind, target, x, y, z]) => ({ n, kind, target, at: [x, y, z] }));
 // The boat as a whole: { trim, list (radians, by water alone), heavy (tonnes), battery, power (0 to 1), state }
