@@ -111,6 +111,9 @@ function landBlock(terrain, heights, t, a, b, mat) {
   const o = new THREE.Mesh(g, mat); o.userData = { first: g, off, step: 1, cut: '', cuts: new Map() }; return o;
 }
 
+// Rough ground hides its own glints: without this a low sun or moon behind an island paints white patches on sand and rock
+const DULL = 'if (vSeaPos.y > -1.0) { material.specularF90 = 0.12 + 0.2 * wetLand; material.specularColor *= 0.45 + 0.35 * wetLand; material.specularColorBlended *= 0.45 + 0.35 * wetLand; }\n';
+
 // Land: sand with shells and weed washed up on it, turf that is lush in hollows and dry on ridges, heather and moss, and the same rock as under water, with lichen, stains and ledges.
 // What it is follows from how steep and how high the ground is, with ragged borders. Sets c, landG (slopes of the small things) and wetLand
 const LAND = /* glsl */ `
@@ -194,22 +197,23 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
         G = mix(G, landG, smoothstep(-3.0, 0.0, wp.y)); normal = normalize(normal - mat3(viewMatrix) * (G - wn * dot(G, wn)) * 1.25);
         normal = normalize(normal + mat3(viewMatrix) * vec3(b.x, 0.0, b.y) * (0.22 + steep * 0.3) * bk);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.52, wetLand);')
-      .replace('#include <lights_fragment_begin>', SHADED).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>` + LIT_NEAR)
+      .replace('#include <lights_fragment_begin>', DULL + SHADED).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>` + LIT_NEAR)
       .replace('#include <fog_fragment>', SEEN_THROUGH_WATER);
   }; return mat; };
   const sheet = deepSheet(), mat = floorMaterial(false), patch = createPatch(floorMaterial(true));
 
   // The open sea floor in blocks of 45 cells. Where there is land or a shore: blocks of 15 cells on the fine net (isles.js), 5 m from place to place
   const chunk = BLOCK, normalAt = (x, z, d) => { const f = terrain.heightAt, dx = f(x - d, z) - f(x + d, z), dz = f(x, z - d) - f(x, z + d), l = Math.hypot(dx, 2 * d, dz); return [dx / l, (2 * d) / l, dz / l]; };
+  const nothing = {}; // no land: the same zeros for every block of a size
   const block = (ci, cj, cells) => {
-    const m = cells, w = m + 1, pos = new Float32Array(w * w * 3), nor = new Float32Array(w * w * 3), idx = [];
+    const m = cells, w = m + 1, pos = new Float32Array(w * w * 3), nor = new Int16Array(w * w * 4), idx = [];
     for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) {
       const x = ci * size - WORLD.half + i * size, z = cj * size - WORLD.half + j * size, k = (j * w + i) * 3;
-      pos[k] = x; pos[k + 1] = at(ci + i, cj + j); pos[k + 2] = z; nor.set(normalAt(x, z, size), k);
+      pos[k] = x; pos[k + 1] = at(ci + i, cj + j); pos[k + 2] = z; normalAt(x, z, size).forEach((v, e) => { nor[(j * w + i) * 4 + e] = v * 32767; });
       if (i < m && j < m) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aLand', none4(w * w)); g.setAttribute('aShore', none4(w * w)); g.setIndex(idx); g.computeBoundingBox(); g.computeBoundingSphere();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); const no = (nothing[w] ??= none4(w * w)); g.setAttribute('aLand', no); g.setAttribute('aShore', no); g.setIndex(idx); g.computeBoundingBox(); g.computeBoundingSphere();
     ground.add(new THREE.Mesh(g, mat));
   };
   let lands = [], across = 0;

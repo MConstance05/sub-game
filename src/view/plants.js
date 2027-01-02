@@ -75,6 +75,7 @@ function leaves(throughWater) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLeaf; ${has(s.fragmentShader, 'uNoise') ? '' : 'uniform sampler2D uNoise;'}`).replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       { float away = length(vViewPosition), close = smoothstep(260.0, 60.0, away), near_ = smoothstep(45.0, 10.0, away), a1 = texture2D(uNoise, vLeaf.xy / 2.9 + vLeaf.z * 0.21).r, a2 = texture2D(uNoise, vLeaf.zy / 1.1 + vLeaf.x * 0.33).g, a3 = texture2D(uNoise, (vLeaf.xy + vLeaf.zx * 0.7) / 0.34).r, leaf = mix(a1 * 0.5 + a2 * 0.5, a1 * 0.15 + a2 * 0.30 + a3 * 0.55, near_); leaf = mix(leaf, leaf * 0.45 + 0.55 * texture2D(uNoise, (vLeaf.xy + vLeaf.zx * 0.7) / 0.085).r, smoothstep(14.0, 4.0, away)); if (vColor.a > 0.01 && leaf < 0.20 + 0.28 * vColor.a * mix(0.55, 1.0, close)) discard; diffuseColor.rgb *= mix(1.0, 0.55 + 0.9 * smoothstep(0.25, 0.75, leaf), 0.4 + 0.6 * close); diffuseColor.a = 1.0; }`)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;')); // leaves are lit alike from both sides
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n      material.specularF90 = 0.1; material.specularColor *= 0.5; material.specularColorBlended *= 0.5;'); // a crown is no mirror, however low the moon stands
   }; mat.customProgramCacheKey = () => 'leaves'; return mat;
 }
 
