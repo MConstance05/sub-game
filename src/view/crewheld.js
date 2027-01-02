@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { lampDark } from './lamps.js';
-import { pack, packed, canPack } from './squeeze.js';
+import { packAll } from './squeeze.js';
 import { BEND_HEAD, BOOKWIDE as WIDE, bookData, crewBook, places, letGo } from './crewbook.js';
 import shapeFile from '../assets/people/held.bin?url';
 import colorFile from '../assets/people/held-color.webp?url';
@@ -30,11 +30,6 @@ export function readHeld(raw, decoder) {
   const P = new Float32Array(h.n * 3), Q = new Int8Array(h.n * 4), U = new Uint16Array(h.n * 2), b = new Uint8Array(h.n * 4), w = new Uint8Array(h.n * 4), p = new Float32Array(h.n * 3), u = (o) => d.getUint16(o, true);
   for (let i = 0; i < h.n; i++) { const o = i * 28; P[i * 3] = (u(o) / 65535) * 3 - 1; P[i * 3 + 1] = (u(o + 4) / 65535) * 3 - 0.5; P[i * 3 + 2] = 1 - (u(o + 2) / 65535) * 3; Q[i * 4] = v[o + 8] - 128; Q[i * 4 + 1] = v[o + 10] - 128; Q[i * 4 + 2] = 128 - v[o + 9]; U[i * 2] = u(o + 12); U[i * 2 + 1] = u(o + 14); for (let k = 0; k < 4; k++) { b[i * 4 + k] = v[o + 16 + k]; w[i * 4 + k] = v[o + 20 + k]; } p[i * 3] = v[o + 24]; p[i * 3 + 1] = v[o + 25]; }
   return { index: new Uint16Array(new Uint32Array(x.buffer)), points: { position: [P, 3], normal: [Q, 4, true], uv: [U, 2, true], aBone: [b, 4], aWeight: [w, 4, true], aPart: [p, 3] }, acts: h.acts, rows: new Float32Array(raw.slice(at)) };
-}
-// On the graphics card the two pictures are packed, where it can read that (squeeze.js), and once more when the card was taken away and has come back
-function packAll(renderer, was) {
-  if (!renderer || !canPack(renderer)) return was; const now = was.map((t) => pack(renderer, t, 'data')); packed(renderer); if (now.includes(null)) return was; for (const t of was) t.dispose();
-  renderer.domElement.addEventListener('webglcontextrestored', () => { now.forEach((t, i) => { was[i].needsUpdate = true; t.sourceTexture = pack(renderer, was[i], 'data').sourceTexture; was[i].dispose(); }); packed(renderer); }); return now;
 }
 function material(map, normalMap) {
   const m = throughWater(new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.7, 1.7), roughness: 1 })), was = m.onBeforeCompile; m.name = 'held';

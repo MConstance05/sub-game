@@ -1,6 +1,6 @@
 // Makes pictures small on the graphics card, on the card itself, while the game loads: a quarter of the memory for the same number of points. The files stay the small WebP they are, and nothing
 // more has to be fetched. Colours and everything else become BC7 (its mode 6: one line of 16 steps between two colours for each 4 x 4 points), slopes become BC5 (two numbers, 8 steps each).
-// Every desktop card of the last ten years reads both; where one doesn't, the pictures stay as they were. Used by the detailed people (crewman.js) so far.
+// Every desktop card of the last ten years reads both; where one doesn't, the pictures stay as they were. Used by the detailed people (crewman.js, crewheld.js) and the jet (jetview.js).
 //   pack(renderer, texture, 'color' | 'data' | 'slope', { kind }) -> a texture to use in its place, or null. The old one is let go
 // kind: for 'color': a second texture whose blue goes into the see-through part of this one (slopes have no room for it)
 import * as THREE from 'three';
@@ -66,4 +66,10 @@ export function pack(renderer, texture, what, { kind = null } = {}) {
     const wrong = gl.getError(); if (wrong) throw new Error(`squeeze: ${wrong}`);
   } catch (e) { gl.deleteTexture(out); console.warn(e); return null; } finally { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); gl.deleteFramebuffer(frame); gl.deleteTexture(blocks); gl.deleteBuffer(shelf); renderer.resetState(); }
   const small = new THREE.ExternalTexture(out); Object.assign(small, { colorSpace: texture.colorSpace, flipY: false, name: texture.name }); small.userData.size = [w, h]; small.addEventListener('dispose', () => gl.deleteTexture(out)); return small;
+}
+
+// Several pictures that are not colours, in place of which the packed ones are used; packed once more when the card was taken away and has come back. Where the card cannot read them, or without one, they stay as they are
+export function packAll(renderer, was) {
+  if (!renderer || !canPack(renderer)) return was; const now = was.map((t) => pack(renderer, t, 'data')); packed(renderer); if (now.includes(null)) { for (const t of now) t?.dispose(); return was; } for (const t of was) t.dispose();
+  renderer.domElement.addEventListener('webglcontextrestored', () => { now.forEach((t, i) => { was[i].needsUpdate = true; t.sourceTexture = pack(renderer, was[i], 'data').sourceTexture; was[i].dispose(); }); packed(renderer); }); return now;
 }
