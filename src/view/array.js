@@ -33,7 +33,7 @@ export function createArray() {
       way.subVectors(p, before);
       const d = way.length();
       // Pulled along; and the sea holds it stretched, also as it is paid out faster than the boat runs (then a link can come out past the next one), or it would pile up and hang straight down behind the tube
-      if (d > link && !(paid > was && from && way.dot(back) < 0)) p.copy(before).addScaledVector(way, link / d); else if (from) { way.multiplyScalar(0.3 / Math.max(d, 1e-4)).add(back).addScaledVector(UP, -Math.min(1.4, sink * 0.5 / Math.max(speed, 0.3)) * (0.4 + i / LINKS)).normalize(); p.copy(before).addScaledVector(way, link); }
+      if (d > link && !(paid > was && from)) p.copy(before).addScaledVector(way, link / d); else if (from) { way.multiplyScalar(0.3 * Math.min(1, Math.max(0, way.dot(back)) / link) / Math.max(d, link)).add(back).addScaledVector(UP, -Math.min(1.4, sink * 0.5 / Math.max(speed, 0.3)) * (0.4 + i / LINKS)).normalize(); p.copy(before).addScaledVector(way, link); }
       const near = i * link < 16; // the first metres run past the propeller, which is to one side of the tube, so they bend least
       if (from && (near || i < 9)) { // it leaves the tube straight aft and bends from there, so it never lies across the fins or the propeller
         way.subVectors(p, from); const along = way.dot(back), wide = way.addScaledVector(back, -along).length(), least = Math.max(wide * (near ? 2.1 : 0.35), 0);

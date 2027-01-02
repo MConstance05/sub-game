@@ -16,6 +16,7 @@ test('the towed sonar runs out behind the boat in one clean line, without corner
     const at = paidOut(v, seconds, dt), a = new THREE.Vector3(), b = new THREE.Vector3();
     for (let i = 1; i < at.length; i++) {
       assert.ok(at[i].z > at[i - 1].z, `each link lies farther aft than the one before it (${v} m/s, ${seconds} s, link ${i})`);
+      if (v >= 4) { const off = a.subVectors(at[i], at[i - 1]).angleTo(new THREE.Vector3(0, 0, 1)); assert.ok(off < 0.25, `no wriggle (${v} m/s, ${seconds} s, link ${i}: ${off.toFixed(2)})`); }
       if (i > 1) { const bend = b.subVectors(at[i], at[i - 1]).angleTo(a.subVectors(at[i - 1], at[i - 2])); assert.ok(bend < 0.2, `no corner (${v} m/s, ${seconds} s, link ${i}: ${bend.toFixed(2)})`); }
     }
   }
