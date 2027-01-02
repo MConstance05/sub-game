@@ -1,17 +1,62 @@
-// Those who were hurt: whoever was at a machine when it was destroyed, or close to a large hole when it was torn. They stay where they are, slumped over the desk or on their side on the deck, eyes shut, and
-// breathe. No blood and no wounds, on purpose. Water that gets over them takes them out of sight (crew.js). Worked out from what the host tells of the boat, so nothing is sent for it
+// Those who were hurt: whoever was at a machine when it was destroyed, or close to a large hole when it was torn. They are thrown back a step, their legs give way, and they lie as they fell, eyes shut, and
+// breathe; who sat at a desk sinks onto it. Somebody with a first aid case comes and kneels beside them as soon as there is anybody free. After a while they come round, sit up, and about a minute after they
+// fell they get to their feet and go to rest. No blood and no wounds, on purpose. Cold water brings them round sooner; water that gets over them takes them out of sight (crew.js). Worked out from what the
+// host tells of the boat, so nothing is sent for it. How a body does all this: hurt.js
 import { partOf, holesOf } from '../../damage/read.js';
+import * as THREE from 'three';
+import { KINDS, fallOf } from './hurt.js';
+import { holdOf } from './figure.js';
 
 const NEAR = 0.75, BLAST = 1.7, at = (x, y, z, o) => ({ x, y, z, tip: 0, turn: 0, roll: 0, curl: 0.3, ...o }), SLUMPED = { l: at(-0.20, 0.79, -0.42, { turn: 38, tip: -4 }), r: at(0.27, 0.79, -0.36, { turn: 22, tip: -4 }), lean: 46, look: [0.15, 0.9] };
+const DAZED = { l: at(-0.20, 0.785, -0.36, { turn: 24, tip: 2, curl: 0.3 }), r: at(0.115, -0.03, -0.085, { in: 'head', tip: -62, turn: -24, roll: 60, curl: 0.25 }), lean: 17, look: [0.1, 0.55] };
 export const beside = (b, p) => p.y < b[4] && p.y + 1.8 > b[1] && Math.hypot(Math.max(0, b[0] - p.x, p.x - b[3]), Math.max(0, b[2] - p.z, p.z - b[5])) < NEAR;
-// Which way somebody can lie from here without being in a wall or a desk: the turn with the most free floor
-export function room(ways, { x, y, z, h }) { let best = null, most = -1; for (let i = 0; i < 12; i++) { const a = h + (i * Math.PI) / 6, s = Math.sin(a), c = -Math.cos(a); for (const back of [0, 0.3, -0.3]) { let n = 0; for (const d of [-0.75, -0.4, 0, 0.4, 0.75]) if (ways.fits(x + s * (d + back), y, z + c * (d + back), true)) n++; if (n > most) { most = n; best = { x: x + s * back, y, z: z + c * back, h: a }; } } } return best; }
-export function casualties({ list, ways, minds, away, take }) {
-  const known = new Set();
-  const fell = (p) => { if (p.still || p.gone || p.other || p.team !== undefined || p.f.climbs || away.has(p.id)) return; p.errand = p.flees = null; p.told = undefined; p.bag = null; const f = p.f; if (f.seat && !f.lies && f.rise < 1) { f.wantUp = false; take(p, SLUMPED); p.still = 'seat'; } else if (f.lies && f.rise < 1) p.still = 'berth'; else { const q = room(ways, p); minds.put(p, { key: 'fallen', ...q, seat: { ...q, high: 0, out: q.h, stand: [q.x, q.z], exit: null }, lies: { side: p.at % 2 ? 1 : -1, high: 0 } }); take(p, {}); p.still = 'deck'; } };
-  return (me) => {
-    const d = me?.dm; if (!d?.p && !d?.h) { if (known.size) { known.clear(); for (const p of list) if (p.still) { p.still = null; p.left = 0; minds.put(p, p.aimHome); } } return; }
-    for (const [id, s] of Object.entries(d.p ?? {})) { const k = `p.${id}`; if (s !== 3 || known.has(k)) continue; known.add(k); const b = !d.wo?.includes(id) && partOf(id)?.bounds; if (b) for (const p of list) if (beside(b, p)) fell(p); }
-    for (const h of holesOf(me)) { const k = `h.${h.n}`; if (known.has(k)) continue; known.add(k); if (h.area > 0.1) for (const p of list) if (Math.hypot(h.at[0] - p.x, h.at[1] - p.y - 1, h.at[2] - p.z) < BLAST) fell(p); }
-  };
+const LONG = { side: [-0.72, -0.4, 0, 0.4, 0.78], back: [-0.8, -0.4, 0, 0.4, 0.78], front: [-0.8, -0.4, 0, 0.4, 0.78], heap: [-0.5, -0.2, 0, 0.15] };
+/** How somebody who stands at p can fall: { a: where the head comes to lie (a heading), kind, g, at: the place under the pelvis, free: 0 to 1 }. from: what threw them, [x, z]. taken: [[x, z]] where others lie. keep: places that have to stay clear */
+export function room(ways, p, { from = null, taken = [], keep = () => false } = {}) {
+  let best = null; for (let i = 0; i < 20; i++) { const heap = i >= 16, a = p.h + (heap ? [1, -1, 1, -1][i - 16] * (Math.PI / 2) + [0, 0, 0.5, -0.5][i - 16] : (i * Math.PI) / 8), f = heap ? { kind: 'heap', g: Math.sin(a - p.h) > 0 ? 1 : -1 } : fallOf(p.h, a), s = Math.sin(a), c = -Math.cos(a), [fa, fb] = KINDS[f.kind].from, k = p.size ?? 1, bx = f.g * c, bz = -f.g * s, px = p.x - (fa * s + fb * bx) * k, pz = p.z - (fa * c + fb * bz) * k; let n = 0, all = 0, bad = 0;
+    for (const d of LONG[f.kind]) for (const w of d ? [0] : [0, 0.22, -0.22]) { const x = px + (s * d - bx * w) * k, z = pz + (c * d - bz * w) * k; all++; if (ways.fits(x, p.y, z, true)) n++; if (keep(x, p.y, z)) bad += 0.16; if (taken.some((q) => Math.hypot(q[0] - x, q[1] - z) < 0.42)) bad += 0.3; }
+    const past = [0.55, -0.55].some((w) => ways.fits(px - bx * w, p.y, pz - bz * w, true)) ? 0.08 : 0, away = from ? 0.16 * ((px - from[0]) * s + (pz - from[1]) * c) / (Math.hypot(px - from[0], pz - from[1]) || 1) : 0, score = (n / all) * 2 - bad + past + away - (heap ? 0.5 : 0) - (f.kind === 'front' ? 0.04 : 0); if (!best || score > best.score) best = { score, a, ...f, at: [px, p.y, pz], free: n / all }; }
+  return best;
 }
+// Where the middle of the chest, the hips and the knees of somebody lie who fell so
+export const spotsOf = ({ a, kind, at: [x, , z] }, size = 1) => (kind === 'heap' ? [0, -0.35] : [0.45, 0, -0.45]).map((d) => [x + Math.sin(a) * d * size, z - Math.cos(a) * d * size]);
+const mild = (p) => (p.at * 7) % 5 < 2; // these come round by themselves before long
+export function casualties({ list, ways, minds, away, take, keep = () => false, recovers = () => {} }) {
+  const known = new Set(), lying = () => list.filter((p) => p.still === 'deck' && !p.gone), taken = () => lying().flatMap((p) => p.hurt.spots);
+  const fell = (p, from = null) => { if (p.still || p.gone || p.other || p.team !== undefined || p.f.climbs || away.has(p.id)) return; p.errand = p.flees = p.duty2 = null; p.told = undefined; p.bag = null; const f = p.f, u = { t: 0, stage: 'out', helped: 0, from, spots: [], wakes: mild(p) ? 15 + (p.at % 9) : 72 + (p.at % 11) }; minds.drop?.(p); p.hurt = u;
+    if (f.seat && !f.lies && f.rise < 1) { f.wantUp = false; take(p, SLUMPED); p.still = 'seat'; u.spots = [[p.x, p.z]]; } else if (f.lies && f.rise < 1) p.still = 'berth'; else { take(p, {}); p.still = 'deck'; u.stage = 'reels'; u.steps = !f.low && !f.seat && from; f.seat = f.lies = null; f.rise = 2; f.squeeze = 0; f.stoop = 0; } };
+  const go = (p, stage) => { p.hurt.stage = stage; p.hurt.t = 0; }, over = (p) => { p.still = null; p.hurt = null; p.body.blink = null; p.dazed = 25; p.left = 0; recovers(p); };
+  // One picture on for one of them. seen: somebody can see it
+  function live(p, dt, seen, sway) {
+    const u = p.hurt, f = p.f, D = f.down; if (!u) return; u.t += dt; const cold = u.wet > 0.06, wakes = u.stage === 'out' && (u.t > u.wakes || u.helped > 20 || (cold && u.t > 4)), rises = u.stage === 'sits' && (u.t > 26 || (u.helped > 8 && u.t > 14) || (cold && u.t > 2));
+    if (p.still === 'deck') {
+      if (u.stage === 'reels') { // a step or two back from it, before the legs give way
+        if (u.steps && u.t < 0.5) { const [x, z] = u.from, l = Math.hypot(p.x - x, p.z - z) || 1, v = 1.5 * (1 - u.t / 0.5), nx = p.x + ((p.x - x) / l) * v * dt, nz = p.z + ((p.z - z) / l) * v * dt; if (ways.fits(nx, p.y, nz, true)) { f.vx = (nx - p.x) / dt; f.vz = (nz - p.z) / dt; p.x = nx; p.z = nz; } else f.vx = f.vz = 0; f.quick = true; f.stoop = 0.8; Object.assign(f, { x: p.x, y: p.y, z: p.z, h: p.h }); }
+        else { f.vx = f.vz = 0; p.v = 0; f.quick = false; f.stoop = 0; const r = (u.lies = room(ways, p, { from: u.from, taken: taken(), keep })); u.spots = spotsOf(r, p.size); Object.assign(f, { x: p.x, y: p.y, z: p.z, h: p.h }); if (seen) p.body.pose(true); D.fall(r.at, r.a, r); if (!seen) D.skip(9); go(p, 'out'); } }
+      else if (wakes) { D.wake(); go(p, 'wakes'); } else if (u.stage === 'wakes' && D.done()) go(p, 'sits');
+      else if (rises) { const spot = [[0.26, 0], [0.12, 0], [0.38, 0], [0.26, 0.2], [0.26, -0.2], [0, 0]].map(([b, a]) => D.stands(b, a)).find(([x, z]) => ways.fits(x, p.y, z, true)) ?? D.stands(); [p.x, p.z, p.h] = spot; p.v = 0; Object.assign(f, { x: p.x, y: p.y, z: p.z, h: p.h, vx: 0, vz: 0 }); f.plant(); D.rise(); go(p, 'rises'); }
+      else if (u.stage === 'sits' && (u.next = (u.next ?? 6) - dt) < 0) { u.next = 6 + (p.at % 5); D.shift(); }
+      if (!seen) D.skip(dt); if (u.stage === 'rises' && !D.on) { over(p); return; }
+    } else if (wakes) { go(p, 'sits'); if (p.still === 'seat') take(p, DAZED); else { over(p); return; } } else if (rises) { over(p); return; }
+    if (seen) { f.step(dt, sway); f.advance(dt); p.body.gaze = p.still === 'seat' ? (u.stage === 'out' ? [0.15, 0.9] : [0.1, 0.5]) : null; p.body.blink = u.stage === 'out' && u.t > (p.still === 'deck' ? 0.4 : 0) ? 1 : null; }
+  }
+  return Object.assign((me) => {
+    const d = me?.dm; if (!d?.p && !d?.h) { if (known.size) { known.clear(); for (const p of list) if (p.still) { p.still = null; p.hurt = null; p.body.blink = null; if (p.f.down) p.f.down.on = false; p.left = 0; minds.put(p, p.aimHome); } } return; }
+    for (const [id, s] of Object.entries(d.p ?? {})) { const k = `p.${id}`; if (s !== 3 || known.has(k)) continue; known.add(k); const b = !d.wo?.includes(id) && partOf(id)?.bounds; if (b) for (const p of list) if (beside(b, p)) fell(p, [(b[0] + b[3]) / 2, Math.min(b[5], Math.max(b[2], p.z))]); }
+    for (const h of holesOf(me)) { const k = `h.${h.n}`; if (known.has(k)) continue; known.add(k); if (h.area > 0.1) for (const p of list) if (Math.hypot(h.at[0] - p.x, h.at[1] - p.y - 1, h.at[2] - p.z) < BLAST) fell(p, [h.at[0], h.at[2]]); }
+  }, { live, fell, taken, lying });
+}
+// ---- first aid. Where somebody kneels beside one who lies there: { x, z, h }, or stands beside one in a chair. And what they do there, which changes as the other one comes round
+const turnTo = (x, z, u, w) => Math.atan2(u - x, -(w - z));
+export function asideOf(ways, p) {
+  const u = p.hurt; if (p.still === 'seat') { for (const [x, z] of ways.places(p.x, p.y, p.z, 6, 0.3, 6)) if (Math.hypot(x - p.x, z - p.z) > 0.42) return { x, y: p.y, z, h: turnTo(x, z, p.x + Math.sin(p.h) * 0.2, p.z - Math.cos(p.h) * 0.2) }; return null; } if (!u.lies) return null;
+  const { a, kind, g, at: [x, y, z] } = u.lies, s = Math.sin(a), c = -Math.cos(a), bx = g * c, bz = -g * s, chest = kind === 'heap' ? 0.05 : 0.40, cx = x + s * chest, cz = z + c * chest;
+  for (const [d, b] of kind === 'heap' ? [[0.66, 0], [0.5, -0.4], [0.45, 0.55], [0, -0.62]] : [[0, kind === 'back' ? 0.56 : -0.52], [0, kind === 'back' ? -0.56 : 0.72], [-0.3, -0.6], [-0.3, 0.72], [0.78, 0]]) { const X = cx + s * d + bx * b, Z = cz + c * d + bz * b; if (ways.fits(X, y, Z, true)) return { x: X, y, z: Z, h: turnTo(X, Z, cx, cz) }; } return null;
+}
+// Hands on the one who lies or sits there: on a shoulder and the back, where these are now
+const palm = (p, me, bone, side, up = 0.075) => { const q = p.f.ofBone(bone), c = Math.cos(me.h), n = Math.sin(me.h), from = new THREE.Vector3(me.x + (side === 'l' ? -0.2 : 0.2) * c, me.y + 1, me.z + (side === 'l' ? -0.2 : 0.2) * n); return { ...holdOf({ id: `on.${p.id}.${bone}.${p.hurt.stage}`, at: [q.x, q.y + up, q.z], face: [0, 1, 0] }, side, me.size, from), curl: 0.2 }; };
+const closer = (p, me, l) => { const c = Math.cos(me.h), n = Math.sin(me.h), d = (b) => { const q = p.f.ofBone(b); return (q.x - me.x) * c + (q.z - me.z) * n; }; return l.sort((a, b) => d(a) - d(b)); }; // from the left to the right of whoever kneels there
+export const aid = (p) => [(me) => { const u = p.hurt; if (!u) return { act: 'ready', for: [1, 2] }; const near = (b) => { const q = p.f.ofBone(b); return Math.hypot(q.x - me.x, q.z - me.z); }, upper = near('upperarm_l') < near('upperarm_r') ? 'upperarm_l' : 'upperarm_r', high = ['upperarm_l', 'upperarm_r'].sort((a, b) => p.f.ofBone(b).y - p.f.ofBone(a).y)[0];
+  if (p.still === 'seat') { const [a, b] = closer(p, me, [upper, 'spine_03']); return { l: palm(p, me, a, 'l'), r: palm(p, me, b, 'r', 0.10), lean: 10, look: [0, 0.5], for: [4, 7] }; }
+  const sits = u.stage !== 'out', n = (u.n = (u.n ?? 0) + 1), shoulder = sits || u.lies?.kind === 'heap' ? upper : u.lies?.kind === 'back' ? upper : high, [a, b] = closer(p, me, [shoulder, sits ? 'spine_02' : 'spine_01']), o = { act: 'kneel', l: palm(p, me, a, 'l', 0.07), r: palm(p, me, b, 'r', 0.07), lean: sits ? 12 : 44, look: [0, sits ? 0.15 : 0.5] };
+  /* both hands on them, then the pulse at the neck, then something out of the case */ return n % 3 === 1 ? { ...o, for: [4, 6] } : n % 3 === 2 && !sits ? { ...o, ...(a === shoulder ? { l: palm(p, me, 'neck_01', 'l', 0.06) } : { r: palm(p, me, 'neck_01', 'r', 0.06) }), for: [5, 7] } : { ...o, r: at(0.42, 0.36, -0.12, { tip: 58, turn: -24, curl: 0.45 }), look: [0.5, 0.6], for: [2, 3] }; }];

@@ -62,6 +62,8 @@ export function createLimbs(body) {
       for (const d of [-0.095, 0.095, -0.047, 0.047]) { const c = costs(A, to + d, L, e, hh, calm) + (A.set ? (to + d - A.phi) ** 2 * 0.05 : 0); if (c < low) { low = c; to += d; } }
       if (!A.set) { A.phi = to; A.vphi = 0; A.set = true; } else { const w = 11, x = A.phi - to, v = A.vphi + w * x, k = Math.exp(-w * dt); A.phi = to + (x + v * dt) * k; A.vphi = (A.vphi - w * v * dt) * k; } elbow(A, A.phi, L, e, hh); return set(A);
     },
+    // The hand at `goal` with the turn `turn`, and the elbow on the side `to`, whichever way up the body is (hurt.js)
+    place(s, goal, turn, to) { const A = arms[s]; want.copy(turn); const [L, e, hh] = frame(A, goal); pole.copy(to).addScaledVector(way, -to.dot(way)).normalize(); across.copy(way).cross(pole); elbow(A, 0, L, e, hh); A.set = false; return set(A); },
     // An arm as the recorded movement has it, mended only where it asks for what no arm can do
     mend(s, dt) {
       const A = arms[s]; q1.fromArray(D, A.b * 4); Nn.copy(A.N0).applyQuaternion(q1); S.fromArray(P, A.a * 3); E.fromArray(P, A.b * 3); W.fromArray(P, A.h * 3); F.copy(W).sub(E).normalize(); up.copy(Nn).cross(F); basis(F, up, fore); q1.copy(A.hand).conjugate(); want.fromArray(D, A.h * 4).multiply(q1); read(A, fore, want, part);
