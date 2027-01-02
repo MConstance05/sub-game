@@ -31,7 +31,7 @@ export function createKeybox(room, watch) {
     texture.needsUpdate = true;
   }
   // Where the bow of the key is now, and which way across it thumb and forefinger press: the officer's hand goes with the key. It starts turned back a little, so that no wrist has to do the whole turn
-  const hold = (b) => { const w = wayOfKey(b.v), a = ANGLE * 0.9 * w.turn - 0.45; watch.turnKey(b.hand, { at: b.bow.toArray(), up: b.up.toArray(), flat: b.right.clone().multiplyScalar(Math.cos(a)).addScaledVector(b.near, Math.sin(a)).toArray(), lean: b === box.b ? 52 : 14 }); };
+  const hold = (b) => { const w = wayOfKey(b.v), a = ANGLE * 0.9 * w.turn - 0.25; watch.turnKey(b.hand, { at: b.bow.toArray(), up: b.up.toArray(), flat: b.right.clone().multiplyScalar(Math.cos(a)).addScaledVector(b.near, Math.sin(a)).toArray(), lean: b === box.b ? 46 : 28, twist: b === box.b ? 0.6 : 0.35 }); };
   // The officer's hand: the crew's own movement where there is one, and until then somebody who can reach it from their seat puts a hand there
   function give(b) {
     if (watch.turnKey) { hold(b); return; } const p = watch.list.find((q) => q.id === b.hand); if (!p || p.gone || watch.away.has(p.id)) return;
