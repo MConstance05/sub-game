@@ -100,5 +100,5 @@ export async function warmShade(renderer, shapes = []) {
   // Asked for first and drawn with once they are there: drawing at once would hold up the page until the graphics card has built all that was asked for before them
   const was = renderer.getRenderTarget(); caster ??= material(); g.traverse((o) => { if (o.isMesh) o.material = caster; }); scene.children = [g]; renderer.setRenderTarget(screen(...SIZE[quality])); renderer.compile(scene, cam); renderer.setRenderTarget(was); scene.children = []; g.traverse((o) => { if (o.isMesh) o.material = m; });
   const asked = [...renderer.properties.get(caster).programs.values()]; while (!asked.every((p) => p.isReady())) await new Promise((next) => setTimeout(next, 10));
-  draw(renderer, { o: g, torn: null }, []); box.dispose(); m.dispose(); a.dispose(); b.dispose();
+  draw(renderer, { o: g, torn: null }, []); landShade(renderer, { near: 0, x: 0, y: 0, z: 0, list: () => [g], state: -1 }); box.dispose(); m.dispose(); a.dispose(); b.dispose();
 }

@@ -54,16 +54,18 @@ export const setWorks = (f) => { works = f; };
 
 // The sea floor of a match. use() changes it to another map, and WORLD with it. Everybody keeps the same object, so whoever holds it sees the
 // new ground at once. Only what was made from it, such as meshes and charts, has to be made again
+// Two flat triangles to a cell, split the way the sea floor is drawn, so that what is seen, hit and lit by sonar is one surface
+const between = (a, b, c, d, u, v) => (u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v));
+
 export function buildTerrain(map = USUAL) {
   let data, n, size, half, last, index, tiles, across; const made = new Map(); // floors already worked out, so that coming back to one takes no time
   const heightAt = (x, z) => {
-    const fx = clamp((x + half) / size, 0, last), fz = clamp((z + half) / size, 0, last);
-    let i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * n + i, from = data, w = n;
-    const t = index[Math.floor(j / BLOCK) * across + Math.floor(i / BLOCK)]; // islands and their shores have a finer net (isles.js)
-    if (t >= 0) { const x = ((i % BLOCK) + u) * PARTS, z = ((j % BLOCK) + v) * PARTS; i = Math.floor(x); j = Math.floor(z); u = x - i; v = z - j; w = SIDE; k = t * SIDE * SIDE + j * SIDE + i; from = tiles; }
-    const a = from[k], b = from[k + 1], c = from[k + w], d = from[k + w + 1];
-    // Two flat triangles to a cell, split the way the sea floor is drawn, so that what is seen, hit and lit by sonar is one surface
-    return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+    // The busiest function of the rules, so without a call or a branch more than it needs
+    const fx = Math.max(0, Math.min(last, (x + half) / size)), fz = Math.max(0, Math.min(last, (z + half) / size)), i = fx | 0, j = fz | 0, t = index[((j / BLOCK) | 0) * across + ((i / BLOCK) | 0)];
+    if (t >= 0) { // islands and their shores have a finer net (isles.js)
+      const X = (fx % BLOCK) * PARTS, Z = (fz % BLOCK) * PARTS, p = X | 0, q = Z | 0, k = t * SIDE * SIDE + q * SIDE + p; return between(tiles[k], tiles[k + 1], tiles[k + SIDE], tiles[k + SIDE + 1], X - p, Z - q);
+    }
+    const k = j * n + i; return between(data[k], data[k + 1], data[k + n], data[k + n + 1], fx - i, fz - j);
   };
   const lineBlocked = (ax, ay, az, bx, by, bz) => {
     const steps = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 30));

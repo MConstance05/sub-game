@@ -8,7 +8,7 @@ import { throughWater } from './seabed.js';
 import { lampDark, createLamps } from './lamps.js';
 import { dark, shine } from './nearlight.js';
 import { kit } from './shipkit.js';
-import { make, MADE } from './homekit.js';
+import { make, MADE, BUILDINGS } from './homekit.js';
 import { ROAD } from '../sim/isles.js';
 import { noise2 } from '../sim/noise.js';
 
@@ -112,6 +112,9 @@ function beams() {
     fragmentShader: 'uniform float uOn, uUnder; varying float vFar; varying vec3 vN, vE; void main() { float k = abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(vec3(1.0, 0.90, 0.68) * 0.20 * uOn * (1.0 - uUnder) * k * k * pow(1.0 - vFar, 1.7) / (1.0 + 5.0 * vFar), 1.0); }' }));
 }
 
+// One of everything, for the warm-up: another map has buildings that the first one lacks
+export const homesWarm = () => [...Object.keys(BUILDINGS).map((name) => new THREE.Mesh(shape(name, true), material())), beams()];
+
 export function createHomes(terrain) {
   const group = new THREE.Group(), mat = material(), road = new THREE.Mesh(new THREE.BufferGeometry(), lanes()); let places = []; group.userData.apart = true; // not part of the ground (orbitalscan.js)
   road.receiveShadow = true;
@@ -122,9 +125,9 @@ export function createHomes(terrain) {
       const h = { ...home }, { list, boats, lamps, own } = plan(h, H), at = new THREE.Group(), near = new THREE.Group(), m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
       const merged = mergeGeometries([...list, ...boats].map(([name, x, y, z, turn]) => { const g = shape(name, false).clone(), P = g.attributes.aPane, add = ((x + z) * 0.137 % 1 + 1) % 1; for (let i = 0; i < P.count; i++) P.array[i] = Math.round(((P.array[i] / 255 + add) % 1) * 255); return g.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), q.setFromAxisAngle(up, turn), one)); }));
       merged.computeBoundingSphere(); const far = new THREE.Mesh(merged, mat), walls = own && new THREE.Mesh(own, mat), afloat = []; at.add(far, near); if (walls) at.add(walls); for (const p of list) { const o = seat(new THREE.Mesh(shape(p[0], true), mat), p); near.add(o); } for (const p of boats) { const o = new THREE.Mesh(shape(p[0], true), mat); o.position.set(p[1], 0, p[3]); o.rotation.y = p[4]; o.userData.at = hash(p[1]) * 9; near.add(o); afloat.push(o); }
-      const glow = []; if (h.lantern) { const l = createLamps([[h.lantern, 0xfff0c8, 9]]); l.geometry.computeBoundingSphere(); at.add(l); glow.push(l); } if (h.beacon) at.add(createLamps([[h.beacon, 0xff2010, 4, [2.4, 0.5, hash(h.x)]]])); if (lamps.length) at.add(createLamps(lamps.map(([x, y, z, end]) => [[x, y, z], end ? 0xffd9a0 : 0xffc080, end ? -2.4 : -1.5])));
+      const glow = []; if (h.lantern) { const l = createLamps([[h.lantern, 0xfff0c8, 9]]); l.geometry.computeBoundingSphere(); glow.push(l); } if (h.beacon) glow.push(createLamps([[h.beacon, 0xff2010, 4, [2.4, 0.5, hash(h.x)]]])); if (lamps.length) glow.push(createLamps(lamps.map(([x, y, z, end]) => [[x, y, z], end ? 0xffd9a0 : 0xffc080, end ? -2.4 : -1.5]))); if (glow.length) at.add(...glow);
       const turn = h.lantern ? beams() : null; if (turn) { turn.position.set(...h.lantern); turn.renderOrder = 5.95; turn.frustumCulled = false; at.add(turn); }
-      near.visible = false; group.add(at); places.push({ h, at, near, far, own: walls, afloat, lamps, glow: [], turn, c: merged.boundingSphere.center, r: merged.boundingSphere.radius });
+      near.visible = false; group.add(at); places.push({ h, at, near, far, own: walls, afloat, lamps, glow, turn, c: merged.boundingSphere.center, r: merged.boundingSphere.radius });
     }
   };
   group.userData.show = (under, camera, quality = 'high', time = shared.uTime.value) => {
