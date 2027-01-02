@@ -63,7 +63,7 @@ const PLAIN = [0.62, 0.15], METAL = [0.38, 0.75], SOFT = [0.9, 0], GLASS = [0.3,
 function buildTube(kind) {
   const { r, top, deep, lamps, pads, rows, seg } = KIND[kind], b = builder(), big = kind === 'n', S = big ? 1 : Math.max(0.3, r / 0.995), floor = -deep, flat = LINES[kind + '0'] && 'tpb'.includes(kind) ? 0.35 : 1, /* in the narrow tubes of a boat with linings of their own what rubs is thin: fins pass within 2 cm */ turn = (n, i, o = 0) => ((i + o) / n) * TAU;
   const steps = Math.round((deep + top) / (big ? 0.42 : 0.5)), wall = []; for (let i = 0; i <= steps; i++) wall.push([r, top + ((floor - top) * i) / steps]);
-  b.lathe(wall.reverse(), seg, PAINT, PLAIN);
+  b.lathe(wall.reverse(), seg, LINES[kind + '0'] && 'tpmd'.includes(kind) ? PAINT.map((v) => v * 0.42) : PAINT, PLAIN); // where the sea stands between two shots, and daylight comes in at a slant, the lining is dark
   b.lathe([[r, top - 0.10 * S], [r - 0.035 * S, top - 0.07 * S], [r - 0.035 * S, top - 0.01], [r + 0.02, top]], seg, STEEL, METAL); // the lip of the lining
   // Welded rings between the lengths of the lining, each with its bolts
   const joints = big ? [-2.9, -5.65, -8.45] : [top - (deep + top) * 0.36, top - (deep + top) * 0.70];
