@@ -8,7 +8,7 @@ import { shared } from './water.js';
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 // How thick the woods are at a place, 0 to 1. Some islands have many, others hardly any (the ground under them is darker: seabed.js)
-export const woods = (x, z, y, slope) => (y < 5 || y > 118 || slope > 0.85 ? 0 : smooth(-0.02, 0.48, noise2(x / 95, z / 95, 3) + noise2(x / 31, z / 31, 8) * 0.5 + noise2(x / 720, z / 720, 71) * 0.75) * smooth(5, 9, y) * smooth(0.85, 0.6, slope));
+export const woods = (x, z, y, slope) => (y < 3.5 || y > 105 || slope > 1.05 ? 0 : smooth(-0.10, 0.34, noise2(x / 120, z / 120, 3) + noise2(x / 37, z / 37, 8) * 0.45 + noise2(x / 720, z / 720, 71) * 0.6) * smooth(3.5, 7, y) * smooth(105, 50, y) * smooth(1.05, 0.75, slope));
 
 // Places that have to stay free: buildings, lanes, fields
 function kept(homes) {
@@ -53,6 +53,15 @@ function broad(level) { // bent by the wind, 8 m high
 function bush(level) { const s = sheet(); [[0, 0.5, 0, 1.15, 0.8], [0.9, 0.35, 0.5, 0.8, 0.6], [-0.6, 0.3, 0.7, 0.75, 0.5]].slice(0, level ? 1 : 3).forEach((b, i) => ball(s, b, level ? 1 : 3, i * 5.1 + 2, [0.040, 0.052, 0.020], [0.155, 0.175, 0.052])); return s.done(); }
 function tuft() { const s = sheet(), rnd = seeded(17); for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = rnd() * 0.32, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.45 + rnd() * 0.5, o = 0.18 + rnd() * 0.3, w = 0.022, c = Math.cos(a), d = Math.sin(a), low = [0.10, 0.105, 0.045, 0], mid = [0.24, 0.23, 0.11, 0], top = [0.44, 0.39, 0.22, 0], n = [c * 0.4, 1, d * 0.4], A = [x - d * w, -0.05, z + c * w], B = [x + d * w, -0.05, z - c * w], M = [x + c * o * 0.4 - d * w * 0.7, h * 0.65, z + d * o * 0.4 + c * w * 0.7], N = [x + c * o * 0.4 + d * w * 0.7, h * 0.65, z + d * o * 0.4 - c * w * 0.7], T = [x + c * o, h, z + d * o]; s.tri(A, B, M, n, n, n, low, low, mid); s.tri(B, N, M, n, n, n, low, mid, mid); s.tri(M, N, T, n, n, n, mid, mid, top); } return s.done(); }
 
+// Pillars of old lava, as they stand out of a cliff: six-sided, packed close, each broken off at a height of its own. The top is at 0, the front looks to -z
+function pillars(seed, level) {
+  const pos = [], rnd = seeded(seed), n = 6; for (let row = 0; row < (level ? 1 : 2); row++) for (let k = 0; k < 5; k++) {
+    const w = 0.5 + rnd() * 0.3, x = (k - 2 + (row ? 0.5 : 0)) * 1.1 + (rnd() - 0.5) * 0.35, z = row * 1.0 - 0.3 + (rnd() - 0.5) * 0.9 + Math.abs(k - 2) * 0.3, top = -(rnd() ** 1.5) * (row ? 1.2 : 4.2), lean = (rnd() - 0.5) * 0.3, at = (q, y, r) => { const a = (q / n) * 6.2832 + 0.3 + seed; return [x + Math.cos(a) * w * r + lean * y * 0.1, y, z + Math.sin(a) * w * r]; };
+    for (let q = 0; q < n; q++) { const A = at(q, -10, 1.04), B = at(q + 1, -10, 1.04), C = at(q, top - 0.12, 1), D = at(q + 1, top - 0.12, 1), c = at(q, top, 0.82), d = at(q + 1, top, 0.82), T = [x + lean * top * 0.1, top + 0.05, z]; pos.push(...A, ...C, ...B, ...B, ...C, ...D, ...c, ...T, ...d); if (!level) pos.push(...C, ...c, ...D, ...D, ...c, ...d); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+}
+
 function leaves(throughWater) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.5, side: THREE.DoubleSide })), was = mat.onBeforeCompile;
   mat.onBeforeCompile = (s, r) => {
@@ -76,22 +85,25 @@ function tiled(group, shapes, mat, list, size, until) {
 }
 
 export function createPlants(terrain, { throughWater, boulder, rockMaterial }) {
-  const group = new THREE.Group(), stones = new THREE.Group(), mat = leaves(throughWater), A = [0, 1, 2].map(conifer), B = [0, 1, 2].map(broad), C = [0, 1].map(bush), D = [tuft()], rocks = [13, 59, 101].map((k) => [5, 2, 1].map((d) => boulder(k * 67, d))); group.userData.sets = []; stones.userData.sets = [];
+  const group = new THREE.Group(), stones = new THREE.Group(), mat = leaves(throughWater), A = [0, 1, 2].map(conifer), B = [0, 1, 2].map(broad), C = [0, 1].map(bush), D = [tuft()], rocks = [13, 59, 101].map((k) => [5, 2, 1].map((d) => boulder(k * 67, d))), crags = [31, 77].map((k) => [0, 1].map((d) => pillars(k, d))); group.userData.sets = []; stones.userData.sets = [];
   const clear = (g) => { for (const o of g.children) o.dispose(); g.clear(); g.userData.sets.length = 0; };
   const fill = () => {
-    clear(group); clear(stones); const rnd = seeded(777), busy = kept(terrain.homes), firs = [], leafy = [], low = [], grass = [], lie = rocks.map(() => []), most = 9000 * Math.max(1, WORLD.wide); let sum = 0;
-    walk(terrain, (x, z, y, s) => { if (y > 5) sum += woods(x, z, y, s); }); const thick = Math.min(0.6, most / Math.max(1, sum));
+    clear(group); clear(stones); const rnd = seeded(777), busy = kept(terrain.homes), firs = [], leafy = [], low = [], grass = [], lie = rocks.map(() => []), stand = crags.map(() => []), most = 15000 * Math.max(1, WORLD.wide); let sum = 0;
+    const { index, m, sand } = terrain.fine, step = terrain.size / PARTS, sandAt = (x, z) => { const i = (x + WORLD.half) / step, j = (z + WORLD.half) / step, w = BLOCK * PARTS, t = index[Math.floor(j / w) * m + Math.floor(i / w)]; return t < 0 ? 0 : sand[t * SIDE * SIDE + Math.round(j % w) * SIDE + Math.round(i % w)] / 255; };
+    walk(terrain, (x, z, y, s) => { if (y > 3.5) sum += woods(x, z, y, s); }); const thick = Math.min(0.72, most / Math.max(1, sum));
     walk(terrain, (X, Z, y, s, up) => {
-      const x = X + (rnd() - 0.5) * 4.8, z = Z + (rnd() - 0.5) * 4.8, roll = rnd(), wood = y > 5 ? woods(x, z, y, s) : 0, H = () => terrain.heightAt(x, z), tint = (v, a, b) => [v * (1 + (rnd() - 0.5) * a), v, v * (1 + (rnd() - 0.5) * b)];
-      if (roll < wood * thick && !busy(x, z, 2)) { const leafs = noise2(x / 210, z / 210, 77) + (14 - y) * 0.02 + (rnd() - 0.5) * 0.5 > 0.12, big = (0.42 + rnd() ** 2 * 0.6) * (1 - y / 260) * (0.7 + 0.3 * wood), q = { x, z, y: H() - 0.2, s: big * (leafs ? 1.15 : 1), a: leafs ? noise2(x / 300, z / 300, 5) * 1.5 + (rnd() - 0.5) * 1.6 : rnd() * 6.283, ax: (rnd() - 0.5) * 0.1, az: (rnd() - 0.5) * 0.1, w: 0.85 + rnd() * 0.35, h: 0.85 + rnd() * 0.4, c: tint(0.75 + rnd() * 0.55, 0.45, 0.3) }; (leafs ? leafy : firs).push(q); return; }
+      const x = X + (rnd() - 0.5) * 4.8, z = Z + (rnd() - 0.5) * 4.8, roll = rnd(), wood = y > 3.5 ? woods(x, z, y, s) : 0, H = () => terrain.heightAt(x, z), tint = (v, a, b) => [v * (1 + (rnd() - 0.5) * a), v, v * (1 + (rnd() - 0.5) * b)];
+      if (roll < wood * thick && !busy(x, z, 2)) { const leafs = noise2(x / 210, z / 210, 77) + (14 - y) * 0.02 + (rnd() - 0.5) * 0.5 > 0.12, big = (0.30 + rnd() ** 1.6 * 0.85) * (1 - y / 190) * (0.7 + 0.3 * wood), q = { x, z, y: H() - 0.2, s: big * (leafs ? 1.15 : 1), a: leafs ? noise2(x / 300, z / 300, 5) * 1.5 + (rnd() - 0.5) * 1.6 : rnd() * 6.283, ax: (rnd() - 0.5) * 0.1, az: (rnd() - 0.5) * 0.1, w: 0.85 + rnd() * 0.35, h: 0.85 + rnd() * 0.4, c: tint(0.75 + rnd() * 0.55, 0.45, 0.3) }; (leafs ? leafy : firs).push(q); return; }
+      // Cliffs: pillars of rock that stand out of the face
+      if (s > 1.05 && y > 3.5 && roll < 0.6) { const e = 2.5, gx = terrain.heightAt(x + e, z) - terrain.heightAt(x - e, z), gz = terrain.heightAt(x, z + e) - terrain.heightAt(x, z - e), l = Math.hypot(gx, gz) || 1, size = 0.75 + rnd() * 0.6, top = terrain.heightAt(x + (gx / l) * 2.2, z + (gz / l) * 2.2); if (l / (2 * e) > 1.05 && terrain.heightAt(x + (gx / l) * 17, z + (gz / l) * 17) - terrain.heightAt(x + (gx / l) * 9, z + (gz / l) * 9) < 6.4 && !busy(x, z, 3)) { stand[Math.floor(rnd() * stand.length)].push({ x, z, y: top + 0.25 + rnd() * 0.5, s: size, h: 0.8 + rnd() * 0.5, a: Math.atan2(gx, gz) + (rnd() - 0.5) * 0.35, c: [0, 0, 0].fill(0.40 + rnd() * 0.2) }); return; } }
       // Gorse: at the edge of woods and in the lee of slopes
-      const edge = y > 3.5 && s < 1.1 ? smooth(0.05, 0.5, noise2(x / 47, z / 47, 21) + 0.5 * noise2(x / 13, z / 13, 33) + 0.3 * wood) : 0; if (roll > 1 - edge * 0.16 && !busy(x, z, 1)) { low.push({ x, z, y: H() - 0.1, s: 0.55 + rnd() ** 2 * 1.1, a: rnd() * 6.283, h: 0.7 + rnd() * 0.5, c: tint(0.75 + rnd() * 0.6, 0.5, 0.4) }); return; }
-      const dune = smooth(2.6, 3.6, y) * smooth(7, 4.5, y) * smooth(0.5, 0.2, s); if (roll > 0.80 - dune * 0.5 && roll < 0.84 + (y > 3.5 ? 0.05 : 0) && y > 2.7 && s < 0.75 && !busy(x, z, 0)) { for (let k = 0; k < 2; k++) { const a = x + (rnd() - 0.5) * 2.5, b = z + (rnd() - 0.5) * 2.5; grass.push({ x: a, z: b, y: terrain.heightAt(a, b), s: 0.7 + rnd() * 0.6, a: rnd() * 6.283, c: tint(0.7 + rnd() * 0.5, 0.3, 0.3) }); } return; }
+      const edge = y > 3.5 && s < 1.1 ? smooth(0.05, 0.5, noise2(x / 47, z / 47, 21) + 0.5 * noise2(x / 13, z / 13, 33) + 0.5 * wood) : 0; if (roll > 1 - edge * 0.20 - (wood > 0.3 ? 0.06 : 0) && !busy(x, z, 1)) { low.push({ x, z, y: H() - 0.1, s: 0.55 + rnd() ** 2 * 1.1, a: rnd() * 6.283, h: 0.7 + rnd() * 0.5, c: tint(0.75 + rnd() * 0.6, 0.5, 0.4) }); return; }
+      const dune = smooth(2.6, 3.6, y) * smooth(7, 4.5, y) * smooth(0.5, 0.2, s); if (roll > 0.80 - dune * 0.45 && roll < 0.80 + (y > 3.2 ? 0.16 : 0.04) && y > 2.7 && s < 0.75 && !busy(x, z, 0)) { for (let k = 0; k < 2; k++) { const a = x + (rnd() - 0.5) * 2.5, b = z + (rnd() - 0.5) * 2.5; grass.push({ x: a, z: b, y: terrain.heightAt(a, b), s: 0.7 + rnd() * 0.6, a: rnd() * 6.283, c: tint(0.7 + rnd() * 0.5, 0.3, 0.3) }); } return; }
       // Stones
-      const foot = s < 0.75 && up > 0.72 ? 0.30 : 0, shore = y < 2.4 && s > 0.3 ? 0.34 * smooth(0.3, 0.6, s) : 0, out = 0, lone = 0.005 * smooth(-0.2, 0.5, noise2(x / 60, z / 60, 41)), stack = y < -0.8 && y > -3 && up > 0.7 ? 0.02 : 0, t = rnd();
+      const foot = s < 0.95 && up > 0.85 ? 0.42 : s < 0.8 && up > 0.68 ? 0.12 : 0, soft = sandAt(X, Z), shore = y < 2.6 && y > -1.6 ? (1 - soft) * (0.10 + 0.25 * smooth(0.12, 0.5, s)) : 0, out = 0, lone = 0.005 * smooth(-0.2, 0.5, noise2(x / 60, z / 60, 41)), stack = y < -0.8 && y > -3 && up > 0.7 ? 0.02 : 0, t = rnd();
       if (t < foot + shore + out + lone + stack && !busy(x, z, 1.5)) { const tall = t < stack, size = tall ? 2.6 + rnd() * 2.6 : out && !foot ? 1.4 + rnd() ** 2 * 3 : 0.35 + rnd() ** 3 * (foot || shore ? 2.9 : 1.3); lie[Math.floor(rnd() * lie.length)].push({ x, z, y: H() + size * (tall ? 0.5 : 0.05), s: size, a: rnd() * 6.283, ax: tall ? (rnd() - 0.5) * 0.3 : rnd() * 6, az: tall ? (rnd() - 0.5) * 0.3 : rnd() * 6, h: tall ? 1.7 + rnd() * 0.9 : 0.6 + rnd() * 0.5, c: [0.7 + rnd() * 0.55, 1, 1].map((v, i, l) => l[0]) }); }
     });
-    tiled(group, A, mat, firs, 320, [170, 900, 9000]); tiled(group, B, mat, leafy, 320, [170, 900, 9000]); tiled(group, C, mat, low, 240, [150, 900]); tiled(group, D, mat, grass, 120, [170]); rocks.forEach((g, i) => tiled(stones, g, rockMaterial, lie[i], 260, [140, 600, 2600])); group.userData.many = { firs: firs.length, leafy: leafy.length, low: low.length, grass: grass.length, stones: lie.reduce((a, b) => a + b.length, 0) };
+    tiled(group, A, mat, firs, 240, [110, 480, 9000]); tiled(group, B, mat, leafy, 240, [90, 420, 9000]); tiled(group, C, mat, low, 200, [90, 800]); tiled(group, D, mat, grass, 120, [170]); rocks.forEach((g, i) => tiled(stones, g, rockMaterial, lie[i], 220, [110, 420, 1800])); crags.forEach((g, i) => tiled(stones, g, rockMaterial, stand[i], 220, [420, 2600])); group.userData.many = { firs: firs.length, leafy: leafy.length, low: low.length, grass: grass.length, stones: lie.reduce((a, b) => a + b.length, 0), pillars: stand.reduce((a, b) => a + b.length, 0) };
   };
   const show = (under, camera, quality = 'high') => {
     group.visible = !under; if (!camera) return; const reach = { high: 1, medium: 0.7, low: 0.45 }[quality] ?? 1;

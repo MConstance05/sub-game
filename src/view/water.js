@@ -490,7 +490,9 @@ export function createOcean() {
         // The shore: over a shallow bottom the water is clear and green, and runs out on the beach in lines of foam
         float thin = 0.0; if (uGroundAt.w > 0.5 && dist < 3200.0) { float bed = groundFlat(p); if (bed > -18.0) {
           float deepW = max(vW.y * 0.6 - bed, 0.0), s1 = texture2D(uNoise, p / 53.0 + uTime * 0.003).r, s2 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 17.0 - uTime * 0.008).g, s3 = texture2D(uNoise, p / 4.3 + vec2(uTime * 0.02, -uTime * 0.015)).r, fade = smoothstep(3200.0, 1800.0, dist), lay = exp(-deepW * 0.17);
-          col = mix(col, mix(mix(vec3(0.020, 0.21, 0.26), vec3(0.15, 0.47, 0.45), lay) * uAir, sky, clamp(fres * 0.85, 0.0, 1.0)), lay * 0.85 * fade); thin = exp(-deepW * 0.75) * fade * (1.0 - 0.8 * clamp(fres * 1.6, 0.0, 1.0));
+          // Sand below shows green, rock and weed dark, in patches with banks between them
+          float weed = smoothstep(0.47, 0.57, texture2D(uNoise, p / 173.0 + 0.3).g * 0.45 + s1 * 0.33 + texture2D(uNoise, p / 23.0).b * 0.22) * smoothstep(0.5, 2.2, deepW) * smoothstep(17.0, 9.0, deepW), bank = texture2D(uNoise, mat2(0.9, 0.44, -0.44, 0.9) * p / 97.0).b;
+          col = mix(col, mix(mix(mix(vec3(0.014, 0.19, 0.25), vec3(0.13, 0.50, 0.46), clamp(lay * (0.75 + 0.6 * bank), 0.0, 1.0)), vec3(0.014, 0.060, 0.062), weed * 0.82) * uAir, sky, clamp(fres * 0.85, 0.0, 1.0)), lay * 0.85 * fade); thin = exp(-deepW * 0.75) * fade * (1.0 - 0.8 * clamp(fres * 1.6, 0.0, 1.0));
           float run = deepW * 0.30 + uTime * 0.085 + s1 * 1.9, line = fract(run), roll = smoothstep(0.0, 0.05, line) * exp(-line * 5.5) * smoothstep(4.6, 1.2, deepW), web = s2 * 0.55 + s3 * 0.45, lip = smoothstep(0.55, 0.05, deepW + (s2 - 0.5) * 0.5);
           float froth = max(roll * smoothstep(0.34, 0.60, web + roll * 0.25), lip * smoothstep(0.30, 0.55, web + 0.12)) * smoothstep(0.0, 0.05, deepW); surf = max(surf, froth * 0.9 * fade); } }
         // Whitecaps, only on the highest crests

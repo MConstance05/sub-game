@@ -89,20 +89,23 @@ function corners(step, edges) {
 }
 function cut(o, edges) {
   const u = o.userData, key = u.step + edges.map((e) => Math.max(e, u.step)).join(''); if (u.cut === key) return; u.cut = key; let g = u.cuts.get(key);
-  if (!g) { g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'aLand']) g.setAttribute(k, u.first.attributes[k]); g.setIndex(corners(u.step, edges)); g.boundingBox = u.first.boundingBox; g.boundingSphere = u.first.boundingSphere; u.cuts.set(key, g); }
+  if (!g) { g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'aLand', 'aShore']) g.setAttribute(k, u.first.attributes[k]); g.setIndex(corners(u.step, edges)); g.boundingBox = u.first.boundingBox; g.boundingSphere = u.first.boundingSphere; u.cuts.set(key, g); }
   o.geometry = g;
 }
-// A block of land on the fine net. aLand: how open a place lies (dark in hollows), how trodden it is round houses, shade of woods, how dry it is
+// A block of land on the fine net. aLand: how open a place lies (dark in hollows), how trodden it is round houses, shade of woods, how dry it is. aShore: how much
+// of it is sand, and how much broken stone has come down from a cliff above it
 function landBlock(terrain, heights, t, a, b, mat) {
   const across = ROW * WIDE, first = Math.floor(t / ROW) * WIDE * across + (t % ROW) * WIDE, H = (i, j) => heights[first + (j + 1) * across + i + 1], step = terrain.size / PARTS, x0 = a * BLOCK * terrain.size - WORLD.half, z0 = b * BLOCK * terrain.size - WORLD.half;
-  const pos = new Float32Array(SIDE * SIDE * 3), nor = new Int16Array(SIDE * SIDE * 4), land = new Uint8Array(SIDE * SIDE * 4), last = SIDE - 1, in_ = (v) => Math.min(last + 1, Math.max(-1, v)), near = terrain.homes.flatMap((h) => h.parts.filter((p) => PADS[p[0]] && p[1] > x0 - 30 && p[1] < x0 + 330 && p[2] > z0 - 30 && p[2] < z0 + 330));
+  const pos = new Float32Array(SIDE * SIDE * 3), nor = new Int16Array(SIDE * SIDE * 4), land = new Uint8Array(SIDE * SIDE * 4), shore = new Uint8Array(SIDE * SIDE * 4), grains = terrain.fine.sand, last = SIDE - 1, in_ = (v) => Math.min(last + 1, Math.max(-1, v)), near = terrain.homes.flatMap((h) => h.parts.filter((p) => PADS[p[0]] && p[1] > x0 - 30 && p[1] < x0 + 330 && p[2] > z0 - 30 && p[2] < z0 + 330));
   for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
     const k = j * SIDE + i, x = x0 + i * step, z = z0 + j * step, y = H(i, j), dx = H(i - 1, j) - H(i + 1, j), dz = H(i, j - 1) - H(i, j + 1), l = Math.hypot(dx, 2 * step, dz);
     pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; nor[k * 4] = (dx / l) * 32767; nor[k * 4 + 1] = ((2 * step) / l) * 32767; nor[k * 4 + 2] = (dz / l) * 32767;
+    const steep = l > 0 ? Math.hypot(dx, dz) / (2 * step) : 0; let fall = 0; if (y > 4 && steep > 0.28 && steep < 1.25) { const ux = -dx / (steep * 2 * step), uz = -dz / (steep * 2 * step), h = [6, 13, 21, 30].map((q) => terrain.heightAt(x + ux * q, z + uz * q)); for (let q = 0; q < 3; q++) fall = Math.max(fall, ((h[q + 1] - h[q]) / [7, 8, 9][q] - 0.95) * 2.2 * (1 - q * 0.22)); fall = Math.min(1, fall) * Math.min(1, (1.25 - steep) * 4); }
+    shore[k * 4] = grains[t * SIDE * SIDE + k]; shore[k * 4 + 1] = 255 * Math.max(0, fall);
     const round = (H(in_(i - 3), j) + H(in_(i + 3), j) + H(i, in_(j - 3)) + H(i, in_(j + 3))) / 4 - y; let trod = 0; for (const p of near) { const d = Math.hypot(p[1] - x, p[2] - z); trod = Math.max(trod, 1 - Math.max(0, d - PADS[p[0]][0] * 0.8) / 7); }
     land[k * 4] = 255 * Math.min(1, Math.max(0.25, 0.85 - round * 0.13)); land[k * 4 + 1] = 255 * Math.max(0, trod); land[k * 4 + 2] = 255 * woods(x, z, y, Math.hypot(dx, dz) / (2 * step)) * (1 - trod); land[k * 4 + 3] = 255 * Math.min(1, Math.max(0, 0.5 + 0.75 * noise2(x / 760, z / 760, 61) + 0.2 * noise2(x / 140, z / 140, 67)));
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aLand', new THREE.BufferAttribute(land, 4, true)); g.setIndex(corners(1, [4, 4, 4, 4])); g.computeBoundingBox(); g.computeBoundingSphere();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aLand', new THREE.BufferAttribute(land, 4, true)); g.setAttribute('aShore', new THREE.BufferAttribute(shore, 4, true)); g.setIndex(corners(1, [4, 4, 4, 4])); g.computeBoundingBox(); g.computeBoundingSphere();
   // How far the ground moves when only every second or fourth place is drawn: what nine in ten of them stay under
   const off = [2, 4].map((q) => { const all = []; for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { if (i % q === 0 && j % q === 0) continue; const p = Math.min(last - q, i - (i % q)), r = Math.min(last - q, j - (j % q)), u = (i - p) / q, v = (j - r) / q; all.push(Math.abs(H(i, j) - (u + v < 1 ? H(p, r) + (H(p + q, r) - H(p, r)) * u + (H(p, r + q) - H(p, r)) * v : H(p + q, r + q) + (H(p, r + q) - H(p + q, r + q)) * (1 - u) + (H(p + q, r) - H(p + q, r + q)) * (1 - v)))); } return all.sort((x, y) => x - y)[Math.floor(all.length * 0.96)]; });
   const o = new THREE.Mesh(g, mat); o.userData = { first: g, off, step: 1, cut: '', cuts: new Map() }; return o;
@@ -120,20 +123,28 @@ const LAND = /* glsl */ `
           float line1 = exp(-pow(abs((tide - 1.55) / 0.13), 2.0)), line2 = exp(-pow(abs((tide - 2.15) / 0.10), 2.0)) * 0.6; sand = mix(sand, vec3(0.085, 0.075, 0.045), (line1 + line2) * smoothstep(0.50, 0.66, m5 * 0.5 + n5 * 0.3 + s1.r * 0.3) * 0.8); // what the last tides left
           float wet = smoothstep(1.15, 0.35, tide); sand *= mix(vec3(1.0), vec3(0.56, 0.54, 0.53), wet);
           // Turf
-          float tuft = s2.r * 0.55 + s1.r * 0.45, lush = clamp(0.62 - dryness * 0.75 + (1.0 - open2) * 0.9 + (n2 - 0.5) * 0.9 + (n3 - 0.5) * 0.5, 0.0, 1.0);
-          vec3 green = mix(vec3(0.085, 0.125, 0.038), vec3(0.150, 0.195, 0.062), n5 * 0.5 + tuft * 0.5), straw = mix(vec3(0.255, 0.215, 0.110), vec3(0.375, 0.320, 0.175), n5 * 0.5 + tuft * 0.5);
+          float tuft = s2.r * 0.55 + s1.r * 0.45, lush = clamp(0.80 - dryness * 0.72 + (1.0 - open2) * 0.9 + (n2 - 0.5) * 0.9 + (n3 - 0.5) * 0.5, 0.0, 1.0);
+          vec3 green = mix(vec3(0.072, 0.120, 0.026), vec3(0.165, 0.232, 0.052), n5 * 0.5 + tuft * 0.5), straw = mix(vec3(0.195, 0.190, 0.072), vec3(0.315, 0.290, 0.125), n5 * 0.5 + tuft * 0.5);
           vec3 turf = mix(straw, green, smoothstep(0.18, 0.72, lush + (tuft - 0.5) * 0.35));
-          float heath = smoothstep(0.52, 0.64, n1 * 0.35 + m2 * 0.35 + n3 * 0.3 + dryness * 0.10 - 0.03) * smoothstep(9.0, 22.0, wp.y); turf = mix(turf, mix(vec3(0.085, 0.070, 0.045), vec3(0.190, 0.135, 0.110), n5 * 0.6 + tuft * 0.4), heath * 0.8);
+          float heath = smoothstep(0.50, 0.60, n1 * 0.25 + m2 * 0.35 + n3 * 0.4 + dryness * 0.08 - 0.03 + 0.10 * smoothstep(40.0, 110.0, wp.y)) * smoothstep(12.0, 34.0, wp.y); turf = mix(turf, mix(vec3(0.085, 0.070, 0.045), vec3(0.190, 0.135, 0.110), n5 * 0.6 + tuft * 0.4), heath * 0.8);
           turf = mix(turf, vec3(0.055, 0.060, 0.028) * (0.7 + 0.6 * n5), wood * 0.75); turf *= mix(0.72, 1.12, tuft);
           vec3 soil = mix(vec3(0.20, 0.165, 0.115), vec3(0.36, 0.31, 0.225), n5 * 0.6 + s1.r * 0.4); turf = mix(turf, soil, smoothstep(0.35, 0.75, trod * 0.9 + (n5 - 0.5) * 0.9 + (n3 - 0.5) * 0.4) * 0.75);
+          float scree = smoothstep(0.30, 0.62, vShore.y + (n3 - 0.5) * 0.7 + (n5 - 0.5) * 0.5 + (s2.r - 0.5) * 0.3); vec3 chips = mix(vec3(0.145, 0.130, 0.120), vec3(0.370, 0.335, 0.300), fract(s2.g * 9.1) * 0.6 + fract(s1.g * 7.3) * 0.4) * mix(0.6, 1.12, min(s2.r, s1.r) + 0.25);
           // Rock. Ledges lie almost level through the whole island
           float beds = wp.y * 0.55 + (n2 - 0.5) * 7.0 + (wp.x + wp.z) * 0.035, ledge = mix(1.0, smoothstep(0.0, 0.22, fract(beds)) * smoothstep(1.0, 0.72, fract(beds)), smoothstep(0.38, 0.62, n3 * 0.5 + m2 * 0.5) * 0.85), layer = fract(sin(floor(beds) * 12.9898) * 43758.5453);
           vec3 stone = mix(vec3(0.135, 0.128, 0.118), vec3(0.405, 0.375, 0.325), clamp(r2.r * 0.75 + r1.r * 0.65 - 0.22 + (layer - 0.5) * 0.22 + (n4 - 0.5) * 0.3, 0.0, 1.0)); stone = mix(stone, stone * vec3(1.18, 0.92, 0.72), smoothstep(0.48, 0.70, m2) * 0.55);
           stone *= mix(0.40, 1.06, open) * mix(0.72, 1.04, ledge) * mix(0.75, 1.08, crack); stone *= 1.0 - 0.28 * smoothstep(0.52, 0.72, mix(texture2D(uNoise, wp.xy * vec2(1.0, 0.09) / 15.0).r, texture2D(uNoise, wp.zy * vec2(1.0, 0.09) / 15.0).r, side)) * smoothstep(0.85, 0.55, wn.y); // what has run down it
+          // Lava that has cracked into pillars as it cooled, where it stands steep
+          float face_ = smoothstep(0.82, 0.62, wn.y), along = mix(wp.x, wp.z, side), pil = along / 2.1 + texture2D(uNoise, wp.zx / 37.0).r * 5.0 + texture2D(uNoise, vec2(along, wp.y * 0.3) / 19.0).g * 0.8, pw = fwidth(pil), pf = fract(pil), pid = fract(sin(floor(pil) * 78.233) * 43758.5453), sharp = face_ * smoothstep(0.45, 0.12, pw);
+          float joint = smoothstep(0.0, 0.16, pf) * smoothstep(1.0, 0.84, pf), brk = smoothstep(0.03, 0.10, abs(fract(wp.y / 3.4 + pid * 5.0 + 0.15 * r1.r) - 0.5)); stone *= mix(1.0, mix(0.34, 1.0, joint) * mix(0.62, 1.0, brk) * (0.74 + 0.5 * pid), sharp * (0.55 + 0.45 * smoothstep(0.40, 0.55, n3 * 0.5 + m2 * 0.5)));
+          stone *= mix(1.0, 0.70 + 0.62 * texture2D(uNoise, vec2(along / 26.0, wp.y / 210.0)).r, face_); rockG += mix(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), side) * (pf - 0.5) * 1.1 * sharp;
           stone = mix(stone, mix(vec3(0.30, 0.285, 0.10), vec3(0.42, 0.42, 0.36), n5), smoothstep(0.60, 0.74, m5 * 0.5 + r1.r * 0.35 + n3 * 0.2) * smoothstep(3.0, 7.0, wp.y) * 0.45); // lichen
-          float splash = wp.y + (n3 - 0.5) * 2.2; stone *= mix(vec3(0.34, 0.35, 0.34), vec3(1.0), smoothstep(0.7, 3.4, splash)); stone = mix(stone, mix(vec3(0.035, 0.040, 0.018), vec3(0.085, 0.085, 0.030), m5), 0.8 * smoothstep(1.3, 0.1, splash)); // dark where spray reaches, and weed at the water
-          float steepL = wn.y + rag * 0.55 + (rh - 0.52) * 0.14, rocky = smoothstep(0.83, 0.74, steepL), low = smoothstep(2.5, 3.7, wp.y + (n2 - 0.5) * 2.0 + (n3 - 0.5) * 1.6 + (n5 - 0.5) * 0.9);
+          float splash = wp.y + (n3 - 0.5) * 2.2; stone = mix(stone, stone * 0.5 + vec3(0.20, 0.135, 0.025), smoothstep(0.50, 0.66, n5 * 0.6 + r1.r * 0.4) * smoothstep(1.9, 2.7, splash) * smoothstep(5.6, 3.4, splash) * 0.55); stone *= mix(vec3(0.34, 0.35, 0.34), vec3(1.0), smoothstep(0.7, 2.6, splash)); stone = mix(stone, mix(vec3(0.035, 0.040, 0.018), vec3(0.085, 0.085, 0.030), m5), 0.8 * smoothstep(1.3, 0.1, splash)); // dark where spray reaches, and weed at the water
+          float beach = smoothstep(0.35, 0.65, vShore.x + (n3 - 0.5) * 0.5 + (n5 - 0.5) * 0.3), steepL = wn.y + rag * 0.42 + (rh - 0.52) * 0.14, rocky = smoothstep(0.775, 0.70, steepL), edge_ = wp.y + (n2 - 0.5) * 1.4 + (n3 - 0.5) * 1.4 + (n5 - 0.5) * 0.9 + (r1.r - 0.5) * 1.0, low = mix(smoothstep(1.9, 2.5, edge_), smoothstep(2.5, 3.5, edge_), beach);
           rocky = max(rocky, smoothstep(0.66, 0.74, m2 * 0.5 + n1 * 0.2 + rh * 0.4) * smoothstep(6.0, 14.0, wp.y) * 0.9); // and bare places in the turf
+          // Off the beaches the sea has laid the rock bare, with shingle thrown up in its hollows and turf down to the edge
+          float shelf = (1.0 - beach) * (1.0 - low); rocky = max(rocky, shelf * (1.0 - 0.9 * smoothstep(0.52, 0.66, n3 * 0.45 + n2 * 0.25 + (1.0 - rh) * 0.35) * smoothstep(0.90, 0.97, wn.y) * smoothstep(0.5, 1.1, wp.y)));
+          sand = mix(mix(chips, chips * 0.5, wet), sand, beach); turf = mix(turf, chips, scree * (1.0 - 0.35 * lush));
           vec3 land = mix(sand, turf, low); landG = mix(vec3(s1.a - 0.5, 0.0, s1.b - 0.5) * (0.30 + 0.6 * shingle) + vec3(s2.a - 0.5, 0.0, s2.b - 0.5) * (0.25 + 0.7 * shingle), vec3(s2.a - 0.5, 0.0, s2.b - 0.5) * 0.9 + vec3(s1.a - 0.5, 0.0, s1.b - 0.5) * 0.5, low);
           land = mix(land, stone, rocky); landG = mix(landG, rockG * 1.25, rocky) * smoothstep(900.0, 60.0, away); wetLand = max(wet * (1.0 - low) * (1.0 - shingle * 0.5) * 0.75, rocky * smoothstep(1.6, 0.3, splash) * 0.6) * step(0.0, wp.y) * (1.0 - smoothstep(0.1, 0.9, rocky) * 0.3);
           land *= mix(0.52, 1.0, smoothstep(0.30, 0.95, open2)) ;
@@ -148,13 +159,13 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
   const floorMaterial = (close) => { const mat = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 }); if (close) mat.defines.CLOSE = 1;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; varying vec4 vLand; attribute vec4 aLand;' + (close ? '\nvarying float vNet; varying vec2 vRel; uniform vec4 uPatchA, uPatchB; uniform sampler2D uNoise;' + GROUND_GLSL + RELIEF_GLSL : ''))
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; varying vec4 vLand; varying vec2 vShore; attribute vec4 aLand, aShore;' + (close ? '\nvarying float vNet; varying vec2 vRel; uniform vec4 uPatchA, uPatchB; uniform sampler2D uNoise;' + GROUND_GLSL + RELIEF_GLSL : ''))
       .replace('#include <beginnormal_vertex>', close ? /* glsl */ `vNet = position.y; vec4 P = position.y > 0.5 ? uPatchB : uPatchA; vec2 at = P.xy + position.xz * P.z; vec3 g = groundSmooth(at); float flat_ = groundFlat(at), steepV = smoothstep(0.22, 0.75, length(g.yz));
         vec2 e = abs(at - uPatchB.xy) / uPatchB.w; float own = smoothstep(0.96, 0.84, max(e.x, e.y)) * smoothstep(-3.0, -8.0, flat_), lod = log2(mix(uPatchA.z, uPatchB.z, P.z == uPatchB.z ? 1.0 : smoothstep(0.6, 0.97, max(abs(at.x - P.x), abs(at.y - P.y)) / P.w))), h0 = relief(at, steepV, lod); vRel = (vec2(relief(at + vec2(1.0, 0.0), steepV, lod), relief(at + vec2(0.0, 1.0), steepV, lod)) - h0) * own; g.yz += vRel;
         vec3 lies = vec3(at.x, mix(flat_, g.x + h0, own), at.y), objectNormal = normalize(vec3(-g.y, 1.0, -g.z));` : '#include <beginnormal_vertex>')
-      .replace('#include <begin_vertex>', close ? 'vec3 transformed = lies; vSeaPos = lies; vSeaN = objectNormal; vLand = vec4(0.85, 0.0, 0.0, 0.5);' : '#include <begin_vertex>\nvSeaPos = position; vSeaN = normal; vLand = aLand;');
+      .replace('#include <begin_vertex>', close ? 'vec3 transformed = lies; vSeaPos = lies; vSeaN = objectNormal; vLand = vec4(0.85, 0.0, 0.0, 0.5); vShore = vec2(0.5, 0.0);' : '#include <begin_vertex>\nvSeaPos = position; vSeaN = normal; vLand = aLand; vShore = aShore.xy;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; varying vec4 vLand; uniform vec4 uPatchA, uPatchB; uniform sampler2D uNormals, uNoise;' + (close ? 'varying float vNet; varying vec2 vRel;' + GROUND_GLSL + RELIEF_GLSL : '') + ' uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL + SHADE_GLSL + SEA_SUN_GLSL + STONE_GLSL)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSeaPos; varying vec3 vSeaN; varying vec4 vLand; varying vec2 vShore; uniform vec4 uPatchA, uPatchB; uniform sampler2D uNormals, uNoise;' + (close ? 'varying float vNet; varying vec2 vRel;' + GROUND_GLSL + RELIEF_GLSL : '') + ' uniform float uTime, uUnder; uniform vec3 uSun, uFog, uGlow, uSunAt;' + MURK + NEAR_GLSL + SHADE_GLSL + SEA_SUN_GLSL + STONE_GLSL)
       .replace('#include <clipping_planes_fragment>', (close ? 'if (vSeaPos.y > -1.0) discard; { vec2 o = abs(vSeaPos.xz - uPatchA.xy); if (vNet > 0.5 && max(o.x, o.y) < uPatchA.w - 2.5) discard; }\n' : 'if (uPatchB.w > 0.0 && vSeaPos.y < -2.0) { vec2 o = abs(vSeaPos.xz - uPatchB.xy); if (max(o.x, o.y) < uPatchB.w * 0.985) discard; }\n') + 'if (uUnder > 0.5 && seen(vSeaPos) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vSeaPos, uFog), 1.0); return; } // lost in the dark: most of the floor, so skip the work')
       .replace('#include <color_fragment>', /* glsl */ `
         vec3 wp = vSeaPos; vec3 wn = normalize(vSeaN);${close ? ' { float k = smoothstep(0.94, 0.86, wn.y); if (k > 0.0) { vec2 g = groundSmooth(wp.xz).yz + vRel; wn = normalize(mix(wn, normalize(vec3(-g.x, 1.0, -g.y)), k)); } } // on a cliff the corners of the net are far apart, and their triangles would show' : ''} pushed = -wn * mix(0.5, 9.0, smoothstep(0.98, 0.70, wn.y)); // a slope would lie in the shadow of its own flat triangles, so it asks a little way out
@@ -198,7 +209,7 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
       if (i < m && j < m) { const a = j * w + i; idx.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); }
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aLand', none4(w * w)); g.setIndex(idx); g.computeBoundingBox(); g.computeBoundingSphere();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aLand', none4(w * w)); g.setAttribute('aShore', none4(w * w)); g.setIndex(idx); g.computeBoundingBox(); g.computeBoundingSphere();
     ground.add(new THREE.Mesh(g, mat));
   };
   let lands = [], across = 0;
@@ -306,7 +317,7 @@ function rockMaterial() {
       float sandy = max(smoothstep(0.55, 0.95, wn.y + (0.5 - r1.r) * 0.7) * 0.7, smoothstep(0.55, 0.0, vUp + (r1.r - 0.5) * 0.9)); diffuseColor.rgb = mix(crust, bottom * 0.9, sandy) * mix(0.55, 1.0, smoothstep(-0.2, 1.6, vUp)); G = (G + g2 * 0.7) * (1.0 - sandy * 0.75);
       if (wp.y > -3.0) { float dry = smoothstep(-3.0, 0.0, wp.y), k = clamp(r2.r * 0.75 + r1.r * 0.65 - 0.20 + (own - 0.9) * 0.3, 0.0, 1.0); vec3 bare = mix(vec3(0.135, 0.128, 0.118), vec3(0.405, 0.375, 0.325), k) * mix(0.45, 1.06, r1.g * mix(0.6, 1.0, r2.g)); bare = mix(bare, mix(vec3(0.30, 0.285, 0.10), vec3(0.42, 0.42, 0.36), n5), smoothstep(0.50, 0.66, n5 * 0.5 + r1.r * 0.4) * smoothstep(3.0, 6.0, wp.y) * 0.4);
         float splash = wp.y + (n3 - 0.5) * 2.2; bare *= mix(vec3(0.34, 0.35, 0.34), vec3(1.0), smoothstep(0.7, 3.4, splash)); bare = mix(bare, mix(vec3(0.035, 0.040, 0.018), vec3(0.085, 0.085, 0.030), n5), 0.8 * smoothstep(1.3, 0.1, splash)); float moss = smoothstep(0.62, 0.92, wn.y + (0.5 - r1.r) * 0.6) * smoothstep(4.0, 7.0, wp.y); bare = mix(bare, vec3(0.105, 0.125, 0.045) * (0.7 + 0.6 * n5), moss * 0.7);
-        diffuseColor.rgb = mix(diffuseColor.rgb, bare * mix(0.45, 1.0, smoothstep(-0.3, 0.9, vUp)), dry); }`)
+        if (own < 0.64) bare *= mix(0.50, 0.95, smoothstep(0.40, 0.60, own)) * mix(1.0, 0.72, smoothstep(0.8, 0.3, wn.y)); /* pillars in a cliff lie in the shade of their neighbours */ diffuseColor.rgb = mix(diffuseColor.rgb, bare * mix(0.45, 1.0, smoothstep(-0.3, 0.9, vUp)), dry); }`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal - mat3(viewMatrix) * (G - wn * dot(G, wn)) * 1.15 * smoothstep(420.0, 60.0, length(vViewPosition)));');
   };
   return mat;
