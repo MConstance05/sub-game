@@ -48,7 +48,7 @@ export function createCarry({ solid, deck }) {
       return any;
     },
     /** Before a person is drawn (crew.js): their hands go to what they hold */
-    hands(p) { const h = holds.get(p), f = p.f; if (!h) { if (f.hands.l?.id === 'bears') f.hands.l = null; return; } if (!h.full) { f.hands.l ??= h.l; if (f.hands.l.id === 'bears') f.hands.l = h.l; return; } if (f.low || p.prop === 'plate') return; f.hands.l = h.l; f.hands.r = h.r; f.lean = h.lean; p.look = h.look; p.prop = null; },
+    hands(p) { if (p.sets) return; /* busy with the bag (crew/gear.js) */ const h = holds.get(p), f = p.f; if (!h) { if (f.hands.l?.id === 'bears') f.hands.l = null; return; } if (!h.full) { f.hands.l ??= h.l; if (f.hands.l.id === 'bears') f.hands.l = h.l; return; } if (f.low || p.prop === 'plate') return; f.hands.l = h.l; f.hands.r = h.r; f.lean = h.lean; f.strain = 0; p.look = h.look; p.prop = null; },
     drop(n) { works.delete(n); }, clear() { works.clear(); holds.clear(); }, works, holds,
   };
 }
