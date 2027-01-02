@@ -74,7 +74,7 @@ function build() { // along Z, nose first (towards -Z). A closed skin all round,
           if (vLamp > 0.5) { float near = 1.0 - smoothstep(10.0, 26.0, d); gl_PointSize = min(-aSize * uScale / d, 300.0); vGlow = aGlow * near; mv.z += 0.04; gl_Position = near > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); return; }
           vNear = 1.0 - smoothstep(12.0, 34.0, d); // from close by you see the capsule itself, from afar only its light
           float core = max(1.1 * aSize * uScale / d, 3.6 * aSize); // the light, never smaller than a few pixels
-          gl_PointSize = min(core * mix(9.0, 5.4, vNear), 560.0); vCore = core / gl_PointSize;
+          gl_PointSize = min(core * mix(9.0, 4.2, vNear), 560.0); vCore = core / gl_PointSize;
           gl_Position = projectionMatrix * mv; mv.z += mix(0.5, -0.35, smoothstep(0.35, 0.65, vNear)); vec4 q = projectionMatrix * mv; gl_Position.z = q.z / q.w * gl_Position.w; // the light lies over the capsule from afar, and behind it from close by
           vGlow = aGlow * exp(-pow(d * uFogDensity * 0.62, 2.0));
         }`,
@@ -83,7 +83,7 @@ function build() { // along Z, nose first (towards -Z). A closed skin all round,
         void main() {
           vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0) discard;
           if (vLamp > 0.5) { float s = 1.0 - d; gl_FragColor = vec4((vec3(0.75, 0.95, 1.0) * pow(s, 9.0) * 1.3 + vec3(0.03, 0.32, 0.85) * pow(s, 3.0) * 0.9) * vGlow, 1.0); return; }
-          float far = 1.0 - vNear, core = mix(pow(1.0 - d, 6.0) * 2.4, smoothstep(vCore, vCore * 0.45, d), far * far) * (0.12 + 0.88 * far), halo = pow(1.0 - d, 3.0) * mix(1.35, 1.25, far); // no edge to it up close
+          float far = 1.0 - vNear, core = mix(pow(1.0 - d, 6.0) * 2.4, smoothstep(vCore, vCore * 0.45, d), far * far) * (0.03 + 0.97 * far), halo = pow(1.0 - d, 3.0) * mix(0.34, 1.25, far); // no edge to it up close, and only a breath of it: ten of them in one place add up to a cloud of light
           gl_FragColor = vec4((vec3(0.62, 0.94, 1.0) * core + vec3(0.07, 0.42, 0.55) * halo * 0.75) * vGlow, 1.0);
         }`,
     }),
