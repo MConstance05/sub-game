@@ -13,7 +13,7 @@ function breach(t, { area = 0.35, most = 0.19, walk = 33, closed = 63, dry = 137
   dm.p = { 'cruise.3': 3, 'cruise.5': t > closed && t < closed + 20 ? 4 : t < closed + 20 ? 2 : 1 }; dm.wt = Math.round(Math.max(0, share * v.holds - 200)); dm.tr = r3(-0.21 * Math.tanh((share * v.holds * 31) / 24000)); dm.li = r3(0.05 * Math.min(1, share * 5)); return dm;
 }
 export const SCENES = {
-  leak: (t) => breach(t, { area: 0.04, most: 0.02, walk: 33, closed: 43, dry: 64, kind: 's' }), breach,
+  leak: (t) => breach(t, { area: 0.04, most: 0.02, walk: 33, closed: 43, dry: 64, kind: 's' }), breach, large: (t) => breach(t, { area: 0.45 }),
   'two rooms': (t) => { const d = breach(t, { area: 0.45, most: 0.55, walk: 33, closed: 103, dry: 300 }); const k = d.w?.cruise ?? 0; return { ...d, w: { ...d.w, torpedo: r3(k * 0.6) }, d: { 'door.torpedo-cruise': 2 }, j: [...(d.j ?? []), [2, 'free', 'door.torpedo-cruise', 0.9, 0.35, -37.6]], tr: r3((d.tr ?? 0) * 1.7), wt: Math.round(k * 1350) }; },
   dark: (t) => ({ p: { switches: 2, 'switches.aux': 2, 'generator.port': 3, 'generator.star': 2 }, r: { battery: 2, motor: t < 8 ? 1 : 2 }, bt: r2(1 - over(t, 0, 240)), pw: t < 1.5 ? 0 : 0.25, t: [[0, 0, 2.9, -50, 0, 0], [1, ...between([1.2, 2.9, 30], [1.6, 0.35, 43], over(t, 3, 14)), 1, Math.max(0, Math.round(40 - t))]], j: [[1, 'mend', 'switches', 1.6, 0.35, 43]] }),
   'command lost': (t) => { const k = r3(over(t, 0, 38) * 0.78); return { h: [[1, 'command', -17, -1.1, 0.9, 1, 'b']], w: { command: k }, f: { command: 18500 }, p: { battery: t > 12 ? 2 : 1, 'desk.sonar': 3, table: t > 25 ? 2 : 1 }, pw: t > 12 ? 0.3 : 1, tr: r3(-0.1 * k), wt: Math.round(k * 986), st: t > 37 ? 2 : 1 }; },

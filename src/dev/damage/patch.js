@@ -3,7 +3,7 @@
 import { MOST_BITS } from './rend.js';
 
 export const PLATED = 0.6; // how much of the closing the plates take, the rest is bars, timber and wedges
-const LIES = 0.145, UP = 0.315, CLOTH = [104, 103, 84, 9], STEEL = [[112, 114, 112, 0], [124, 121, 112, 0], [104, 108, 110, 0]], BAR = [150, 92, 30, 0], BOLT = [168, 166, 158, 12], WOOD = [186, 150, 102, 10];
+const LIES = 0.145, UP = 0.315, CLOTH = [150, 146, 116, 9], STEEL = [[166, 168, 164, 1], [178, 172, 158, 1], [156, 161, 163, 1]], BAR = [206, 138, 44, 0], BOLT = [196, 194, 186, 12], WOOD = [214, 180, 128, 10];
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 /** Half of what the hole takes up round the hull and along it, and where its middle lies */
 export function spanOf(tear) { let u0 = 0, u1 = 0, v0 = 0, v1 = 0; for (let i = 0; i < 72; i++) { const f = (i / 72) * Math.PI * 2, e = tear.edge(f) * 1.04, u = Math.cos(f) * e, v = Math.sin(f) * e; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); } return { u0: u0 - 0.1, u1: u1 + 0.1, v0: v0 - 0.1, v1: v1 + 0.1 }; }
