@@ -73,6 +73,7 @@ def arms(b, h, pin, thick, name, base, gap, angle=1.8, foot=.11, METAL=METAL): #
     for x in ((-.24 * wide, .24 * wide) if wide < 3.2 else (-.40 * wide, -.14 * wide, .14 * wide, .40 * wide)):
         b.part(name); horn(x, max(.03, thick * .8), low + .012 * k); bar(x - w, x + w, .015, .46 * deep, thick - .004, low + .012 * k, METAL); bar(x - w, x + w, .003, .05 * k + .02, min(thick, .045), low + .012 * k, METAL)
         b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, (.24 if deep > 1.3 or k < .6 else .15) * k, thick + .008, low + foot * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + foot * k, STEEL)
+        bar(x - w - .006 - .026 * k, x + w + .006 + .026 * k, -.006, .018, .008, .032, METAL) # the pin itself: with a lid that opens far the arm turns out of the cheeks and leaves it to be seen
     b.part(now)
 def ribs(b, s, l, rib, t, no): # the inside of a heavy lid: a frame round it, webs across, and its number, to be read from the middle of the deck while it stands open. The lid turns on its outer edge
     u0, v0, u1, v1 = l.bounds; side = np.sign(v0 + v1); h = lambda k: (v1 - k * (v1 - v0)) if side > 0 else (v0 + k * (v1 - v0)); mid = (u0 + u1) / 2; wide = u1 - u0; n = 2 if wide < 3 else 4; w = .022
@@ -191,12 +192,11 @@ def wing(b, name, root, tip, thick, place, hinge=None, turnname=None, ink=PLANE,
     b.part(now)
 
 def rooted(b, root, tip, thick, place, share, w=.30): # where the fixed part of a fin grows out of the hull: a hollow fairing round its foot, which runs out towards the part that turns
-    x, y = foil(30); m = x < share; xs = np.append(x[m], share); ys = np.interp(xs, x, y); xs, ys = np.concatenate([xs[::-1], xs[1:]]), np.concatenate([ys[::-1], -ys[1:]]); rows = []
+    x, y = foil(44); m = x < share; xs = np.append(x[m], share); ys = np.interp(xs, x, y); xs, ys = np.concatenate([xs[::-1], xs[1:]]), np.concatenate([ys[::-1], -ys[1:]]); rows = []
     o = float(b.body(root[0] + .9))
-    chord = lambda o: [root[j] + (tip[j] - root[j]) * (o - root[2]) / (tip[2] - root[2]) for j in (0, 1)]; t = (o - root[2]) / (tip[2] - root[2]); f, e = chord(o); C = f + (e - f) * xs; T = thick * (1 - .45 * t) * ys * (e - f) / (root[1] - root[0]); d = np.stack([np.gradient(C), np.gradient(T)], -1); n = np.stack([d[:, 1], -d[:, 0]], -1); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
-    if (n[:, 1] * T).sum() < 0: n = -n
-    k = w * np.clip((share - xs) / .16, .03, 1) ** .7
-    for a in np.linspace(-.05, np.pi / 2, 8):
+    chord = lambda o: [root[j] + (tip[j] - root[j]) * (o - root[2]) / (tip[2] - root[2]) for j in (0, 1)]; t = (o - root[2]) / (tip[2] - root[2]); f, e = chord(o); C = f + (e - f) * xs; T = thick * (1 - .45 * t) * ys * (e - f) / (root[1] - root[0]); turn = np.pi / 2 * np.minimum(1, np.sqrt(xs / .22)); n = np.stack([-np.cos(turn), np.sign(T) * np.sin(turn)], -1) # round its front without a corner
+    k = w * np.clip((share - xs) / .30, .03, 1) ** 1.1
+    for a in np.linspace(-.03, np.pi / 2, 12):
         oo = o + k * (1 - np.sin(a)); f, e = chord(oo); tt = (oo - root[2]) / (tip[2] - root[2]); c, q = f + (e - f) * xs + n[:, 0] * k * (1 - np.cos(a)), thick * (1 - .45 * tt) * ys * (e - f) / (root[1] - root[0]) + n[:, 1] * k * (1 - np.cos(a)); out = np.sqrt(np.maximum(.01, b.body(c) ** 2 - q ** 2)) + k * (1 - np.sin(a)) - .004; rows.append([place(u, v, r) for u, v, r in zip(c, q, out)])
     P = np.array(rows); b.grid(P, PLANE); A, N, F, I = b.parts[b.now].pop() ; up = np.array(place(C.mean(), 0, 9.)) - np.array(place(C.mean(), 0, 2.)); b.add(A, N if (N @ up).sum() > 0 else -N, F, I)
 
@@ -262,8 +262,8 @@ def build(d):
     for z, w in ((-54.2, .05), (-53.95, .02)): u = b.S(z); mark(rect(u - w / 2, H.vs[0], u + w / 2, H.vs[-1]), EDGE)
     for z in (-46, -30.5, -8.2, 24.2, 43.5, 52): u = b.S(z); mark(rect(u - .012, -14, u + .012, 14), EDGE)
     # ---- fairings: the tube of the towed sonar along the starboard side, the rail for safety lines, cleats folded away, anodes
-    a = np.arctan2(6.1, 1.9); us = np.linspace(b.S(6), b.S(53.5), 70); th = np.linspace(-.06, np.pi + .06, 9); k = .19 * np.minimum(1, np.minimum(us - us[0], us[-1] - us) / 1.6) ** .5 + .004; c = b.at(us, np.full(70, a * b.R)); n = H.normal(us, np.full(70, a * b.R)); t = unit(np.gradient(c, axis=0)); e = np.cross(t, n); b.grid(c[:, None] + e[:, None] * (np.cos(th)[None, :, None] * k[:, None, None] * 1.25) + n[:, None] * (np.sin(th)[None, :, None] * k[:, None, None]), COAT)
-    for z in np.arange(8, 53, 3.0): i = np.argmin(abs(c[:, 2] - z)); L = np.linspace(-.05, .05, 2); b.grid(c[i] + t[i] * L[:, None, None] + (e[i] * (np.cos(th)[:, None] * k[i] * 1.33) + n[i] * (np.sin(th)[:, None] * k[i] * 1.07))[None], EDGE)
+    a = np.arctan2(6.1, 1.9); us = np.linspace(b.S(6), b.S(53.5), 70); q = np.linspace(-1, 1, 15); w_, h_ = np.sin(q * np.pi / 2) * 2.7, (1 - np.sin(q * np.pi / 2) ** 2) ** 1.6; e_ = np.clip(np.minimum(us - us[0], us[-1] - us) / 3.2, 0, 1); k = .20 * np.sin(e_ * np.pi / 2) ** .8 + .003; c = b.at(us, np.full(70, a * b.R)); n = H.normal(us, np.full(70, a * b.R)); t = unit(np.gradient(c, axis=0)); e = np.cross(t, n); b.grid(c[:, None] + e[:, None] * (w_[None, :, None] * k[:, None, None]) + n[:, None] * (h_[None, :, None] * k[:, None, None] - .003), COAT) # it swells out of the skin and sinks back into it, as a cover laid over a tube does
+    for z in np.arange(8, 53, 3.0): i = np.argmin(abs(c[:, 2] - z)); L = np.linspace(-.05, .05, 2); b.grid(c[i] + t[i] * L[:, None, None] + (e[i] * (w_[2:-2, None] * k[i]) + n[i] * (h_[2:-2, None] * k[i] + .004))[None], EDGE)
     m = Mesh(.5)
     for z0, z1 in ((-52, -22.9), (-9.2, 47)): # the rail lies along the middle of the deck
         zs = np.arange(z0, z1, .8); keep = [z for z in zs if not any(abs(z - q) < e for q, e in ((-42.5, 1.6), (-47, 1.8), (29.2, 1.6), (36.05, 2.4)))]; runs = np.split(np.array(keep), np.where(np.diff(keep) > 1.2)[0] + 1)
@@ -298,8 +298,8 @@ def build(d):
     for f in d['fins']:
         g = f['shape']; r0, r1 = [g[0][0], g[-1][0], g[0][1]], [g[1][0], g[2][0], g[1][1]]
         for s in (-1, 1):
-            if f['id'] == 'rudder': wing(b, 'rudder', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [t * s, o * s, c], .46, f'rudder.{"up" if s > 0 else "down"}', angle=.55, kind='rudder'); rooted(b, [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [t * s, o * s, c], .44, .19)
-            elif f['id'] == 'planes': wing(b, 'planes', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .46, f'stern.{"star" if s > 0 else "port"}', angle=.45, kind='stern'); rooted(b, [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .44)
+            if f['id'] == 'rudder': wing(b, 'rudder', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [t * s, o * s, c], .46, f'rudder.{"up" if s > 0 else "down"}', angle=.55, kind='rudder'); rooted(b, [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [t * s, o * s, c], .44, .62)
+            elif f['id'] == 'planes': wing(b, 'planes', [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .46, f'stern.{"star" if s > 0 else "port"}', angle=.45, kind='stern'); rooted(b, [r0[0] - .2, r0[1], 1.2], r1, f['at'] * .62, lambda c, t, o, s=s: [o * s, -t * s, c], .44, .62)
             else:
                 y = f['y']; x0 = np.sqrt(b.R ** 2 - y * y); b.part(f'bow.{"star" if s > 0 else "port"}', kind='bow', pivot=[s * x0, y, (g[0][0] + g[-1][0]) / 2 - .25], axis=[s, 0, 0], angle=.4, slide=[[-s * 2.6, 0, 0]]); at_ = lambda c, t, o, s=s: [o * s, y - t * s, c]; out = x0 + .20; wing(b, 'bow', [r0[0], r0[1], out], r1, .42, at_)
                 fx, fy = foil(20); fx, fy = np.concatenate([fx, fx[::-1]]), np.concatenate([fy, -fy[::-1]]); span = r0[1] - r0[0]; plate = np.stack([(fx - .5) * (span + .08) + .5 * (r0[0] + r0[1]), fy * .42 + np.sign(fy) * .022], -1); P = np.array([[at_(c, t, o) for c, t in plate] for o in (out - .03, out + .004)]); b.grid(P, PLANE, wrap=(True, False)) # the plate at its root, and the stock it turns on
@@ -311,7 +311,7 @@ def build(d):
                 b.sheet(H, ring, STEEL, .022); b.wall(H, ring, .022, -.10, STEEL)
     b.part('skin') # (the plug ends here: what follows belongs to the hull that lies still)
     p = d_part(d, 'array.tube')['tube'][1]; b.lathe([[.0, -1.5], [.12, -1.3], [.20, -.8], [.24, 0], [.24, .9], [.21, 1.5], [.135, 1.55], [.13, 1.0], [0, 1.0]][::-1], PLANE, (7.98, 0, 58.7), 'z', 24)
-    for s in (-1, 1): b.lathe([[.0, -.8], [.07, -.62], [.10, -.2], [.10, .9], [.05, 1.3], [0, 1.35]][::-1], PLANE, (-7.98, 0, 58.7) if s < 0 else (0, 8.62, 58.4), 'z', 16)
+    for s in (-1, 1): b.lathe([[.105 * np.sin(np.pi * q ** .8) ** .6, -2.15 + 3.7 * q] for q in np.linspace(0, 1, 22)][::-1], PLANE, (-7.95, 0, 58.4) if s < 0 else (0, 8.56, 58.4), 'z', 18)
     # ---- what somebody sees who stands on the deck: sockets for the stanchions of a safety line along its edges, small plates with screws over valves and couplings, vents, and the number of every missile beside its door
     taken = unary_union(holes + [q for q, _ in marks]).buffer(.03); free = lambda q: not q.intersects(taken)
     for z in np.arange(-46.2, 45, 2.1):
@@ -356,13 +356,16 @@ def propulsor(b, d):
     b.part('skin'); r1 = float(b.body(e)); b.lathe([[.4, e + .03], [r1 - .01, e + .03], [r1 - .02, e + .06], *[[r1 * .985 * np.sqrt(max(0, 1 - q ** 2.1)), e + .06 + 1.56 * q] for q in np.sin(np.linspace(0, np.pi / 2, 18))[1:]]], (.026, .029, .032, .5, 0, 0, 0), n=96)
 
 def sail(b, d):
-    s = d['sail']; z0, z1, top, W = s['from'], s['to'], s['top'], s['wide']; base, edge = 6.55, .42; n = 60; q = np.linspace(0, 1, n); xi = np.where(q < .5, 2 * q * q, 1 - 2 * (1 - q) ** 2) * .5 + q * .5; xi = xi ** 1.25
+    s = d['sail']; z0, z1, top, W = s['from'], s['to'], s['top'], s['wide']; base, edge = 6.86, .42; n = 60; q = np.linspace(0, 1, n); xi = np.where(q < .5, 2 * q * q, 1 - 2 * (1 - q) ** 2) * .5 + q * .5; xi = xi ** 1.25
     front = .30; f = np.where(xi < front, np.maximum(0, 1 - np.abs(1 - xi / front) ** 2.3) ** .5, 1 - .93 * np.clip((xi - front) / (1 - front), 0, 1) ** 3.4); loop_x = np.concatenate([f, -f[::-1]]); loop_z = np.concatenate([xi, xi[::-1]]); keep = np.concatenate([[True], np.hypot(np.diff(loop_x), np.diff(loop_z)) > 1e-6]); loop_x, loop_z = np.append(loop_x[keep], loop_x[0]), np.append(loop_z[keep], loop_z[0])
     V = np.concatenate([[0], np.cumsum(np.hypot(np.diff(loop_x) * W, np.diff(loop_z) * (z1 - z0)))]); yt = top - edge
     def place(u, v, grow=0.0): # u: height, going on over the rounded edge; v: along the outline, from the front round
-        u, v = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float)); a = np.clip((u - yt) / edge, 0, 1.5708); y = np.where(u > yt, yt + np.sin(a) * edge, u); k = np.clip((y - 6.9) / (top - 6.9), 0, 1); fil = .46 * np.clip(1 - (y - 6.85) / .95, 0, 1.4) ** 2 - (1 - np.cos(a)) * edge * 1.0; x, z = np.interp(v % V[-1], V, loop_x), np.interp(v % V[-1], V, loop_z)
-        lz0 = z0 + .55 * k ** 1.5 - 1.55 * np.clip(1 - (y - 6.7) / 2.1, 0, 1) ** 2.4; w = W * (1 - .10 * k); mid = .42; px, pz = x * w, lz0 + z * (z1 - .75 * k ** 1.3 - lz0); dx, dz = x * w, (z - mid) * (z1 - lz0); l = np.hypot(dx / w, dz / (z1 - lz0) * 2) + 1e-6; nx, nz = dx / w / l, dz / (z1 - lz0) * 2 / l; m = np.hypot(nx, nz) + 1e-9; return np.stack([px + nx / m * fil, y, pz + nz / m * fil], -1)
-    us = np.concatenate([[base, 6.75, 6.9, 7.0, 7.12, 7.28, 7.45, 7.6], np.arange(8.1, yt, .5), yt + edge * np.linspace(0, 1.5708, 6)]); vs = np.unique(np.concatenate([V, np.linspace(0, V[-1], 90)])); S = Surface(place, us, vs, 1, 3e-3)
+        u, v = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float)); a = np.clip((u - yt) / edge, 0, 1.5708); y = np.where(u > yt, yt + np.sin(a) * edge, u); k = np.clip((y - 6.9) / (top - 6.9), 0, 1); x, z = np.interp(v % V[-1], V, loop_x), np.interp(v % V[-1], V, loop_z)
+        lz0 = z0 + .55 * k ** 1.5; w = W * (1 - .10 * k); mid = .42; px, pz = x * w, lz0 + z * (z1 - .75 * k ** 1.3 - lz0); dx, dz = x * w, (z - mid) * (z1 - lz0); l = np.hypot(dx / w, dz / (z1 - lz0) * 2) + 1e-6; nx, nz = dx / w / l, dz / (z1 - lz0) * 2 / l; m = np.hypot(nx, nz) + 1e-9; nx, nz = nx / m, nz / m
+        # The foot: the deck rises into the sail in one hollow sweep, long ahead and behind, short at the sides where people walk. It leaves the deck level, wherever that lies there, and comes upright without a bend (src/dev/aboard/deckshape.js does the same sum)
+        ahead, aft = np.clip(-nz, 0, 1) ** 2, np.clip(nz, 0, 1) ** 2; out, tall = .75 + 1.65 * ahead + .60 * aft, 1.3 + 1.5 * ahead + .5 * aft; t = np.clip((u - 6.9) / tall, 0, 1); fil = out * (1 - (1 - (1 - t) ** 2.4) ** (1 / 2.4)) + np.clip(6.9 - u, 0, 1) * 2 - (1 - np.cos(a)) * edge
+        px, pz = px + nx * fil, pz + nz * fil; deck = b.at(*b.over(px.ravel(), pz.ravel()).T)[:, 1].reshape(px.shape) if (t < 1).any() else 6.9; return np.stack([px, y + (1 - t) ** 2 * (deck - 6.9), pz], -1)
+    us = np.concatenate([[base, 6.9, 6.902, 6.908, 6.918, 6.932, 6.95, 6.975, 7.005, 7.04, 7.085, 7.14, 7.21, 7.29, 7.38, 7.48, 7.6, 7.75, 7.95, 8.2, 8.5, 8.85, 9.25, 9.7], np.arange(10.2, yt, .5), yt + edge * np.linspace(0, 1.5708, 6)]); vs = np.unique(np.concatenate([V, np.linspace(0, V[-1], 90)])); S = Surface(place, us, vs, 1, 3e-3)
     if S.normal(np.array([10.]), np.array([V[-1] * .25]))[0, 0] < 0: S.side = -1
     b.part('skin'); holes = []; quarter = lambda x, z: np.interp(z, loop_z[:len(loop_z) // 2] * (z1 - z0 - .3) + z0 + .3, V[:len(loop_z) // 2]); side = lambda sg, z, y, q: affinity.translate(affinity.scale(affinity.rotate(q, 90, origin=(0, 0)), 1, sg, origin=(0, 0)), y, quarter(1, z) if sg > 0 else V[-1] - quarter(1, z))
     # The door at the foot of the sail, to starboard, and steps let into the side below the bridge

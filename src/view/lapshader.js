@@ -5,14 +5,19 @@ import { Vector2, Vector4, DataTexture } from 'three';
 export const POSTS = 33, STEP = 3.5; // places along the hull at which the height of the sea is known, and how far apart they are, in metres, from 56 m ahead of the middle to 56 m behind it
 export const COLS = 132, ROWS = 41, MOST = 8; // the picture of the hull's outline: how far out the steel is, for each metre along it and each 4.5 degrees from its top down to its keel
 // What stands where on the hull: its ends, the sail (where its front would begin, how far it widens, where it ends, how far it narrows, half its width) and the fin aft (front and back edge), in metres aft of the middle
-export const STEEL = { ends: 55, sail: [-23.4, 3, -9.4, 10, 1.52], fin: [42.4, 48.2] }, takeSteel = (q) => Object.assign(STEEL, q); // takeSteel: another submarine, before the first boat is made
+export const STEEL = { ends: 55, sail: [-23.4, 3, -9.4, 10, 1.52], fin: [42.4, 48.2], soft: false }, takeSteel = (q) => Object.assign(STEEL, q); // takeSteel: another submarine, before the first boat is made
 const flat = new DataTexture(new Uint8Array([179, 0, 0, 255]), 1, 1); flat.needsUpdate = true;
 export const outline = { value: flat };
 const fours = () => ({ value: Array.from({ length: POSTS }, () => new Vector4()) });
 export const lapUniforms = () => ({ uLine: fours(), uStir: fours(), uLap: { value: new Vector2() } }); // how high the sea is to port and to starboard, how far above it the hull is still wet, port and starboard | how much it is stirred up there, port and starboard, how much water still runs off, port and starboard || how clearly any of it shows, how fast the boat goes from 0 to 1
 
 // p: along the hull and across it. How far the water climbs above the sea there now, in metres: long slow swashes, with short ones on top
+// LAPSOFT, 0 or 1: a hull whose side goes straight down into the sea shows every hard line there. With 1 the water climbs higher on it in lobes, and steel and sea
+// meet in the same pale, foamy water (STEEL.soft, the new submarine)
 export const LAP_GLSL = /* glsl */ `
+  #ifndef LAPSOFT
+  #define LAPSOFT 0.0
+  #endif
   uniform vec4 uLine[${POSTS}], uStir[${POSTS}]; uniform vec2 uLap;
   void lineAt(vec2 p, out vec2 line, out vec2 stir) { // height of the sea, how far above it is wet | stirred, running off
     float f = clamp((p.y + 56.0) / ${STEP.toFixed(1)}, 0.0, ${(POSTS - 1.001).toFixed(3)}); int i = int(f); f -= float(i); float k = clamp(p.x / 9.0 + 0.5, 0.0, 1.0);
@@ -20,7 +25,7 @@ export const LAP_GLSL = /* glsl */ `
   }
   float lapAt(vec2 p, float stir) {
     float n1 = texture2D(uNoise, p.yx / 43.0 + vec2(uTime * 0.017, 0.3)).r, n2 = texture2D(uNoise, p.yx / 13.0 + vec2(-uTime * 0.031, n1 * 0.4)).g, a = 0.5 + 0.5 * sin(p.y * 0.75 + p.x * 0.4 + uTime * 1.9 + n1 * 13.0), b = 0.5 + 0.5 * sin(p.y * 1.9 - p.x * 0.7 - uTime * 3.1 + n2 * 11.0);
-    return (0.05 + 0.34 * stir) * (0.2 + 0.8 * a * a) * (0.25 + 1.5 * n1) + (0.03 + 0.12 * stir) * b * (0.2 + 1.6 * n2);
+    return (0.05 + 0.34 * stir) * (0.2 + 0.8 * a * a) * (0.25 + 1.5 * n1) + (0.03 + 0.12 * stir) * b * (0.2 + 1.6 * n2) + LAPSOFT * (0.10 + 0.30 * stir) * (0.15 + a * b) * (0.3 + 1.6 * n2);
   }`;
 
 // On the paint, in the colours of the screen: a skin of water that climbs and falls, with a thin torn edge of foam, and drops that run back down over the band it has wet.
@@ -37,5 +42,10 @@ export const LAPPED = /* glsl */ `
     float thread = exp(-pow((lapHigh - top * 0.86) / (0.03 + 0.05 * lapStir.x + 0.05 * lapStir.y + px * 0.8), 2.0)) * smoothstep(0.50 - 0.22 * lapStir.x, 0.66 - 0.20 * lapStir.x, n1 * 0.45 + n2 * 0.55), froth = skin * smoothstep(-0.5, 0.05, lapHigh) * smoothstep(0.64 - 0.12 * lapStir.x - 0.07 * lapStir.y, 0.78 - 0.08 * lapStir.x, pat);
     float fall = texture2D(uNoise, vec2(vHull.z / 5.2 + n1 * 0.30, round_ / 9.0 * sign(vHull.x) - uTime * 0.030)).g * 0.6 + texture2D(uNoise, vec2(vHull.z / 1.9 + n2 * 0.4, round_ / 3.4 * sign(vHull.x) - uTime * 0.06)).b * 0.4, left_ = lapHigh / max(lapMark, 0.08), drops = step(0.0, lapHigh) * smoothstep(1.05, 0.25, left_) * smoothstep(0.60 - 0.12 * lapStir.y, 0.74, fall) * (0.05 + 0.14 * lapStir.x + 0.42 * lapStir.y) * level * close;
     float foam = clamp(max(max(thread * (0.40 + 0.45 * lapStir.x), froth * (0.35 + 0.5 * lapStir.x)), drops), 0.0, 0.9) * lapOn * min(1.0, 0.10 / max(px, 0.10) + 0.35);
+    #ifdef LAPSOFTER
+    { float n4 = mix(0.5, texture2D(uNoise, at / 0.62 + vec2(n2, n3) * 0.35).r, close), hug = exp(-pow(max(lapHigh, 0.0) / (0.07 + 0.60 * top + px), 1.4)) * smoothstep(-1.3, -0.2, lapHigh) * level; // full of fine bubbles where it touches, as the sea beside it is (lapping.js)
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(water, vec3(0.16, 0.42, 0.47) * uAir, 0.75), hug * (0.22 + 0.60 * n1) * lapOn); float lace = pat * 0.62 + n4 * 0.38, left = exp(-pow((lapHigh - top) / (0.10 + 0.35 * lapStir.x), 2.0)) * 0.5;
+      foam = max(foam, smoothstep(0.66 - 0.22 * hug - 0.12 * lapStir.x, 0.84 - 0.18 * hug, lace + 0.06 * left) * max(hug, left * level) * 0.85 * lapOn); }
+    #endif
     gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(0.50, 0.64, 0.71), vec3(0.93, 0.97, 0.98), clamp(0.5 + 0.35 * dot(Nw, uSun) + (n2 + n3 - 1.0) * 0.9, 0.0, 1.0)) * uAir, foam);
   }`;

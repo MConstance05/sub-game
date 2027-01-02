@@ -25,7 +25,7 @@ export function takeOutline(geo, { kinds = [1, 4], under = 6.05 } = {}) {
 }
 
 const material = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...shared, uOutline: outline, uBoat: { value: new THREE.Matrix4() }, uPlace: { value: new THREE.Vector4() }, ...lapUniforms() },
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: STEEL.soft ? { LAPSOFT: '1.0', LAPSOFTER: 1 } : {}, uniforms: { ...shared, uOutline: outline, uBoat: { value: new THREE.Matrix4() }, uPlace: { value: new THREE.Vector4() }, ...lapUniforms() },
   vertexShader: /* glsl */ `varying vec3 vW; uniform vec4 uPlace; ${SURFACE_GLSL}
     void main() { // position: metres to starboard, 0, metres aft. A net like that of the sea, a hand's breadth nearer to the eye
       vec2 p = uPlace.xy + vec2(uPlace.w, uPlace.z) * position.x + vec2(-uPlace.z, uPlace.w) * position.z; vW = surface(p, 1.0); vec4 mv = viewMatrix * vec4(vW, 1.0); gl_Position = projectionMatrix * mv; float d = length(mv.xyz), by = (0.06 + min(d * 0.0016, 1.2)) * d / max(abs(cameraPosition.y - vW.y), d * 0.05);
@@ -60,6 +60,11 @@ const material = () => new THREE.ShaderMaterial({
       float slope = (cos(a1) * 0.6 + cos(a2) * 0.6) * reach * (0.10 + 0.26 * s.x) * calm * close, bodied = smoothstep(0.008, 0.09, abs(slope)); vec2 rip = (texture2D(uRipple, vW.xz / 13.0 + t * 0.03).xy + texture2D(uRipple, vW.zx / 41.0 - t * 0.012).xy - 1.004) * 0.5; vec3 N = normalize(vec3(-way.x * slope + rip.x, 1.0, -way.y * slope + rip.y)), m = reflect(-v, N); m.y = abs(m.y) + 0.04;
       float back = pow(max(dot(-v.xz, normalize(uSun.xz)) * 0.5 + 0.5, 0.0), 2.0), fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, v), 0.0), 5.0), nh = max(dot(N, normalize(uSun + v)), 0.0); vec3 col = mix((vec3(0.012, 0.085, 0.135) + vec3(0.012, 0.17, 0.165) * (0.24 + slope) * (0.35 + 0.65 * back)) * uAir, skyColor(normalize(m)), min(fres, 0.6)) + vec3(1.0, 0.93, 0.78) * uKey * pow(nh, 400.0) * 0.7;
       float milk = clamp((seam * 0.30 * live * (1.0 - 0.6 * over) + drift * 0.16 * live + min(wash, 0.8) * 0.16) * (0.5 + n1), 0.0, 0.4); // fine bubbles just under it
+      #ifdef LAPSOFTER
+      float soft_ = exp(-pow(D / (0.35 + 1.5 * n1 * n1 + 0.5 * n2 + 1.2 * s.x + px), 1.3)) * (1.0 - 0.5 * over), lace_ = pat * 0.75 + n4 * 0.25; milk = clamp(milk + soft_ * (0.18 + 0.60 * n1), 0.0, 0.68);
+      foam = max(foam, smoothstep(0.66 - 0.22 * soft_ - 0.12 * s.x, 0.86 - 0.18 * soft_, lace_) * soft_ * 0.85);
+      foam *= smoothstep(-0.22, 0.02, c.x); milk *= smoothstep(-0.22, 0.02, c.x); bodied *= smoothstep(-0.22, 0.02, c.x); // the net lies a little nearer to the eye than the sea: what of it lies over the steel would end in a straight line there
+      #endif
       vec3 white = mix(vec3(0.50, 0.64, 0.71), vec3(0.94, 0.98, 0.98), clamp(0.55 + (n2 + n3 - 1.0) * 1.1, 0.0, 1.0)) * uAir; for (int i = 0; i < ${NEAR_MOST}; i++) { if (i >= uNear) break; vec4 l = uNearAt[i]; vec3 o = l.xyz - vW; float k = dot(o, o) / (l.w * l.w); if (k < 1.0) white += sqrt(uNearCol[i].rgb) * (1.0 - k) * (1.0 - k) / (1.0 + 14.0 * k) * 0.35; }
       vec3 pale = mix(col, vec3(0.16, 0.42, 0.47) * uAir, 0.75); float base = max(bodied * 0.85, milk); col = mix(mix(col, pale, milk / max(base, 0.01)), white, foam); float alpha = (1.0 - (1.0 - foam) * (1.0 - base)) * uLap.x * smoothstep(13.0, 9.0, c.x); if (alpha < 0.006) discard;
       gl_FragColor = vec4(mix(hazeAt(-v), col, exp(-pow(dist * uFogDensity, 2.0))), alpha);
