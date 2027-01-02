@@ -24,6 +24,7 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | `src/dev` | Model viewer and panel for developers. Never in the public build | `inspect.js`. Grey model of a proposed submarine and a walk through it: `boats/`, `walk/`, `docs/submarine-prototype.md` |
 | `test`, `test/browser` | Tests in Node, and the built game in a browser | `test/helpers.js` |
 | `tools/perf`, `tools/assess` | Measuring speed and cost | `tools/perf/README.md` |
+| `tools/models` | Packing model files small, and the originals of the twelve older ones | `tools/models/README.md` |
 
 ## Who owns what
 

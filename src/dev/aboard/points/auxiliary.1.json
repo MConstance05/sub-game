@@ -3,7 +3,7 @@
 {"id": "auxiliary.1.rail.1", "kind": "rail", "at": [3.62, 3.52, 33.9], "face": [0.0, 1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.038, "long": 9.6},
 {"id": "auxiliary.1.rail.2", "kind": "rail", "at": [0.0, 4.96, 32.05], "face": [0.0, -1.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.031, "long": 3.9},
 {"id": "auxiliary.1.rail.3", "kind": "rail", "at": [2.025, 4.96, 29.55], "face": [0.0, -1.0, 0.0], "along": [1.0, 0.0, 0.0], "size": 0.031, "long": 1.95},
-{"id": "auxiliary.1.rail.4", "kind": "rail", "at": [-1.675, 4.96, 29.55], "face": [0.0, -1.0, 0.0], "along": [1.0, 0.0, 0.0], "size": 0.031, "long": 1.25},
+{"id": "auxiliary.1.rail.4", "kind": "rail", "at": [-1.675, 4.96, 29.95], "face": [0.0, -1.0, 0.0], "along": [1.0, 0.0, 0.0], "size": 0.031, "long": 1.25},
 {"id": "auxiliary.1.rail.5", "kind": "rail", "at": [-1.92, 3.9, 28.265], "face": [0.0, 0.0, 1.0], "along": [1.0, 0.0, 0.0], "size": 0.032, "long": 1.16},
 {"id": "auxiliary.1.rail.6", "kind": "rail", "at": [0.05, 3.74, 38.735], "face": [0.0, 0.0, -1.0], "along": [1.0, 0.0, 0.0], "size": 0.032, "long": 4.5},
 {"id": "auxiliary.1.rail.7", "kind": "rail", "at": [-2.555, 4.2, 32.3], "face": [1.0, 0.0, 0.0], "along": [0.0, 0.0, 1.0], "size": 0.032, "long": 3.0},

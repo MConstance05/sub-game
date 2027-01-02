@@ -83,6 +83,7 @@ class Mesh:
         """A round bar along points. bend: radius of its corners; none: straight pieces with sharp corners made soft"""
         p = np.asarray(path, float)
         if bend: p = fillet(p, bend, closed)
+        if closed and np.linalg.norm(p[0] - p[-1]) > 1e-6: p = np.concatenate([p, p[:1]]) # a ring is closed whether or not its first point was given twice
         s = step or max(0.12, self.cell); q = [p[0]]
         for a, b in zip(p[:-1], p[1:]): m = max(1, int(np.ceil(np.linalg.norm(b - a) / s))); q += [a + (b - a) * (k + 1) / m for k in range(m)]
         p = np.array(q); t = unit(np.gradient(p, axis=0)) if len(p) > 2 else np.repeat(unit(p[1:] - p[:1]), 2, 0)

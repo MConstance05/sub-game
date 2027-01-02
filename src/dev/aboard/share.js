@@ -13,7 +13,7 @@ import { factsFrom, noBallistic, noMissile } from '../../sim/orders.js';
 import { MOST, STATIONS, orderOfAct, ownersOf, stationOf } from './stations.js';
 import { views } from './camlist.js';
 import { KEYS, createKeys, nuclear } from './launchkeys.js';
-import { DEPTHS, FIRE, createCrew, freshConn } from './crewwork.js';
+import { DEPTHS, UP, FIRE, createCrew, freshConn } from './crewwork.js';
 
 export const WHY = { off: 'not in this match', gone: 'its doors are destroyed', empty: 'none left', wait: 'not ready', deep: 'too deep', near: 'too near', outside: 'outside the map', shallow: 'sea too shallow', below: 'target too deep', spot: 'no place' };
 export function windows(name = 'subgame.boat') { const c = new BroadcastChannel(name); return { send: (m) => c.postMessage(m), take: (f) => { c.onmessage = (e) => f(e.data); }, close: () => c.close() }; }
@@ -49,7 +49,7 @@ export function createCaptain(out, bill, does, from = {}) {
   function command(id, d) {
     const c = plan.conn, me = latest?.me, own = (duty) => bill.charge(duty).ids.includes(id) && bill.charge(duty).by === 'seat'; if (!me?.alive) return;
     if (Number.isInteger(d.thr) && d.thr >= 0 && d.thr < THROTTLES.length) { const v = d.thr; if (!task('thr', 'helm', `speed ${THROTTLES[v].name}`, { thr: v }) ) { c.thr = v; manual = -1e9; } }
-    if (num(d.depth)) { const v = Math.min(400, Math.max(DEPTHS[0], d.depth)); if (!task('depth', 'helm', `depth ${Math.round(v)} m`, { depth: v })) { c.depth = v; manual = -1e9; } }
+    if (num(d.depth)) { const v = d.depth <= UP ? UP : Math.min(400, Math.max(DEPTHS[0], d.depth)); if (!task('depth', 'helm', v === UP ? 'surface' : `depth ${Math.round(v)} m`, { depth: v })) { c.depth = v; manual = -1e9; } }
     if (num(d.course)) { const v = wrapAngle(d.course); c.steering = false; if (!task('course', 'helm', `course ${three(v)}`, { course: v })) { c.course = v; manual = -1e9; } }
     if (d.fire in FIRE) { if (d.fire === 'target' && !plan.lock) { word(id, 'Choose a target first', 'bad'); return; } drop('fire'); c.fire = d.fire; if (d.fire !== 'hold') task('fire', 'weapons', d.fire === 'free' ? 'weapons free' : `engage ${plan.names[plan.lock] ?? 'the target'}`, {}); else if (!own('weapons')) for (const q of bill.charge('weapons').ids) if (q !== id) word(q, 'Command: hold fire', 'bad'); }
     if (typeof d.guard === 'boolean') c.guard = d.guard;
@@ -115,7 +115,7 @@ export function createCaptain(out, bill, does, from = {}) {
   }
   const busyCrew = () => bill.size > 1 || does.active() || onDeck() > 0, ordered = () => { const c = plan.conn; return c.steering || c.thr !== null || c.depth !== null || c.course !== null || c.fire !== 'hold'; };
   function pulse(dt) {
-    turnKeys(dt); { const d = plan.conn.depth, oy = -(latest?.me?.y ?? 0); dive.step(dt, { ...lie(), want: inputs.get(bill.lead('depth'))?.dive < 0 || (bill.charge('helm').by !== 'seat' && d !== null && d > oy + 1.2) }); } const s = latest, c = plan.conn, helmSeat = bill.charge('helm').by === 'seat', works = busyCrew(); const alone = bill.size === 1 && !works && !ordered(); if (!s?.me || (alone && !sentKey)) return; let stick = null; // alone again: one last message lets go of what others held, then the page steers by itself
+    turnKeys(dt); if (inputs.get(bill.lead('depth'))?.dive > 0) dive.off(); { const d = plan.conn.depth, oy = -(latest?.me?.y ?? 0); dive.step(dt, { ...lie(), want: inputs.get(bill.lead('depth'))?.dive < 0 || (bill.charge('helm').by !== 'seat' && d !== null && d > oy + 1.2) }); } const s = latest, c = plan.conn, helmSeat = bill.charge('helm').by === 'seat', works = busyCrew(); const alone = bill.size === 1 && !works && !ordered(); if (!s?.me || (alone && !sentKey)) return; let stick = null; // alone again: one last message lets go of what others held, then the page steers by itself
     if (dt > 0 && s.me.alive && (works || ordered())) {
       const o = crew.step(s, { conn: c, route: plan.route, target: plan.lock, off: does.off(), terrain: helmSeat || !works ? null : does.terrain, rigging: dive.wait, does: { helm: !helmSeat || c.steering, weapons: bill.charge('weapons').by !== 'seat' }, guard: { helm: works && c.guard && !helmSeat && clock - manual > 8, weapons: works && c.guard } }, dt);
       stick = o.stick; if (crew.evading && stick?.dive < 0) dive.rush(lie()); for (const [a, data] of o.acts) if (bill.once('crew', orderOfAct(a), a === 'torpedo' ? '' : a)) act(a, data); for (const [text, how] of o.said) both(/orpedo away|ecoy|fire/.test(text) ? 'weapons' : 'helm', text, how); last = stick; settle(s.me); if (o.acts.length || o.said.length) dirty();
@@ -128,7 +128,7 @@ export function createCaptain(out, bill, does, from = {}) {
   }
 
   // The last gate for everything that changes the boat, whoever it comes from and however it was asked for. Quietly: the page says it first
-  function gate(id, m) { if (m.a === 'way') { const no = typeof m.id === 'string' && does.way ? does.way(m.id.slice(0, 40), !!m.open, id) : null; if (no) word(id, no, 'bad'); dirty(); return; } const o = orderOfAct(m.a), no = o ? bill.may(id, o) : 'other station'; if (no) { word(id, refusal(bill, no, o), 'bad'); return; } if (bill.size > 1 && m.a !== 'dc' /* two different wishes for the repairs, and the same one twice does no harm */ && !bill.once(id, o, `${m.a} ${m.n ?? ''}`)) return; if (bill.size > 1 && (o === 'torpedo' || o === 'missile' || o === 'hyper')) drop('fire'); if (m.a === 'plunge' && !latest?.me?.dvt) dive.rush(lie()); does.raw(m); authorise(m); }
+  function gate(id, m) { if (m.a === 'way') { const no = typeof m.id === 'string' && does.way ? does.way(m.id.slice(0, 40), !!m.open, id) : null; if (no) word(id, no, 'bad'); dirty(); return; } const o = orderOfAct(m.a), no = o ? bill.may(id, o) : 'other station'; if (no) { word(id, refusal(bill, no, o), 'bad'); return; } if (bill.size > 1 && m.a !== 'dc' /* two different wishes for the repairs, and the same one twice does no harm */ && !bill.once(id, o, `${m.a} ${m.n ?? ''}`)) return; if (bill.size > 1 && (o === 'torpedo' || o === 'missile' || o === 'hyper')) drop('fire'); const go = () => { does.raw(m); authorise(m); }; if (m.a === 'plunge' && !latest?.me?.dvt) dive.rush(lie(), go, true); else go(); }
 
   // ---- the others
   const send = (m, f) => line.send({ t: 'm', to: m.id, m: f });

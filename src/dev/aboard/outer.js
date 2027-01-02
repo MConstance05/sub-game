@@ -14,7 +14,7 @@ import { radiusAt as thick } from '../../boats/shape.js';
 import { bowFlow } from './bowflow.js';
 import { COAT } from './coat.js';
 import next from '../boats/next.js';
-import { readRoom } from './room.js';
+import { unpack as readRoom } from './read.js';
 import file from '../../assets/aboard/hull.bin?url';
 
 let shape = null;
@@ -95,6 +95,7 @@ export function createOuter() {
   const LETTER = Object.fromEntries(Object.entries({ ...OF, p: 'seascan' }).map(([k, v]) => [v, k])); u.code = (n) => { const [k, i = 0] = n.split('.'); if (k === 'launcher') return 'r0'; return LETTER[k] && LETTER[k] + i; }; u.peek = (list, loaded) => { const want = new Set(list.map((n) => { const [k, i = 0] = n.split('.'); return LETTER[k] && hasTube(LETTER[k]) ? LETTER[k] + i : ''; })); for (const p of wells.keys()) if (!want.has(p)) unwell(p); for (const p of want) if (p) well(p, loaded && (p[0] === 'n' || p[0] === 'c')); }; // for the model viewer
   const pods = {}; let pod = null, out = false;
   // What lies behind a door for people ('saildoor', 'bridge', 'hatch.fore', 'hatch.aft') steps aside while the real room behind it is drawn
+  u.leaf = (n) => (shape.each.has(n) ? part(n) : null); // one door as it is drawn now: the mask of an open hatch is cut by it (deck.js)
   u.wells = (shown = {}) => { for (const o of made.values()) if (o.userData.kind === 'well') o.visible = shown[o.userData.name.slice(5)] !== false; };
   // How far the hatches for people stand open, told by deck.js: { 'hatch.fore': 0 to 1, 'hatch.aft', saildoor }
   let ways = {}; u.ways = (q, inside = false) => { if (inside !== within) { within = inside; settle(); } const k = JSON.stringify(q); if (k !== JSON.stringify(ways)) { ways = { ...q }; showDoors(); } };

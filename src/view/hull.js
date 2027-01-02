@@ -168,7 +168,7 @@ export function hullMaterial(options, share, parts = false, coat = null) {
   mat.customProgramCacheKey = () => `hull ${parts}${coat ? ` ${coat.key}` : ''}`; const sailed = (text) => text.replaceAll('vHull.y > 6.04', `vHull.y > ${GRID.over.toFixed(2)}`), slope = coat ? SLOPE.replace('else if (uUnder > 0.5)', 'else') : SLOPE; // where the sail begins
   mat.onBeforeCompile = (s) => {
     water(s);
-    Object.assign(s.uniforms, u);
+    Object.assign(s.uniforms, u, old ? null : coat?.uniforms);
     // The inside of a tube is dry for as long as its mouth is: it only looks as deep in the sea as the deck above it
     if (!old) s.vertexShader = s.vertexShader.replace('vSeaPos = (modelMatrix * seaP).xyz;', 'vSeaPos = (modelMatrix * seaP).xyz; if (_paint.z > 5.5) vSeaPos.y = max(vSeaPos.y, (modelMatrix * vec4(vHull.x, 5.9, vHull.z, 1.0)).y);');
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPushed;\n${COMMON}\n${old ? '' : `attribute vec4 _paint; varying vec4 vPaint;${parts === 'moving' ? ' attribute vec3 _rest; uniform mat4 uHull;' : ''}`}`).replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
@@ -211,7 +211,7 @@ export function hullMaterial(options, share, parts = false, coat = null) {
           float d = distance(vHull, s.xyz) / s.w, edge = 0.34 + 0.34 * rough;
           if (d < edge) discard;
           nearHole = max(nearHole, 1.0 - smoothstep(edge, edge + 1.5, d));
-          torn = max(torn, 1.0 - smoothstep(edge, edge + 0.07, d));
+          torn = max(torn, (1.0 - smoothstep(edge, edge + 0.07, d)) * (uOpen > 0.5 ? 0.35 : 1.0)); // where the rooms are drawn behind the hole, a bright rim all round reads as an outline
           scorch = max(scorch, (1.0 - smoothstep(0.5, 1.7 + rough * 1.3, d)));
           glow += exp(-d * 1.1) * (0.55 + 0.45 * sin(uTime * 23.0 + float(i) * 2.0) * sin(uTime * 7.3 + float(i)));
         }
@@ -232,7 +232,7 @@ export function hullMaterial(options, share, parts = false, coat = null) {
           diffuseColor.rgb = mix(vec3(0.018, 0.02, 0.021), vec3(0.11, 0.115, 0.11), max(frame, beam * 0.8));
           if (uOpen > 0.5) { /* somebody draws the real rooms before this, and where none is the space between the hulls is dark */ float rib = smoothstep(0.55, 0.75, abs(sin(vHull.z * 5.2))), line = smoothstep(0.90, 0.95, abs(sin(atan(vHull.x, vHull.y) * 24.0))); diffuseColor.rgb = mix(vec3(0.007, 0.0068, 0.0065), vec3(0.030, 0.026, 0.022), max(rib * (0.5 + 0.5 * line), line * 0.7)) * (0.45 + 1.1 * lumps(vHull * 3.1)) * (1.0 - 0.6 * scorch); } // torn open to the sea, with the rooms drawn inside: close frames, rust and soot in the dark
         }`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (old ? '' : slope + PRESSED) + ' if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), 0.85 * smoothstep(0.12, 0.75, vBent)));')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (old ? '' : slope + (coat?.grain ?? '') + PRESSED) + ' if (vBent > 0.02) normal = normalize(mix(normal, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), 0.85 * smoothstep(0.12, 0.75, vBent)));')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (old ? '' : 'if (vPaint.z > 5.5) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.84, 0.62) * (vPaint.w / 255.0) * (1.0 - scorch);\n') + ' totalEmissiveRadiance += vec3(1.0, 0.36, 0.09) * (glow * inside * 0.42 * (1.0 - uCrush) + uBurn * broken * (0.25 + 1.6 * inside) * (0.5 + 0.5 * lumps(vHull * 0.8 + uTime * 2.0)));'
         + (parts === 'inside' ? '\n { float on = step(1.5, vShine) * step(0.45, hash3(floor(vHull * 0.7))) * (1.0 - scorch); totalEmissiveRadiance = min(totalEmissiveRadiance, vec3(0.42, 0.15, 0.04)) * 0.4 + diffuseColor.rgb * (0.05 + 1.1 * on * (0.75 + 0.25 * sin(uTime * 31.0 + floor(vHull.z)))); }' : ''));
   };

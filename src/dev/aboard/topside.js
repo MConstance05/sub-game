@@ -10,7 +10,7 @@ const G = 9.81, WALK = 1.3, RUN = 2.4, CLIMB = 0.85, SWIM = 0.95, clamp = (v, a,
 const GRIP = 0.62, HELD = 4.2; // what wet boots hold, and hands on the rail and a clipped safety line, as a share of the weight
 export const STEPS = [-25.45, 25.85]; // where steps are let into both sides of the hull, from under the water to the deck (z, as tools/boat/model/hull.py has them)
 const DEEP = 1.15, COLD = 75, FAR = 260, REACH = 2.1, SLOW = 4; // afloat from this depth; seconds and metres until somebody in the sea is lost; how near the side one can take hold, at what speed of the boat
-const WHEEL = 0.38; // how far the hand wheel hangs under a shut lid, and a little more
+const WHEEL = 0.42; // how far the hand wheel hangs under a shut lid, and a little more
 const STEP = 0.34, stepAt = (z) => STEP * ease(clamp((-18.9 - z) / 0.15, 0, 1)); // the step at the front of the bridge (bridge() in hull.py), from which one looks over the windscreen
 const BEHIND = 0.1; // how far behind the middle one hangs on the ladder
 // Inside the foot of the sail: a landing round the trunk and a way along the starboard side to the door, beside the masts. [x0, x1, z0, z1]
@@ -102,7 +102,7 @@ export function createTopside(boat, { height = 1.79, hatches = createHatches() }
   }
   function out() { for (let r = 0.1; r < 2.6; r += 0.1) for (let i = 0; i < 16; i++) { const q = [me.at[0] + Math.sin(i * 0.3927) * r, me.at[2] + Math.cos(i * 0.3927) * r]; if (!stops(...q)) { me.at = [q[0], shape.heightAt(...q), q[1]]; return; } } }
   // ---- the sea
-  const under = () => { if (me.where === 'swim' || !me.where) return; if (me.where === 'ladder' && !me.going && (hatches.water[me.trunk] ?? 0) > 1.2 && hatches.passable(`hatch.${me.trunk}.top`)) { overboard(); return; } me.wet = Math.max(0, over(me.at[1], me.at[0], me.at[2])); if (me.where === 'below' || (me.where === 'ladder' && me.at[1] + 0.5 < TRUNKS[me.trunk].top)) { me.wet = 0; return; } // inside the trunk the water is that of the damage rules
+  const under = () => { if (me.where === 'swim' || !me.where) return; if (me.where === 'ladder' && !me.past && me.busy(`hatch.${me.trunk}.top`) && hatches.get(`hatch.${me.trunk}.top`).head > 0.6) { overboard(); return; } /* in the opening when the sea comes over it: washed out. Further down the lid slams above them */ if (me.where === 'ladder' && !me.going && (hatches.water[me.trunk] ?? 0) > 1.2 && hatches.passable(`hatch.${me.trunk}.top`)) { overboard(); return; } me.wet = Math.max(0, over(me.at[1], me.at[0], me.at[2])); if (me.where === 'below' || (me.where === 'ladder' && me.at[1] + 0.5 < TRUNKS[me.trunk].top)) { me.wet = 0; return; } // inside the trunk the water is that of the damage rules
     if (!me.going && me.wet > DEEP * (held.on ? 1.3 : 1) && !(me.where === 'grate' && me.wet < 2)) overboard(); };
   function overboard() { const p = toWorld(pose, [me.at[0], me.at[1], me.at[2]]), s = me.where === 'deck' ? Math.sign(me.at[0] || 1) : 1, o = toWorld(pose, [me.at[0] + s * 2, me.at[1], me.at[2]]); me.where = 'swim'; me.going = null; me.trunk = me.way = null; me.world = [p[0], Math.max(p[1], sea(p[0], p[2])), p[2]]; me.drift = [(o[0] - p[0]) * 0.9, (o[2] - p[2]) * 0.9]; me.cold = 0; me.fell = 0; held.on = false; me.yaw += pose.h; } // in the water one looks by the world's compass
   // The nearest place at the side of the boat where one can take hold, in the boat's metres, or null

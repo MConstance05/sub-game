@@ -88,7 +88,7 @@ export class Stage {
   constructor(canvas, terrain) {
     this.terrain = terrain; useTerrain(terrain);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || import.meta.env.VITE_DEBUG); // asking makes the game wait for the graphics card
+    this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || (import.meta.env.VITE_DEBUG && !import.meta.env.VITE_TRIAL)); // asking makes the game wait for the graphics card
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.setTransparentSort(duskOrder);
@@ -101,7 +101,7 @@ export class Stage {
 
   // Builds the world. `step` is called before each part with how far along it is, from 0 to 1.
   async build(step) {
-    loadBlaze().catch(missing('Fire')); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship().catch(missing('Destroyer model')), loadCarrierFiles().catch(missing('Carrier')), loadPeople((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]unpacked\b/.test(location.search) ? null : this.renderer).catch(missing('Crew')), Promise.all([loadAirModels().catch(missing('Aircraft models')), loadJets(this.renderer).catch(missing('Jet model'))]).then(loadCarrier).catch(missing('Carrier model'))]), fish = loadFish().catch(missing('Fish models')), whales = loadWhales().catch(missing('Whale model')); // fetched while the rest is made
+    loadBlaze().catch(missing('Fire')); const { terrain } = this, boat = loadSubmarine(), model = Promise.all([loadWarship(this.renderer).catch(missing('Destroyer model')), loadCarrierFiles().catch(missing('Carrier')), loadPeople((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && /[?&]unpacked\b/.test(location.search) ? null : this.renderer).catch(missing('Crew')), Promise.all([loadAirModels(this.renderer).catch(missing('Aircraft models')), loadJets(this.renderer).catch(missing('Jet model'))]).then(() => loadCarrier(this.renderer)).catch(missing('Carrier model'))]), fish = loadFish().catch(missing('Fish models')), whales = loadWhales().catch(missing('Whale model')); // fetched while the rest is made
     boat.catch(() => {}); // waited for below
     await step(0, 'Filling the ocean');
     this.sun = new THREE.DirectionalLight(0xfff0d8, 3);
