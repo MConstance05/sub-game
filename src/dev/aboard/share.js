@@ -127,7 +127,7 @@ export function createCaptain(out, bill, does, from = {}) {
   }
 
   // The last gate for everything that changes the boat, whoever it comes from and however it was asked for. Quietly: the page says it first
-  function gate(id, m) { if (m.a === 'way') { const no = typeof m.id === 'string' && does.way ? does.way(m.id.slice(0, 40), !!m.open, id) : null; if (no) word(id, no, 'bad'); dirty(); return; } const o = orderOfAct(m.a), no = o ? bill.may(id, o) : 'other station'; if (no) { word(id, refusal(bill, no, o), 'bad'); return; } if (bill.size > 1 && !bill.once(id, o, `${m.a} ${m.n ?? ''}`)) return; if (bill.size > 1 && (o === 'torpedo' || o === 'missile' || o === 'hyper')) drop('fire'); does.raw(m); authorise(m); }
+  function gate(id, m) { if (m.a === 'way') { const no = typeof m.id === 'string' && does.way ? does.way(m.id.slice(0, 40), !!m.open, id) : null; if (no) word(id, no, 'bad'); dirty(); return; } const o = orderOfAct(m.a), no = o ? bill.may(id, o) : 'other station'; if (no) { word(id, refusal(bill, no, o), 'bad'); return; } if (bill.size > 1 && m.a !== 'dc' /* two different wishes for the repairs, and the same one twice does no harm */ && !bill.once(id, o, `${m.a} ${m.n ?? ''}`)) return; if (bill.size > 1 && (o === 'torpedo' || o === 'missile' || o === 'hyper')) drop('fire'); does.raw(m); authorise(m); }
 
   // ---- the others
   const send = (m, f) => line.send({ t: 'm', to: m.id, m: f });
