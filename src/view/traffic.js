@@ -12,6 +12,7 @@ import { cargoParts, cargoRooms, lashings, SCANNERS, FUNNEL, HOUSE } from './car
 import { bakeCargo, cargoMaterial, createPower } from './cargolight.js';
 import { createLamps, lampDark } from './lamps.js';
 import { kit } from './shipkit.js';
+import { slim, welded } from './lean.js';
 import { slid, blown, ownOf } from './cargoslide.js';
 import { within } from './small.js';
 
@@ -67,6 +68,7 @@ function buildShip() {
   const shell = hull(), solid = [[-HOUSE.low, HOUSE.low, 0, 13.6, HOUSE.fore, HOUSE.aft], [-HOUSE.wide, HOUSE.wide, 13, HOUSE.top, HOUSE.fore, HOUSE.aft], [-5.6, 5.6, 0, 16.6, 64.2, 72.2], [-3.6, 3.6, 16, 32.5, FUNNEL - 3.1, FUNNEL + 3.1], ...bays.map((b) => [-b.across * BOX.wide / 2, b.across * BOX.wide / 2, 0, b.base + BOX.tall * Math.min(...b.stacks), b.z - BOX.long / 2, b.z + BOX.long / 2])];
   const radar = kit(); radar.box(0xd4d6d0, 0, 0, 0, 1, 0.2, 0.26); radar.box(0x2a3034, 0, 0, -0.15, 0.96, 0.13, 0.06); radar.turned(0x8d9290, [0, -0.2, 0], [[0.12, 0], [0.12, 0.12]], 10);
   ship = { hull: shell, main, small: parts.small, fine: parts.fine, glass: parts.glass, lamps: parts.lamps, light: { value: bakeCargo(parts.pools, solid) }, radar: radar.done(), cargo: boxes, lash: lashings(bays, BOX), inner: insides(box, rnd), screw: screw.done(), weathered, ribbed, plain, stow: where }; ship.skin = skinOf(mergeGeometries([bare(shell), bare(main)])); // for flames to stand on (footing.js)
+  for (const n of ['main', 'small', 'fine', 'glass', 'radar', 'cargo', 'lash', 'inner', 'screw']) if (ship[n]?.isBufferGeometry) ship[n] = slim(welded(ship[n])); // last: what comes before goes by triangles
   return ship;
 }
 // What is inside: watertight walls, decks, the inner skin and the containers stowed in the holds

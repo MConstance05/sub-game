@@ -1,5 +1,6 @@
 // Building blocks for models made in code: fins, tiles, and a collector that merges many small parts into one mesh
 import * as THREE from 'three';
+import { welded } from './lean.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HULL_RADIUS, radiusAt } from './hull.js';
 
@@ -62,7 +63,7 @@ export function collector() {
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aShine', new THREE.BufferAttribute(shine, 1));
     parts.push(g);
   };
-  return { add, done: () => { const g = mergeGeometries(parts); for (const p of parts) p.dispose(); return g; } };
+  return { add, done: () => { const g = welded(mergeGeometries(parts)); for (const p of parts) p.dispose(); return g; } };
 }
 export const box = new THREE.BoxGeometry(1, 1, 1), tube = (r, r2 = r, seg = 16) => new THREE.CylinderGeometry(r, r2, 1, seg), ring = (r, t, seg = 36) => new THREE.TorusGeometry(r, t, 8, seg);
 export const HALF = Math.PI / 2;
