@@ -26,3 +26,4 @@ Small faults that hardly show in play are collected here and corrected together 
 - Reactor compartment: nobody can get to most of its hull, yet holes there are closed (out of sight). Either stairs down or no repair by hand.
 - Outside, in the first half second after a hit, the hole shows the old grid of frames until the real room is ready behind it.
 - A plug under the engine room roof stands without a timber to be seen.
+- Outside, small dotted glints on the seams of the tiles in low sun, seen from arm's length.

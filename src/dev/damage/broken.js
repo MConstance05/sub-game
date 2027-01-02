@@ -8,7 +8,9 @@ import { pressureAt } from '../../boats/shape.js';
 import { NOISE, CUT } from './soaked.js';
 import { shared } from '../../view/water.js';
 
-const LESS = { medium: { near: 100, pieces: 2, fine: 11 }, low: { near: 70, pieces: 1, fine: 7 } }; // what slower computers draw of it
+const LESS = { medium: { near: 100, pieces: 2, fine: 11, sees: 10 }, low: { near: 70, pieces: 1, fine: 7, sees: 6 } }; // what slower computers draw of it. sees: how far in from a torn end or beside a hole; it is nearly dark there
+/** The stretches along the boat that are drawn of the rooms of a piece from a to b. Everything within it, unless `sees` says how far one looks in */
+export const stretches = ([a, b], holes, sees) => (!sees ? [[a - 3, b + 3]] : holes.length ? holes.map((h) => [h.z - sees, h.z + sees]) : [[a - 3, a + sees], [b - sees, b + 3]]);
 export const B = { near: 130, deep: 15, pieces: 3, push: 0.35, fine: 16 }; // (fine: metres from the eye up to which the small things in a room are drawn) metres to an end that still shows its rooms; how far into a piece they are drawn; pieces at once; depth a little farther off, so that the skin wins where it lies close
 const SEEN = new THREE.Frustum(), INV = new THREE.Matrix4(), SIZE = new THREE.Matrix4(), E4 = new THREE.Matrix4(), V = new THREE.Vector3(), E = new THREE.Vector3(), HOLE = ZONES.filter((z) => !z.out), none = [];
 /** Which rooms show on a piece that reaches from a to b, for an eye in its metres: those at an end it can look into, and those behind a hole on its side */
@@ -35,7 +37,7 @@ export function createBroken(stage) {
         cut.value.set(p.cut[0], p.cut[1], 0, 0); daylight(day.value, p.y, p.hulk ? 0.35 : 1);
         INV.copy(p.o.matrixWorld); if (p.squash) INV.multiply(SIZE.makeScale(p.squash, p.squash * 0.92, 1)); INV.invert(); cam.near = camera.near; cam.far = camera.far; cam.projectionMatrix.copy(camera.projectionMatrix); cam.projectionMatrixInverse.copy(camera.projectionMatrixInverse); cam.projectionMatrix.elements[14] *= p.hulk ? p.near / (p.near + 1.3) /* the blast has dented the skin inwards round a hole, and it has to win (through.js) */ : 1 - B.push / Math.max(4, p.far); 
         cam.matrixWorld.multiplyMatrices(INV, camera.matrixWorld); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.matrix.copy(cam.matrixWorld); cam.matrix.decompose(cam.position, cam.quaternion, cam.scale); SEEN.setFromProjectionMatrix(E4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const on = [];
-        for (const id of p.zones) { const o = rooms.made.get(id); if (!o) continue; const u = o.room.uniforms; on.push([o, o.room.lay(cut.value, sea.value, day.value, p.holes.filter((h) => { const z = ZONES.find((q) => q.id === id).box; return h.z > z[4] - 2 && h.z < z[5] + 2; }), p.power)]); o.room.group.visible = true; o.room.cull(SEEN, cam.position, much.fine, p.cut[0] - 3, p.cut[1] + 3); /* the lining shares its shape, and with it what is left out */ lining(o).visible = true; void u; }
+        for (const id of p.zones) { const o = rooms.made.get(id); if (!o) continue; const u = o.room.uniforms; on.push([o, o.room.lay(cut.value, sea.value, day.value, p.holes.filter((h) => { const z = ZONES.find((q) => q.id === id).box; return h.z > z[4] - 2 && h.z < z[5] + 2; }), p.power)]); o.room.group.visible = true; o.room.cull(SEEN, cam.position, much.fine, stretches(p.cut, p.holes, much.sees)); /* the lining shares its shape, and with it what is left out */ lining(o).visible = true; void u; }
         for (const [id, m] of fill) m.visible = !p.hulk && p.zones.includes(id) && rooms.made.has(id); /* through a hole one looks past the wall, not at its back */
         renderer.render(ship.scene, cam); renderer.render(scene, cam); for (const [o, back] of on) { back(); o.room.group.visible = false; }
       }
