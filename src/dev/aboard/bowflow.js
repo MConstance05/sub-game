@@ -35,9 +35,11 @@ const FLOW = /* glsl */ `
 // Foam, the same wherever it is: clots of many sizes, holes between them, threads where it thins out. u: metres on the water, much: how much of it there is, 0 to 1. Comes back: how white, how high it stands
 const FOAM = /* glsl */ `
   float gHigh; vec2 turn_(vec2 p) { return vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8); }
+  vec4 look_(vec2 at, vec2 dx, vec2 dy, float k) { return textureGrad(uNoise, at, dx * k, dy * k); } // with the size of a point worked out before the question whether there is any foam: only then can the card really leave the looks out (Direct3D takes ordinary ones out of a branch and does them always)
   float froth_(vec2 u, float much, float dist) {
-    float near1 = exp(-dist / 150.0), near2 = exp(-dist / 45.0), n1 = texture2D(uNoise, u / 21.0).g; vec2 w = u + (vec2(n1, texture2D(uNoise, u / 17.0 + 0.4).r) - 0.5) * 1.2;
-    float n2 = texture2D(uNoise, turn_(w) / 7.3).b; w += (vec2(n2, n1) - 0.5) * 0.4; float n3 = mix(0.5, texture2D(uNoise, turn_(turn_(w)) / 2.7 + uTime * 0.012).r, near1), n4 = mix(0.5, texture2D(uNoise, turn_(u) / 1.3 - uTime * 0.015).g, near1), n5 = mix(0.5, texture2D(uNoise, turn_(turn_(u)) / 0.47 + 0.3).b, near2);
+    vec2 dx = dFdx(u), dy = dFdy(u); gHigh = 0.5; if (much <= 0.02) return 0.0;
+    vec2 ax = turn_(dx), ay = turn_(dy), bx = turn_(ax), by = turn_(ay); float near1 = exp(-dist / 150.0), near2 = exp(-dist / 45.0), n1 = look_(u / 21.0, dx, dy, 1.0 / 21.0).g; vec2 w = u + (vec2(n1, look_(u / 17.0 + 0.4, dx, dy, 1.0 / 17.0).r) - 0.5) * 1.2;
+    float n2 = look_(turn_(w) / 7.3, ax, ay, 1.0 / 7.3).b; w += (vec2(n2, n1) - 0.5) * 0.4; float n3 = mix(0.5, look_(turn_(turn_(w)) / 2.7 + uTime * 0.012, bx, by, 1.0 / 2.7).r, near1), n4 = mix(0.5, look_(turn_(u) / 1.3 - uTime * 0.015, ax, ay, 1.0 / 1.3).g, near1), n5 = near2 > 0.02 ? mix(0.5, look_(turn_(turn_(u)) / 0.47 + 0.3, bx, by, 1.0 / 0.47).b, near2) : 0.5;
     float pat = n1 * 0.20 + n2 * 0.27 + n3 * 0.25 + n4 * 0.17 + n5 * 0.11, low = 0.78 - 0.60 * much, body = smoothstep(low, low + 0.20, pat), web = (1.0 - smoothstep(0.0, 0.06, abs(n3 * 0.55 + n4 * 0.45 - 0.5))) * smoothstep(low - 0.16, low, pat);
     gHigh = n2 * 0.35 + n3 * 0.35 + n4 * 0.2 + n5 * 0.1; return max(body * (0.72 + 0.28 * smoothstep(0.35, 0.60, n4 * 0.6 + n5 * 0.4)), web * 0.10) * smoothstep(0.02, 0.22, much);
   }`;
@@ -58,8 +60,10 @@ const material = () => new THREE.ShaderMaterial({
       vec4 mv = viewMatrix * vec4(vW, 1.0); gl_Position = projectionMatrix * mv; float dist = length(mv.xyz), by = (0.10 + min(dist * 0.0016, 1.5)) * dist / max(abs(cameraPosition.y - vW.y), dist * 0.06) * smoothstep(0.0, 1.5, vHow.w); vec4 z = projectionMatrix * vec4(mv.xyz * (1.0 - min(by / dist, 0.3)), 1.0); gl_Position.z = z.z / z.w * gl_Position.w; }`.replace('uniform vec4 uPlace;', 'uniform vec4 uPlace; uniform float uPlaceZ;'),
   fragmentShader: /* glsl */ `
     varying vec3 vW, vN; varying vec4 vHow; varying vec3 vQ; uniform sampler2D uNoise, uRipple; uniform vec4 uFlow, uPlace; uniform float uSurge, uDry, uTime, uUnder, uFogDensity; uniform vec3 uSun, uFog; ${SKY} ${SEEN} ${NEAR_GLSL} ${FOAM}
+    float quiet(float s, float o) { float w = clamp(0.8 + 0.27 * (s - 6.0), 0.5, 8.5) * 1.35; return s < 4.0 ? 0.0 : o < w * 1.35 ? 1.0 : 0.55 * exp(-o / (w * 1.4)); } // the most foam there can be beside the hull
     void main() {
       if (uUnder > 0.5) discard; float s = vQ.x, L = abs(vQ.y), h = vHow.x, e = vHow.y, o = vHow.z, on = step(0.5, vQ.z), deep = on > 0.5 ? vHow.w : 9.0; if (deep < -0.9) discard; deep = max(deep, 0.0); // the hull itself hides what is inside it
+      if (on < 0.01 && e < 0.0 && h < 0.010 && quiet(s, o) < 0.02) discard; // flat water before the crest, where no foam comes either: whatever follows would end as nothing
       vec3 v = cameraPosition - vW; float dist = length(v), close = exp(-dist / 260.0); v /= dist; float gone = s - uFlow.y, ahead = smoothstep(4.0, -4.0, e);
       // Everything in it is carried aft and drawn out that way, the more so the nearer it has come to the hull
       const float pull = 1.3; /* the same everywhere: the boat has gone thousands of metres, and any change of scale from place to place would draw that out into stripes */ vec2 u = vec2(gone / pull, vQ.y * 1.15);
@@ -118,7 +122,9 @@ export const bowFlow = (skin, stem, floats) => (stage) => {
     const a = r / (ROWS - 1), b = (c / (COLS - 1)) * 2 - 1, s = a < 0.14 ? FROM + (a / 0.14) * (FROM * -1 - 8) : a < 0.70 ? -8 + ((a - 0.14) / 0.56) * 30 : 22 + ((a - 0.70) / 0.30) ** 1.25 * (TO - 22), x = Math.sign(b) * (Math.abs(b) < 0.6 ? Math.abs(b) / 0.6 * 11 : 11 + ((Math.abs(b) - 0.6) / 0.4) ** 1.4 * (WIDE - 11)); P.setXYZ(i, x, 0, s); H[i * 2] = look.at(s, x); H[i * 2 + 1] = look.side(s); }
   g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.setAttribute('aHull', new THREE.BufferAttribute(H, 2));
   // From further off every second point is enough: the same points, so nothing moves when it changes over.
-  const every = (k) => { const l = []; for (let r = 0; r + k < ROWS; r += k) for (let c = 0; c + k < COLS; c += k) { const a = r * COLS + c, b = a + k * COLS; l.push(a, b, a + k, b, b + k, a + k); } return l; }, rough = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) rough.setAttribute(n, a); rough.setIndex(every(2));
+  // Cells in which there is never anything to see are left out: too far before the crest, and no foam from the hull either (the same rule as `quiet` in the shader)
+  const empty = (i) => { const s = P.getZ(i), L = Math.abs(P.getX(i)), a = L / K, r = Math.hypot(M, a), d = a / K / r, e = (s + AHEAD + M - r) / Math.hypot(1, d), o = L - H[i * 2 + 1], w = clamp(0.8 + 0.27 * (s - 6), 0.5, 8.5) * 1.35; return L > WIDE - 0.5 || s < FROM + 0.5 || s > TO - 0.5 || (e < -18.5 && H[i * 2] < -50 && (s < 4 || (o > w * 1.35 && 0.55 * Math.exp(-o / (w * 1.4)) < 0.02))); };
+  const every = (k) => { const l = []; for (let r = 0; r + k < ROWS; r += k) for (let c = 0; c + k < COLS; c += k) { const a = r * COLS + c, b = a + k * COLS; if ([a, a + k, b, b + k].every(empty)) continue; l.push(a, b, a + k, b, b + k, a + k); } return l; }, rough = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) rough.setAttribute(n, a); rough.setIndex(every(2)); g.setIndex(every(1));
   const nets = Array.from({ length: BOATS }, () => { const m = new THREE.Mesh(g, material()); m.material.uniforms.uPlaceZ = { value: -stem }; m.frustumCulled = false; m.renderOrder = 5.18; m.visible = false; stage.scene.add(m); return m; }), all = [];
   const cuts = Object.entries(CUTS).flatMap(([name, q]) => { const net = cutNet(q); return Array.from({ length: 2 }, () => { const m = new THREE.Mesh(net, cutter()); m.material.uniforms.uSize.value = q.size; m.name = name; m.frustumCulled = false; m.renderOrder = 5.19; m.visible = false; stage.scene.add(m); return m; }); }), open = [];
   return {
