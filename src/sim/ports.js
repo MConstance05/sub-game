@@ -47,12 +47,18 @@ export function rises(o, s, dt, rate, long, lean = 0) { // true while some of it
   return false;
 }
 // Out of a slanted tube with a lining of its own (a boat that says so with `tubes`): it keeps to the middle of the tube, whatever the boat does, until its tail is outside. True while some of it is inside
-export const LANE = USUAL.tubes ? { long: USUAL.lies.tube + 5.6 } : null;
+export const LANE = USUAL.tubes ? { long: USUAL.lies.tube + 5.6, mine: 2.2 } : null; // and a mine, from where it lies
+export const MINEDIP = 0.0557; // how much a mine tube leads down towards the sea
+export const laneAt = ([x, y, z], out) => [x + Math.sign(x) * out, y + MINEDIP * (P.m[0][0] - Math.abs(x) - out), z]; // along the middle of its tube
 export function slides(o, s, dt, rate) {
   if (!LANE || !o.at || o.out >= LANE.long || !s?.alive) return false; const out = (o.out = Math.min(LANE.long, (o.out ?? 0) + rate * dt)), [x, y, z] = o.at, a = o.turned;
   Object.assign(o, outAt(s, [x + Math.sin(a) * out, y, z - Math.cos(a) * out])); o.hdg = s.hdg + a; o.pitch = s.pitch; return true;
 }
 export const portsOf = (s) => (s.ports?.size ? { pt: [...s.ports.keys()] } : {}); // the ones standing open, for drawing
+
+// Where something is, for a message: to 10 cm, or to 1 cm close to whoever it is told where it has to pass through a narrow tube
+const to = (k) => (o) => ({ x: Math.round(o.x * k) / k, y: Math.round(o.y * k) / k, z: Math.round(o.z * k) / k }), coarse = to(10), fine = to(100);
+export const spotOf = (o, me) => (LANE && me && Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < 150 ? fine : coarse)(o);
 
 // A place on the boat, out in the sea
 export function outAt(s, [x, y, z]) {

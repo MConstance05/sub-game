@@ -61,18 +61,18 @@ const PLAIN = [0.62, 0.15], METAL = [0.38, 0.75], SOFT = [0.9, 0], GLASS = [0.3,
 
 // One tube, standing at the origin with its mouth at height 0
 function buildTube(kind) {
-  const { r, top, deep, lamps, pads, rows, seg } = KIND[kind], b = builder(), big = kind === 'n', S = big ? 1 : Math.max(0.3, r / 0.995), floor = -deep, turn = (n, i, o = 0) => ((i + o) / n) * TAU;
+  const { r, top, deep, lamps, pads, rows, seg } = KIND[kind], b = builder(), big = kind === 'n', S = big ? 1 : Math.max(0.3, r / 0.995), floor = -deep, flat = LINES[kind + '0'] && 'tpb'.includes(kind) ? 0.35 : 1, /* in the narrow tubes of a boat with linings of their own what rubs is thin: fins pass within 2 cm */ turn = (n, i, o = 0) => ((i + o) / n) * TAU;
   const steps = Math.round((deep + top) / (big ? 0.42 : 0.5)), wall = []; for (let i = 0; i <= steps; i++) wall.push([r, top + ((floor - top) * i) / steps]);
-  b.lathe(wall.reverse(), seg, PAINT, PLAIN);
+  b.lathe(wall.reverse(), seg, LINES[kind + '0'] && 'tpmd'.includes(kind) ? PAINT.map((v) => v * 0.42) : PAINT, PLAIN); // where the sea stands between two shots, and daylight comes in at a slant, the lining is dark
   b.lathe([[r, top - 0.10 * S], [r - 0.035 * S, top - 0.07 * S], [r - 0.035 * S, top - 0.01], [r + 0.02, top]], seg, STEEL, METAL); // the lip of the lining
   // Welded rings between the lengths of the lining, each with its bolts
   const joints = big ? [-2.9, -5.65, -8.45] : [top - (deep + top) * 0.36, top - (deep + top) * 0.70];
   for (const h of joints) { b.lathe([[r, h - 0.075 * S], [r - 0.030 * S, h - 0.055 * S], [r - 0.030 * S, h + 0.055 * S], [r, h + 0.075 * S]], seg, STEEL, METAL); if (big) for (let i = 0; i < 24; i++) b.block(turn(24, i, 0.5), r - 0.028, h, 0.045, 0.045, 0.018, DARK, METAL); }
   // Rubber pads that hold the missile, on steel backs
-  for (const h of rows) for (let i = 0; i < pads; i++) { const a = turn(pads, i, 0.5), w = ((TAU * r) / pads) * 0.70; if (big) b.block(a, r, h, w * 1.08, 0.60, 0.022, STEEL, METAL); b.block(a, r - (big ? 0.02 : 0), h, w, (big ? 0.52 : 0.30 * S + 0.1), 0.048 * S, RUBBER, SOFT, { slope: 0.88 }); }
+  for (const h of rows) for (let i = 0; i < pads; i++) { const a = turn(pads, i, 0.5), w = ((TAU * r) / pads) * 0.70; if (big) b.block(a, r, h, w * 1.08, 0.60, 0.022, STEEL, METAL); b.block(a, r - (big ? 0.02 : 0), h, w, (big ? 0.52 : 0.30 * S + 0.1), 0.048 * S * flat, RUBBER, SOFT, { slope: 0.88 }); }
   // Rails the whole way down, pipes and cable trays between them
   const long = floor - top + 0.25;
-  for (let i = 0; i < 4; i++) { const a = turn(4, i, 0.5 / pads * 4), w = 0.075 * S; b.block(a, r, top + long / 2 - 0.12, w, -long, 0.060 * S, STEEL, METAL); b.block(a, r - 0.055 * S, top + long / 2 - 0.12, w * 0.4, -long, 0.010, BRASS, METAL); }
+  for (let i = 0; i < 4; i++) { const a = turn(4, i, 0.5 / pads * 4), w = 0.075 * S; b.block(a, r, top + long / 2 - 0.12, w, -long, 0.060 * S * flat, STEEL, METAL); b.block(a, r - 0.055 * S * flat, top + long / 2 - 0.12, w * 0.4, -long, 0.010 * flat, BRASS, METAL); }
   for (const [a, q, c] of big ? [[0.98, 0.030, STEEL], [1.06, 0.018, BRASS], [2.55, 0.026, RED], [4.12, 0.030, STEEL], [4.20, 0.018, DARK], [5.62, 0.022, YELLOW]] : [[0.98, 0.022, STEEL], [4.12, 0.018, BRASS]]) {
     const x = Math.cos(a) * (r - q * S - 0.004), z = Math.sin(a) * (r - q * S - 0.004); b.post(x, z, floor, top - 0.12 * S, q * S, big ? 7 : 5, c, METAL);
     if (big) for (let h = top - 0.5; h > floor; h -= 1.15) b.block(a, r, h, q * 3.4, 0.05, q * 2 + 0.012, DARK, METAL);

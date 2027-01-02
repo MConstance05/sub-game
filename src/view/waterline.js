@@ -78,10 +78,11 @@ export function createWaterline(renderer) {
     // light(under) sets the scene up for air or water
     render(world, camera, time, light) {
       camera.updateMatrixWorld();
-      const e = camera.matrixWorld.elements, c = camera.position, t = Math.tan((camera.fov * Math.PI) / 360) * LENS, w = t * camera.aspect;
+      const glass = camera.userData.glass ?? LENS; // somebody who stands on a deck has it right before the eyes: 2.4 m ahead would be the sea at their feet
+      const e = camera.matrixWorld.elements, c = camera.position, t = Math.tan((camera.fov * Math.PI) / 360) * glass, w = t * camera.aspect;
       r.set(e[0], e[1], e[2]); up.set(e[4], e[5], e[6]); f.set(-e[8], -e[9], -e[10]);
-      const at = (s) => waveHeight(c.x + f.x * LENS + r.x * w * s, c.z + f.z * LENS + r.z * w * s, time);
-      u.uLine.value.set(c.y + f.y * LENS, r.y * w, up.y * t, 0); u.uWave.value.set(at(-1), at(0), at(1)); u.uAspect.value = camera.aspect;
+      const at = (s) => waveHeight(c.x + f.x * glass + r.x * w * s, c.z + f.z * glass + r.z * w * s, time);
+      u.uLine.value.set(c.y + f.y * glass, r.y * w, up.y * t, 0); u.uWave.value.set(at(-1), at(0), at(1)); u.uAspect.value = camera.aspect;
       const h = [corner(-1, -1), corner(1, -1), corner(-1, 1), corner(1, 1)], split = Math.min(...h) < 0.15 && Math.max(...h) > -0.15;
       const sea = waveHeight(c.x, c.z, time);
       if (!split) {

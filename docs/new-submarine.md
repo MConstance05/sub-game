@@ -50,7 +50,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | A walk through the control room (78 s) | `node tools/boat/tour.mjs <file.mp4>` |
 | Every weapon leaving the boat, at normal speed and slowly, out of a real recorded match; the boat in the sea from 14 places (`--list`) | `node tools/boat/deploy.mjs <folder> [names] [--stills 4] [--size 1920x1080]` (films need ffmpeg and a graphics card) |
 | The outside as somebody sees it who walks on deck, in the sail or on the bridge, with hatches open; also a place inside with a lower hatch shut, half open or open | `EYE="name=x,z,yaw,pitch …" OPEN=fore,sail node tools/boat/aboard.mjs tools/boat/eye.mjs <folder>` (its head says the rest) |
-| Does a weapon pass through anything on its way out; each launch from two more places | `node tools/boat/deploy.mjs <folder> --check`, `--angles` |
+| Does a weapon pass through anything on its way out (`--track`: where it is, moment by moment); each launch from two more places | `node tools/boat/deploy.mjs <folder> --check`, `--angles` |
 | Does a lower hatch touch anything in its room | `node tools/boat/swing.mjs` |
 | A film through all finished rooms (rooms not there yet are left out) | `node tools/boat/rounds.mjs <file.mp4>`, `--stills` for one picture of each shot |
 | A finished room while it is made | `node tools/boat/model/look.mjs <folder> --room torpedo.3` |
