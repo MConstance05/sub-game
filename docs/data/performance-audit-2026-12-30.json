@@ -1,0 +1,3810 @@
+{
+ "what": "Raw numbers behind docs/performance-audit.md",
+ "at": "2026-12-30",
+ "commit": "016cf6e",
+ "computer": "Ryzen 7 9800X3D, RTX 5070 Ti, Windows 11, Chrome, 3440x1440, high unless said otherwise",
+ "levels": {
+  "high 3440x1440": {
+   "typical": {
+    "fps.mean": 404.595,
+    "fps.low1": 245.38,
+    "gpu.mean": 2.165,
+    "gpu.p99": 3.339,
+    "bound": "graphics card",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 0,
+     "8.33": 0,
+     "11.11": 0,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 8091
+   },
+   "carrier": {
+    "fps.mean": 163.283,
+    "fps.low1": 111.111,
+    "gpu.mean": 5.698,
+    "gpu.p99": 6.56,
+    "bound": "both",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 68,
+     "8.33": 8,
+     "11.11": 1,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 1632
+   },
+   "fleet": {
+    "fps.mean": 101.444,
+    "fps.low1": 84.686,
+    "gpu.mean": 6.274,
+    "gpu.p99": 7.101,
+    "bound": "processor",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 1216,
+     "8.33": 1216,
+     "11.11": 17,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 1216
+   },
+   "most": {
+    "fps.mean": 145.092,
+    "fps.low1": 67.58,
+    "gpu.mean": 5.529,
+    "gpu.p99": 7.12,
+    "bound": "both",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 1116,
+     "8.33": 345,
+     "11.11": 65,
+     "16.67": 6,
+     "33.33": 1
+    },
+    "frames": 3771
+   }
+  },
+  "medium 3440x1440": {
+   "typical": {
+    "fps.mean": 474.438,
+    "fps.low1": 282.822,
+    "gpu.mean": 1.764,
+    "gpu.p99": 2.913,
+    "bound": "graphics card",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 0,
+     "8.33": 0,
+     "11.11": 0,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 9488
+   },
+   "carrier": {
+    "fps.mean": 161.854,
+    "fps.low1": 123.077,
+    "gpu.mean": 5.733,
+    "gpu.p99": 6.556,
+    "bound": "both",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 84,
+     "8.33": 5,
+     "11.11": 0,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 1617
+   },
+   "fleet": {
+    "fps.mean": 101.536,
+    "fps.low1": 77.32,
+    "gpu.mean": 6.241,
+    "gpu.p99": 7.227,
+    "bound": "processor",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 1218,
+     "8.33": 1218,
+     "11.11": 18,
+     "16.67": 1,
+     "33.33": 0
+    },
+    "frames": 1218
+   },
+   "most": {
+    "fps.mean": 145.631,
+    "fps.low1": 70.085,
+    "gpu.mean": 5.478,
+    "gpu.p99": 6.868,
+    "bound": "both",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 1047,
+     "8.33": 351,
+     "11.11": 66,
+     "16.67": 4,
+     "33.33": 0
+    },
+    "frames": 3785
+   }
+  },
+  "low 3440x1440": {
+   "typical": {
+    "fps.mean": 550.255,
+    "fps.low1": 330.43,
+    "gpu.mean": 1.2,
+    "gpu.p99": 2.018,
+    "bound": "graphics card",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 1,
+     "8.33": 0,
+     "11.11": 0,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 11004
+   },
+   "carrier": {
+    "fps.mean": 187.79,
+    "fps.low1": 143.939,
+    "gpu.mean": 3.475,
+    "gpu.p99": 4.263,
+    "bound": "processor",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 6,
+     "8.33": 2,
+     "11.11": 0,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 1877
+   },
+   "fleet": {
+    "fps.mean": 113.325,
+    "fps.low1": 74.192,
+    "gpu.mean": 4.445,
+    "gpu.p99": 5.985,
+    "bound": "processor",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 1359,
+     "8.33": 1225,
+     "11.11": 12,
+     "16.67": 2,
+     "33.33": 0
+    },
+    "frames": 1359
+   },
+   "most": {
+    "fps.mean": 162.552,
+    "fps.low1": 72.464,
+    "gpu.mean": 3.402,
+    "gpu.p99": 4.675,
+    "bound": "processor",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 421,
+     "8.33": 332,
+     "11.11": 39,
+     "16.67": 6,
+     "33.33": 1
+    },
+    "frames": 4226
+   }
+  },
+  "high 1920x1080": {
+   "typical": {
+    "fps.mean": 557.5,
+    "fps.low1": 356.112,
+    "gpu.mean": 1.613,
+    "gpu.p99": 2.526,
+    "bound": "graphics card",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 1,
+     "8.33": 0,
+     "11.11": 0,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 11149
+   },
+   "carrier": {
+    "fps.mean": 170.287,
+    "fps.low1": 136,
+    "gpu.mean": 4.173,
+    "gpu.p99": 4.86,
+    "bound": "processor",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 11,
+     "8.33": 2,
+     "11.11": 0,
+     "16.67": 0,
+     "33.33": 0
+    },
+    "frames": 1702
+   },
+   "fleet": {
+    "fps.mean": 102.941,
+    "fps.low1": 77.17,
+    "gpu.mean": 5.722,
+    "gpu.p99": 6.775,
+    "bound": "processor",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 1234,
+     "8.33": 1234,
+     "11.11": 12,
+     "16.67": 1,
+     "33.33": 0
+    },
+    "frames": 1234
+   },
+   "most": {
+    "fps.mean": 154.529,
+    "fps.low1": 75.33,
+    "gpu.mean": 3.861,
+    "gpu.p99": 5.25,
+    "bound": "processor",
+    "over": {
+     "50": 0,
+     "100": 0,
+     "250": 0,
+     "500": 0,
+     "6.94": 517,
+     "8.33": 337,
+     "11.11": 38,
+     "16.67": 2,
+     "33.33": 0
+    },
+    "frames": 4017
+   }
+  }
+ },
+ "without": {
+  "typical": {
+   "without: floor: all of it": {
+    "cpu": 0.243,
+    "gpu": 0.364,
+    "calls": 132,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 25 m": {
+    "cpu": 0.1,
+    "gpu": 0.216,
+    "calls": 80,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 70 m": {
+    "cpu": 0.097,
+    "gpu": 0.216,
+    "calls": 77,
+    "times": 1
+   },
+   "without: floor: stones and boulders": {
+    "cpu": 0.01,
+    "gpu": -0.01,
+    "calls": 0,
+    "times": 1
+   },
+   "without: floor: beyond 1,200 m": {
+    "cpu": 0.097,
+    "gpu": 0.109,
+    "calls": 82,
+    "times": 1
+   },
+   "without: things smaller than 2 dots": {
+    "cpu": 0.04,
+    "gpu": -0.03,
+    "calls": 11,
+    "times": 1
+   },
+   "without: things smaller than 4 dots": {
+    "cpu": 0.033,
+    "gpu": 0.05,
+    "calls": 34,
+    "times": 1
+   },
+   "without: things smaller than 8 dots": {
+    "cpu": 0.05,
+    "gpu": 0.067,
+    "calls": 49,
+    "times": 1
+   },
+   "without: particles (points)": {
+    "cpu": 0.02,
+    "gpu": 0.014,
+    "calls": 4,
+    "times": 1
+   },
+   "without: wakes, bow waves, foam (order 5 to 5.3)": {
+    "cpu": 0.013,
+    "gpu": -0.018,
+    "calls": 1,
+    "times": 1
+   },
+   "without: smoke, fire and other late things (order above 5.4)": {
+    "cpu": 0.03,
+    "gpu": 0.005,
+    "calls": 3,
+    "times": 1
+   },
+   "without: the sea": {
+    "cpu": 0.003,
+    "gpu": 0.335,
+    "calls": 1,
+    "times": 1
+   },
+   "without: places worked out again (matrices)": {
+    "cpu": 0.05,
+    "gpu": 0.01,
+    "calls": 0,
+    "times": 1
+   },
+   "without: sorting of what is drawn": {
+    "cpu": 0.027,
+    "gpu": -0.065,
+    "calls": 0,
+    "times": 1
+   }
+  },
+  "ships-near": {
+   "without: floor: all of it": {
+    "cpu": 0.253,
+    "gpu": 1.318,
+    "calls": 219,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 25 m": {
+    "cpu": 0.07,
+    "gpu": 0.708,
+    "calls": 77,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 70 m": {
+    "cpu": 0.077,
+    "gpu": 0.63,
+    "calls": 72,
+    "times": 1
+   },
+   "without: floor: stones and boulders": {
+    "cpu": 0.02,
+    "gpu": 0.012,
+    "calls": 7,
+    "times": 1
+   },
+   "without: floor: beyond 1,200 m": {
+    "cpu": 0.077,
+    "gpu": 0.615,
+    "calls": 86,
+    "times": 1
+   },
+   "without: things smaller than 2 dots": {
+    "cpu": 0.047,
+    "gpu": -0.013,
+    "calls": 18,
+    "times": 1
+   },
+   "without: things smaller than 4 dots": {
+    "cpu": 0.073,
+    "gpu": -0.007,
+    "calls": 43,
+    "times": 1
+   },
+   "without: things smaller than 8 dots": {
+    "cpu": 0.16,
+    "gpu": 0.004,
+    "calls": 80,
+    "times": 1
+   },
+   "without: particles (points)": {
+    "cpu": 0.013,
+    "gpu": -0.005,
+    "calls": 10,
+    "times": 1
+   },
+   "without: wakes, bow waves, foam (order 5 to 5.3)": {
+    "cpu": 0.057,
+    "gpu": 0.179,
+    "calls": 24,
+    "times": 1
+   },
+   "without: smoke, fire and other late things (order above 5.4)": {
+    "cpu": 0.01,
+    "gpu": -0.003,
+    "calls": 9,
+    "times": 1
+   },
+   "without: the sea": {
+    "cpu": 0.04,
+    "gpu": 0.324,
+    "calls": 1,
+    "times": 1
+   },
+   "without: places worked out again (matrices)": {
+    "cpu": 0.09,
+    "gpu": 0.003,
+    "calls": 0,
+    "times": 1
+   },
+   "without: sorting of what is drawn": {
+    "cpu": -0.427,
+    "gpu": -0.822,
+    "calls": 0,
+    "times": 1
+   }
+  },
+  "carrier": {
+   "without: floor: all of it": {
+    "cpu": 0.1,
+    "gpu": 1.192,
+    "calls": 86,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 25 m": {
+    "cpu": 0.037,
+    "gpu": 1.049,
+    "calls": 26,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 70 m": {
+    "cpu": 0.037,
+    "gpu": 0.768,
+    "calls": 24,
+    "times": 1
+   },
+   "without: floor: stones and boulders": {
+    "cpu": -0.043,
+    "gpu": 0.002,
+    "calls": 2,
+    "times": 1
+   },
+   "without: floor: beyond 1,200 m": {
+    "cpu": 0.037,
+    "gpu": 0.496,
+    "calls": 15,
+    "times": 1
+   },
+   "without: things smaller than 2 dots": {
+    "cpu": 0.113,
+    "gpu": 0.003,
+    "calls": 17,
+    "times": 1
+   },
+   "without: things smaller than 4 dots": {
+    "cpu": 0.163,
+    "gpu": -0.006,
+    "calls": 33,
+    "times": 1
+   },
+   "without: things smaller than 8 dots": {
+    "cpu": 0.34,
+    "gpu": 0.016,
+    "calls": 80,
+    "times": 1
+   },
+   "without: particles (points)": {
+    "cpu": 0,
+    "gpu": 0.003,
+    "calls": 10,
+    "times": 1
+   },
+   "without: wakes, bow waves, foam (order 5 to 5.3)": {
+    "cpu": 0.067,
+    "gpu": 0.081,
+    "calls": 21,
+    "times": 1
+   },
+   "without: smoke, fire and other late things (order above 5.4)": {
+    "cpu": 0.13,
+    "gpu": 0.012,
+    "calls": 33,
+    "times": 1
+   },
+   "without: the sea": {
+    "cpu": 0.003,
+    "gpu": 0.484,
+    "calls": 1,
+    "times": 1
+   },
+   "without: places worked out again (matrices)": {
+    "cpu": 0.207,
+    "gpu": -0.004,
+    "calls": 0,
+    "times": 1
+   },
+   "without: sorting of what is drawn": {
+    "cpu": -0.227,
+    "gpu": -0.085,
+    "calls": 0,
+    "times": 1
+   }
+  },
+  "fleet": {
+   "without: floor: all of it": {
+    "cpu": 0.303,
+    "gpu": 0.38,
+    "calls": 223,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 25 m": {
+    "cpu": 0.077,
+    "gpu": 0.289,
+    "calls": 77,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 70 m": {
+    "cpu": 0.053,
+    "gpu": 0.295,
+    "calls": 72,
+    "times": 1
+   },
+   "without: floor: stones and boulders": {
+    "cpu": -0.013,
+    "gpu": 0.003,
+    "calls": 7,
+    "times": 1
+   },
+   "without: floor: beyond 1,200 m": {
+    "cpu": 0.107,
+    "gpu": 0.306,
+    "calls": 86,
+    "times": 1
+   },
+   "without: things smaller than 2 dots": {
+    "cpu": 0.59,
+    "gpu": 0.308,
+    "calls": 218,
+    "times": 1
+   },
+   "without: things smaller than 4 dots": {
+    "cpu": 1.147,
+    "gpu": 0.329,
+    "calls": 530,
+    "times": 1
+   },
+   "without: things smaller than 8 dots": {
+    "cpu": 2.12,
+    "gpu": 0.444,
+    "calls": 969,
+    "times": 1
+   },
+   "without: particles (points)": {
+    "cpu": 0.06,
+    "gpu": 0.015,
+    "calls": 40,
+    "times": 1
+   },
+   "without: wakes, bow waves, foam (order 5 to 5.3)": {
+    "cpu": 0.07,
+    "gpu": 0.124,
+    "calls": 34,
+    "times": 1
+   },
+   "without: smoke, fire and other late things (order above 5.4)": {
+    "cpu": 0.443,
+    "gpu": -0.007,
+    "calls": 111,
+    "times": 1
+   },
+   "without: the sea": {
+    "cpu": 0.01,
+    "gpu": 0.368,
+    "calls": 1,
+    "times": 1
+   },
+   "without: places worked out again (matrices)": {
+    "cpu": 0.26,
+    "gpu": 0.011,
+    "calls": 0,
+    "times": 1
+   },
+   "without: sorting of what is drawn": {
+    "cpu": -1.743,
+    "gpu": -1.707,
+    "calls": 0,
+    "times": 1
+   }
+  },
+  "defences": {
+   "without: floor: all of it": {
+    "cpu": 0.183,
+    "gpu": 1.454,
+    "calls": 134,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 25 m": {
+    "cpu": 0.053,
+    "gpu": 1.353,
+    "calls": 39,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 70 m": {
+    "cpu": 0.047,
+    "gpu": 0.844,
+    "calls": 34,
+    "times": 1
+   },
+   "without: floor: stones and boulders": {
+    "cpu": 0.003,
+    "gpu": 0.02,
+    "calls": 5,
+    "times": 1
+   },
+   "without: floor: beyond 1,200 m": {
+    "cpu": 0.06,
+    "gpu": 0.571,
+    "calls": 36,
+    "times": 1
+   },
+   "without: things smaller than 2 dots": {
+    "cpu": 0.163,
+    "gpu": 0.002,
+    "calls": 48,
+    "times": 1
+   },
+   "without: things smaller than 4 dots": {
+    "cpu": 0.293,
+    "gpu": 0.011,
+    "calls": 113,
+    "times": 1
+   },
+   "without: things smaller than 8 dots": {
+    "cpu": 0.477,
+    "gpu": 0.021,
+    "calls": 175,
+    "times": 1
+   },
+   "without: particles (points)": {
+    "cpu": 0.04,
+    "gpu": 0.036,
+    "calls": 17,
+    "times": 1
+   },
+   "without: wakes, bow waves, foam (order 5 to 5.3)": {
+    "cpu": 0.097,
+    "gpu": 0.288,
+    "calls": 44,
+    "times": 1
+   },
+   "without: smoke, fire and other late things (order above 5.4)": {
+    "cpu": 0.113,
+    "gpu": 0.324,
+    "calls": 51,
+    "times": 1
+   },
+   "without: the sea": {
+    "cpu": 0.027,
+    "gpu": 0.658,
+    "calls": 1,
+    "times": 1
+   },
+   "without: places worked out again (matrices)": {
+    "cpu": 0.213,
+    "gpu": -0.002,
+    "calls": 0,
+    "times": 1
+   },
+   "without: sorting of what is drawn": {
+    "cpu": -0.37,
+    "gpu": -0.499,
+    "calls": 0,
+    "times": 1
+   }
+  },
+  "most": {
+   "without: floor: all of it": {
+    "cpu": 0.323,
+    "gpu": 1.328,
+    "calls": 243,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 25 m": {
+    "cpu": 0.097,
+    "gpu": 0.938,
+    "calls": 71,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 70 m": {
+    "cpu": 0.073,
+    "gpu": 0.977,
+    "calls": 66,
+    "times": 1
+   },
+   "without: floor: stones and boulders": {
+    "cpu": 0.007,
+    "gpu": 0.019,
+    "calls": 6,
+    "times": 1
+   },
+   "without: floor: beyond 1,200 m": {
+    "cpu": 0.107,
+    "gpu": 0.682,
+    "calls": 78,
+    "times": 1
+   },
+   "without: things smaller than 2 dots": {
+    "cpu": 0.447,
+    "gpu": 0.013,
+    "calls": 131,
+    "times": 1
+   },
+   "without: things smaller than 4 dots": {
+    "cpu": 0.583,
+    "gpu": 0.067,
+    "calls": 235,
+    "times": 1
+   },
+   "without: things smaller than 8 dots": {
+    "cpu": 0.683,
+    "gpu": 0.075,
+    "calls": 284,
+    "times": 1
+   },
+   "without: particles (points)": {
+    "cpu": 0.007,
+    "gpu": 0.027,
+    "calls": 15,
+    "times": 1
+   },
+   "without: wakes, bow waves, foam (order 5 to 5.3)": {
+    "cpu": 0.033,
+    "gpu": 0.017,
+    "calls": 14,
+    "times": 1
+   },
+   "without: smoke, fire and other late things (order above 5.4)": {
+    "cpu": 0.19,
+    "gpu": 0.156,
+    "calls": 53,
+    "times": 1
+   },
+   "without: the sea": {
+    "cpu": 0.013,
+    "gpu": 0.409,
+    "calls": 1,
+    "times": 1
+   },
+   "without: places worked out again (matrices)": {
+    "cpu": 0.257,
+    "gpu": -0.001,
+    "calls": 0,
+    "times": 1
+   },
+   "without: sorting of what is drawn": {
+    "cpu": -0.21,
+    "gpu": -0.613,
+    "calls": 0,
+    "times": 1
+   }
+  }
+ },
+ "withoutAgain": {
+  "carrier": {
+   "without: floor: all of it": {
+    "cpu": 0.083,
+    "gpu": 1.059,
+    "calls": 86,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 25 m": {
+    "cpu": 0.03,
+    "gpu": 1.051,
+    "calls": 26,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 70 m": {
+    "cpu": 0.02,
+    "gpu": 0.764,
+    "calls": 24,
+    "times": 1
+   },
+   "without: floor: stones and boulders": {
+    "cpu": 0,
+    "gpu": 0.018,
+    "calls": 2,
+    "times": 1
+   },
+   "without: floor: beyond 1,200 m": {
+    "cpu": 0.017,
+    "gpu": 0.49,
+    "calls": 15,
+    "times": 1
+   },
+   "without: things smaller than 2 dots": {
+    "cpu": 0.09,
+    "gpu": -0.003,
+    "calls": 17,
+    "times": 1
+   },
+   "without: things smaller than 4 dots": {
+    "cpu": 0.177,
+    "gpu": -0.006,
+    "calls": 33,
+    "times": 1
+   },
+   "without: things smaller than 8 dots": {
+    "cpu": 0.27,
+    "gpu": 0.025,
+    "calls": 80,
+    "times": 1
+   },
+   "without: particles (points)": {
+    "cpu": 0.04,
+    "gpu": 0.003,
+    "calls": 10,
+    "times": 1
+   },
+   "without: wakes, bow waves, foam (order 5 to 5.3)": {
+    "cpu": 0.07,
+    "gpu": 0.089,
+    "calls": 21,
+    "times": 1
+   },
+   "without: smoke, fire and other late things (order above 5.4)": {
+    "cpu": 0.147,
+    "gpu": 0.007,
+    "calls": 33,
+    "times": 1
+   },
+   "without: the sea": {
+    "cpu": 0.017,
+    "gpu": 0.493,
+    "calls": 1,
+    "times": 1
+   },
+   "without: places worked out again (matrices)": {
+    "cpu": 0.21,
+    "gpu": 0.001,
+    "calls": 0,
+    "times": 1
+   },
+   "without: two turns for see-through two-sided things": {
+    "cpu": 0.08,
+    "gpu": 0.004,
+    "calls": 8,
+    "times": 1
+   },
+   "without: sorting of what is drawn": {
+    "cpu": -0.187,
+    "gpu": -0.074,
+    "calls": 0,
+    "times": 1
+   }
+  },
+  "fleet": {
+   "without: floor: all of it": {
+    "cpu": 0.273,
+    "gpu": 0.338,
+    "calls": 223,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 25 m": {
+    "cpu": 0.077,
+    "gpu": 0.313,
+    "calls": 77,
+    "times": 1
+   },
+   "without: floor: what lies wholly below 70 m": {
+    "cpu": 0.093,
+    "gpu": 0.301,
+    "calls": 72,
+    "times": 1
+   },
+   "without: floor: stones and boulders": {
+    "cpu": 0.043,
+    "gpu": 0.183,
+    "calls": 7,
+    "times": 1
+   },
+   "without: floor: beyond 1,200 m": {
+    "cpu": 0.113,
+    "gpu": 0.33,
+    "calls": 86,
+    "times": 1
+   },
+   "without: things smaller than 2 dots": {
+    "cpu": 0.587,
+    "gpu": 0.288,
+    "calls": 218,
+    "times": 1
+   },
+   "without: things smaller than 4 dots": {
+    "cpu": 1.123,
+    "gpu": 0.271,
+    "calls": 530,
+    "times": 1
+   },
+   "without: things smaller than 8 dots": {
+    "cpu": 2.07,
+    "gpu": 0.358,
+    "calls": 969,
+    "times": 1
+   },
+   "without: particles (points)": {
+    "cpu": 0.053,
+    "gpu": 0.036,
+    "calls": 40,
+    "times": 1
+   },
+   "without: wakes, bow waves, foam (order 5 to 5.3)": {
+    "cpu": 0.053,
+    "gpu": 0.113,
+    "calls": 35,
+    "times": 1
+   },
+   "without: smoke, fire and other late things (order above 5.4)": {
+    "cpu": 0.417,
+    "gpu": 0.01,
+    "calls": 111,
+    "times": 1
+   },
+   "without: the sea": {
+    "cpu": 0.02,
+    "gpu": 0.377,
+    "calls": 1,
+    "times": 1
+   },
+   "without: places worked out again (matrices)": {
+    "cpu": 0.26,
+    "gpu": 0.004,
+    "calls": 0,
+    "times": 1
+   },
+   "without: two turns for see-through two-sided things": {
+    "cpu": 0.273,
+    "gpu": 0.001,
+    "calls": 24,
+    "times": 1
+   },
+   "without: sorting of what is drawn": {
+    "cpu": -1.76,
+    "gpu": -1.684,
+    "calls": 0,
+    "times": 1
+   }
+  }
+ },
+ "differ": {
+  "typical": {
+   "(nothing: the same picture twice)": {
+    "shareOfPicture": 0,
+    "largest": 2
+   },
+   "floor: all of it": {
+    "shareOfPicture": 1.31,
+    "largest": 255
+   },
+   "floor: what lies wholly below 25 m": {
+    "shareOfPicture": 0.996,
+    "largest": 255
+   },
+   "floor: what lies wholly below 70 m": {
+    "shareOfPicture": 0.996,
+    "largest": 255
+   },
+   "floor: stones and boulders": {
+    "shareOfPicture": 0,
+    "largest": 2
+   },
+   "floor: beyond 1,200 m": {
+    "shareOfPicture": 0,
+    "largest": 7
+   },
+   "things smaller than 2 dots": {
+    "shareOfPicture": 0,
+    "largest": 28
+   },
+   "things smaller than 4 dots": {
+    "shareOfPicture": 0,
+    "largest": 68
+   },
+   "things smaller than 8 dots": {
+    "shareOfPicture": 0,
+    "largest": 88
+   },
+   "particles (points)": {
+    "shareOfPicture": 5.053,
+    "largest": 250
+   },
+   "wakes, bow waves, foam (order 5 to 5.3)": {
+    "shareOfPicture": 0,
+    "largest": 2
+   },
+   "smoke, fire and other late things (order above 5.4)": {
+    "shareOfPicture": 5.053,
+    "largest": 250
+   },
+   "the sea": {
+    "shareOfPicture": 41.478,
+    "largest": 113
+   },
+   "places worked out again (matrices)": {
+    "shareOfPicture": 0,
+    "largest": 2
+   },
+   "sorting of what is drawn": {
+    "shareOfPicture": 0.002,
+    "largest": 59
+   }
+  },
+  "ships-near": {
+   "(nothing: the same picture twice)": {
+    "shareOfPicture": 0,
+    "largest": 2
+   },
+   "floor: all of it": {
+    "shareOfPicture": 32.835,
+    "largest": 207
+   },
+   "floor: what lies wholly below 25 m": {
+    "shareOfPicture": 26.269,
+    "largest": 19
+   },
+   "floor: what lies wholly below 70 m": {
+    "shareOfPicture": 23.2,
+    "largest": 19
+   },
+   "floor: stones and boulders": {
+    "shareOfPicture": 0.129,
+    "largest": 207
+   },
+   "floor: beyond 1,200 m": {
+    "shareOfPicture": 3.237,
+    "largest": 191
+   },
+   "things smaller than 2 dots": {
+    "shareOfPicture": 0,
+    "largest": 15
+   },
+   "things smaller than 4 dots": {
+    "shareOfPicture": 0.001,
+    "largest": 172
+   },
+   "things smaller than 8 dots": {
+    "shareOfPicture": 0.004,
+    "largest": 172
+   },
+   "particles (points)": {
+    "shareOfPicture": 0.029,
+    "largest": 117
+   },
+   "wakes, bow waves, foam (order 5 to 5.3)": {
+    "shareOfPicture": 1.079,
+    "largest": 218
+   },
+   "smoke, fire and other late things (order above 5.4)": {
+    "shareOfPicture": 0.029,
+    "largest": 117
+   },
+   "the sea": {
+    "shareOfPicture": 52.866,
+    "largest": 233
+   },
+   "places worked out again (matrices)": {
+    "shareOfPicture": 0,
+    "largest": 2
+   },
+   "sorting of what is drawn": {
+    "shareOfPicture": 0.245,
+    "largest": 175
+   }
+  },
+  "carrier": {
+   "(nothing: the same picture twice)": {
+    "shareOfPicture": 0,
+    "largest": 1
+   },
+   "floor: all of it": {
+    "shareOfPicture": 37.838,
+    "largest": 205
+   },
+   "floor: what lies wholly below 25 m": {
+    "shareOfPicture": 26.69,
+    "largest": 15
+   },
+   "floor: what lies wholly below 70 m": {
+    "shareOfPicture": 0.375,
+    "largest": 10
+   },
+   "floor: stones and boulders": {
+    "shareOfPicture": 0.458,
+    "largest": 177
+   },
+   "floor: beyond 1,200 m": {
+    "shareOfPicture": 0,
+    "largest": 3
+   },
+   "things smaller than 2 dots": {
+    "shareOfPicture": 0,
+    "largest": 48
+   },
+   "things smaller than 4 dots": {
+    "shareOfPicture": 0.001,
+    "largest": 117
+   },
+   "things smaller than 8 dots": {
+    "shareOfPicture": 0.004,
+    "largest": 165
+   },
+   "particles (points)": {
+    "shareOfPicture": 0.14,
+    "largest": 170
+   },
+   "wakes, bow waves, foam (order 5 to 5.3)": {
+    "shareOfPicture": 6.043,
+    "largest": 238
+   },
+   "smoke, fire and other late things (order above 5.4)": {
+    "shareOfPicture": 0.241,
+    "largest": 170
+   },
+   "the sea": {
+    "shareOfPicture": 61.371,
+    "largest": 186
+   },
+   "places worked out again (matrices)": {
+    "shareOfPicture": 0,
+    "largest": 1
+   },
+   "sorting of what is drawn": {
+    "shareOfPicture": 0.058,
+    "largest": 88
+   }
+  },
+  "fleet": {
+   "(nothing: the same picture twice)": {
+    "shareOfPicture": 0,
+    "largest": 1
+   },
+   "floor: all of it": {
+    "shareOfPicture": 33.063,
+    "largest": 205
+   },
+   "floor: what lies wholly below 25 m": {
+    "shareOfPicture": 26.692,
+    "largest": 18
+   },
+   "floor: what lies wholly below 70 m": {
+    "shareOfPicture": 24.411,
+    "largest": 18
+   },
+   "floor: stones and boulders": {
+    "shareOfPicture": 0.145,
+    "largest": 205
+   },
+   "floor: beyond 1,200 m": {
+    "shareOfPicture": 2.322,
+    "largest": 189
+   },
+   "things smaller than 2 dots": {
+    "shareOfPicture": 0.001,
+    "largest": 43
+   },
+   "things smaller than 4 dots": {
+    "shareOfPicture": 0.008,
+    "largest": 107
+   },
+   "things smaller than 8 dots": {
+    "shareOfPicture": 0.031,
+    "largest": 176
+   },
+   "particles (points)": {
+    "shareOfPicture": 0.403,
+    "largest": 136
+   },
+   "wakes, bow waves, foam (order 5 to 5.3)": {
+    "shareOfPicture": 0.596,
+    "largest": 220
+   },
+   "smoke, fire and other late things (order above 5.4)": {
+    "shareOfPicture": 0.411,
+    "largest": 144
+   },
+   "the sea": {
+    "shareOfPicture": 55.078,
+    "largest": 238
+   },
+   "places worked out again (matrices)": {
+    "shareOfPicture": 0,
+    "largest": 1
+   },
+   "sorting of what is drawn": {
+    "shareOfPicture": 0.189,
+    "largest": 164
+   }
+  },
+  "most": {
+   "(nothing: the same picture twice)": {
+    "shareOfPicture": 0,
+    "largest": 2
+   },
+   "floor: all of it": {
+    "shareOfPicture": 24.476,
+    "largest": 85
+   },
+   "floor: what lies wholly below 25 m": {
+    "shareOfPicture": 21.989,
+    "largest": 8
+   },
+   "floor: what lies wholly below 70 m": {
+    "shareOfPicture": 21.623,
+    "largest": 8
+   },
+   "floor: stones and boulders": {
+    "shareOfPicture": 0.098,
+    "largest": 79
+   },
+   "floor: beyond 1,200 m": {
+    "shareOfPicture": 2.171,
+    "largest": 85
+   },
+   "things smaller than 2 dots": {
+    "shareOfPicture": 0.001,
+    "largest": 33
+   },
+   "things smaller than 4 dots": {
+    "shareOfPicture": 0.004,
+    "largest": 58
+   },
+   "things smaller than 8 dots": {
+    "shareOfPicture": 0.009,
+    "largest": 207
+   },
+   "particles (points)": {
+    "shareOfPicture": 0.792,
+    "largest": 81
+   },
+   "wakes, bow waves, foam (order 5 to 5.3)": {
+    "shareOfPicture": 0.021,
+    "largest": 82
+   },
+   "smoke, fire and other late things (order above 5.4)": {
+    "shareOfPicture": 99.998,
+    "largest": 194
+   },
+   "the sea": {
+    "shareOfPicture": 44.575,
+    "largest": 225
+   },
+   "places worked out again (matrices)": {
+    "shareOfPicture": 0,
+    "largest": 1
+   },
+   "sorting of what is drawn": {
+    "shareOfPicture": 23.438,
+    "largest": 164
+   }
+  }
+ },
+ "split": {
+  "typical": {
+   "frames": 8403,
+   "list": [
+    [
+     "  in the view: seabed.show",
+     0.033
+    ],
+    [
+     "drawing: handing it to three.js and the browser (stage.render)",
+     0.696
+    ],
+    [
+     "  in the view: wakes.follow",
+     0
+    ],
+    [
+     "  in the view: wakes.update",
+     0.004
+    ],
+    [
+     "  in the view: effects.update",
+     0.001
+    ],
+    [
+     "view: placing and moving everything (stage.update)",
+     0.197
+    ],
+    [
+     "snapshots blended (interp.sample)",
+     0.02
+    ],
+    [
+     "display: hud.update",
+     0.042
+    ],
+    [
+     "display: drawOverlay",
+     0.057
+    ]
+   ],
+   "work": 1.025,
+   "frame": 2.485
+  },
+  "carrier": {
+   "frames": 1783,
+   "list": [
+    [
+     "  in the view: seabed.show",
+     0.011
+    ],
+    [
+     "drawing: handing it to three.js and the browser (stage.render)",
+     3.056
+    ],
+    [
+     "snapshots blended (interp.sample)",
+     0.056
+    ],
+    [
+     "  in the view: wakes.follow",
+     0.346
+    ],
+    [
+     "  in the view: wakes.update",
+     0.116
+    ],
+    [
+     "  in the view: effects.update",
+     0.001
+    ],
+    [
+     "view: placing and moving everything (stage.update)",
+     1.932
+    ],
+    [
+     "display: hud.update",
+     0.04
+    ],
+    [
+     "display: drawOverlay",
+     0.111
+    ]
+   ],
+   "work": 5.329,
+   "frame": 6.207
+  },
+  "fleet": {
+   "frames": 1306,
+   "list": [
+    [
+     "  in the view: seabed.show",
+     0.012
+    ],
+    [
+     "drawing: handing it to three.js and the browser (stage.render)",
+     5.552
+    ],
+    [
+     "snapshots blended (interp.sample)",
+     0.017
+    ],
+    [
+     "  in the view: wakes.follow",
+     1.534
+    ],
+    [
+     "  in the view: wakes.update",
+     0.276
+    ],
+    [
+     "  in the view: effects.update",
+     0.002
+    ],
+    [
+     "view: placing and moving everything (stage.update)",
+     3.054
+    ],
+    [
+     "display: hud.update",
+     0.053
+    ],
+    [
+     "display: drawOverlay",
+     0.085
+    ]
+   ],
+   "work": 8.925,
+   "frame": 9.911
+  },
+  "most": {
+   "frames": 3924,
+   "list": [
+    [
+     "  in the view: seabed.show",
+     0.027
+    ],
+    [
+     "drawing: handing it to three.js and the browser (stage.render)",
+     3.62
+    ],
+    [
+     "snapshots blended (interp.sample)",
+     0.068
+    ],
+    [
+     "  in the view: wakes.follow",
+     0.432
+    ],
+    [
+     "  in the view: wakes.update",
+     0.142
+    ],
+    [
+     "  in the view: effects.update",
+     0.004
+    ],
+    [
+     "view: placing and moving everything (stage.update)",
+     1.92
+    ],
+    [
+     "display: hud.update",
+     0.06
+    ],
+    [
+     "display: drawOverlay",
+     0.139
+    ]
+   ],
+   "work": 5.938,
+   "frame": 6.901
+  },
+  "ships-near": {
+   "frames": 2918,
+   "list": [
+    [
+     "  in the view: seabed.show",
+     0.008
+    ],
+    [
+     "drawing: handing it to three.js and the browser (stage.render)",
+     2.05
+    ],
+    [
+     "snapshots blended (interp.sample)",
+     0.019
+    ],
+    [
+     "  in the view: wakes.follow",
+     0.838
+    ],
+    [
+     "  in the view: wakes.update",
+     0.199
+    ],
+    [
+     "  in the view: effects.update",
+     0.003
+    ],
+    [
+     "view: placing and moving everything (stage.update)",
+     1.566
+    ],
+    [
+     "display: hud.update",
+     0.057
+    ],
+    [
+     "display: drawOverlay",
+     0.051
+    ]
+   ],
+   "work": 3.488,
+   "frame": 4.371
+  },
+  "defences": {
+   "frames": 2055,
+   "list": [
+    [
+     "  in the view: seabed.show",
+     0.01
+    ],
+    [
+     "drawing: handing it to three.js and the browser (stage.render)",
+     2.781
+    ],
+    [
+     "snapshots blended (interp.sample)",
+     0.058
+    ],
+    [
+     "  in the view: wakes.follow",
+     0.708
+    ],
+    [
+     "  in the view: wakes.update",
+     0.465
+    ],
+    [
+     "  in the view: effects.update",
+     0.006
+    ],
+    [
+     "view: placing and moving everything (stage.update)",
+     3.456
+    ],
+    [
+     "display: hud.update",
+     0.06
+    ],
+    [
+     "display: drawOverlay",
+     0.11
+    ]
+   ],
+   "work": 6.528,
+   "frame": 7.733
+  },
+  "missiles": {
+   "frames": 2993,
+   "list": [
+    [
+     "  in the view: seabed.show",
+     0.016
+    ],
+    [
+     "drawing: handing it to three.js and the browser (stage.render)",
+     1.158
+    ],
+    [
+     "snapshots blended (interp.sample)",
+     0.029
+    ],
+    [
+     "  in the view: wakes.update",
+     0.14
+    ],
+    [
+     "  in the view: effects.update",
+     0.002
+    ],
+    [
+     "view: placing and moving everything (stage.update)",
+     0.815
+    ],
+    [
+     "display: hud.update",
+     0.053
+    ],
+    [
+     "display: drawOverlay",
+     0.073
+    ],
+    [
+     "  in the view: wakes.follow",
+     0.306
+    ]
+   ],
+   "work": 2.272,
+   "frame": 3.83
+  }
+ },
+ "sends": {
+  "typical": {
+   "frames": 8029,
+   "uploadKB": 73.926,
+   "list": [
+    [
+     "Points position+aAt+aInfo+aLie (order 6, 2343 KB in all)",
+     36.523
+    ],
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 70 KB in all)",
+     26.483
+    ],
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 53 KB in all)",
+     6.621
+    ],
+    [
+     "Mesh position+uv+normal+color (order 0, 0 KB in all)",
+     2.27
+    ],
+    [
+     "Points position+aSize+aGlow (order 7, 0 KB in all)",
+     1.297
+    ],
+    [
+     "Points position+aVel+aInfo+aShape (order 6, 468 KB in all)",
+     0.162
+    ],
+    [
+     "Points position+aVel+aInfo+aShape (order 6, 625 KB in all)",
+     0.108
+    ],
+    [
+     "Points position+aVel+aInfo+aShape (order 6, 312 KB in all)",
+     0.054
+    ],
+    [
+     "Mesh position+aFall (order 5.3, 25 KB in all)",
+     0.018
+    ],
+    [
+     "Mesh position+aFall (order 5.3, 18 KB in all)",
+     0.014
+    ],
+    [
+     "Mesh position+aA+aB+aAway+aBway+aLook+aMore (order 5.9, 288 KB in all)",
+     0.006
+    ]
+   ]
+  },
+  "ships-near": {
+   "frames": 2667,
+   "uploadKB": 2551.536,
+   "list": [
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 70 KB in all)",
+     876.569
+    ],
+    [
+     "Mesh position+aWake+aMore+normal (order 5.2, 28 KB in all)",
+     461.439
+    ],
+    [
+     "Mesh position+aWake+aMore+normal (order 5.2, 21 KB in all)",
+     346.079
+    ],
+    [
+     "Mesh position+aArm+aWay (order 5.1, 33 KB in all)",
+     238.526
+    ],
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 53 KB in all)",
+     219.142
+    ],
+    [
+     "Mesh position+aArm+aWay (order 5.1, 24 KB in all)",
+     89.447
+    ],
+    [
+     "Mesh position+normal+aHow (order 5.18, 9 KB in all)",
+     19.915
+    ],
+    [
+     "Mesh position+normal+aHow (order 5.18, 13 KB in all)",
+     13.277
+    ],
+    [
+     "Mesh position+normal+uv+aBone+aWeight+aPart+iWho (order 0, 0 KB in all)",
+     3.373
+    ],
+    [
+     "Mesh position+normal+uv (order 0.5, 0 KB in all)",
+     2.998
+    ],
+    [
+     "Mesh position+aFall (order 5.3, 25 KB in all)",
+     1.262
+    ],
+    [
+     "Points position+aVel+aInfo+aShape (order 6, 468 KB in all)",
+     1.087
+    ],
+    [
+     "Mesh position+aFall (order 5.3, 18 KB in all)",
+     0.947
+    ],
+    [
+     "Points position+aVel+aInfo+aShape (order 6, 625 KB in all)",
+     0.725
+    ],
+    [
+     "Points position+aVel+aInfo+aShape (order 6, 312 KB in all)",
+     0.362
+    ]
+   ]
+  },
+  "carrier": {
+   "frames": 1551,
+   "uploadKB": 1753.586,
+   "list": [
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 70 KB in all)",
+     550.496
+    ],
+    [
+     "Mesh position+aWake+aMore+normal (order 5.2, 28 KB in all)",
+     249.274
+    ],
+    [
+     "Mesh position+aWake+aMore+normal (order 5.2, 21 KB in all)",
+     186.956
+    ],
+    [
+     "Mesh position+aArm+aWay (order 5.1, 33 KB in all)",
+     182.231
+    ],
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 53 KB in all)",
+     137.624
+    ],
+    [
+     "Mesh position+aArm+aWay (order 5.1, 24 KB in all)",
+     68.337
+    ],
+    [
+     "Mesh position+normal (order 0, 66 KB in all)",
+     48.329
+    ],
+    [
+     "flag4 position+normal+color (order 0, 7 KB in all)",
+     15.741
+    ],
+    [
+     "Mesh position+normal (order 0, 4 KB in all)",
+     10.939
+    ],
+    [
+     "flag1 position+normal+color (order 0, 5 KB in all)",
+     10.494
+    ],
+    [
+     "flag2 position+normal+color (order 0, 5 KB in all)",
+     10.494
+    ],
+    [
+     "flag3 position+normal+color (order 0, 5 KB in all)",
+     10.494
+    ],
+    [
+     "Mesh position+aAt+aHow+aMore+aLean (order 5.97, 112 KB in all)",
+     8.053
+    ],
+    [
+     "Mesh position+normal+color (order 0, 1 KB in all)",
+     3.584
+    ],
+    [
+     "Mesh position+normal+uv+aBone+aWeight+aPart+iWho (order 0, 1 KB in all)",
+     3.56
+    ],
+    [
+     "Mesh position+normal+uv (order 0.5, 1 KB in all)",
+     3.56
+    ]
+   ]
+  },
+  "fleet": {
+   "frames": 1195,
+   "uploadKB": 4650.788,
+   "list": [
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 70 KB in all)",
+     1751.583
+    ],
+    [
+     "Mesh position+aWake+aMore+normal (order 5.2, 28 KB in all)",
+     922.303
+    ],
+    [
+     "Mesh position+aWake+aMore+normal (order 5.2, 21 KB in all)",
+     691.727
+    ],
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 53 KB in all)",
+     437.896
+    ],
+    [
+     "Mesh position+aArm+aWay (order 5.1, 33 KB in all)",
+     320.506
+    ],
+    [
+     "Mesh position+aArm+aWay (order 5.1, 24 KB in all)",
+     120.19
+    ],
+    [
+     "Mesh position+normal+aHow (order 5.18, 9 KB in all)",
+     19.891
+    ],
+    [
+     "flag4 position+normal+color (order 0, 7 KB in all)",
+     15.726
+    ],
+    [
+     "Mesh position+normal+aHow (order 5.18, 13 KB in all)",
+     13.261
+    ],
+    [
+     "Mesh position+aFall (order 5.3, 25 KB in all)",
+     11.112
+    ],
+    [
+     "flag1 position+normal+color (order 0, 5 KB in all)",
+     10.484
+    ],
+    [
+     "flag2 position+normal+color (order 0, 5 KB in all)",
+     10.484
+    ],
+    [
+     "flag3 position+normal+color (order 0, 5 KB in all)",
+     10.484
+    ],
+    [
+     "Mesh position+aFall (order 5.3, 18 KB in all)",
+     8.334
+    ],
+    [
+     "Points position+aVel+aInfo+aShape (order 6, 468 KB in all)",
+     5.544
+    ],
+    [
+     "Points position+aVel+aInfo+aShape (order 6, 625 KB in all)",
+     3.696
+    ]
+   ]
+  },
+  "defences": {
+   "frames": 1883,
+   "uploadKB": 4332.197,
+   "list": [
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 70 KB in all)",
+     1720.574
+    ],
+    [
+     "Mesh position+aArm+aWay (order 5.1, 33 KB in all)",
+     507.509
+    ],
+    [
+     "Mesh position+aWake+aMore+aShip (order 5.12, 53 KB in all)",
+     430.144
+    ],
+    [
+     "Mesh position+aWake+aMore+normal (order 5.2, 28 KB in all)",
+     408.125
+    ],
+    [
+     "Mesh position+aWake+aMore+normal (order 5.2, 21 KB in all)",
+     306.094
+    ],
+    [
+     "Mesh position+normal (order 0, 281 KB in all)",
+     224.044
+    ],
+    [
+     "Mesh position+aArm+aWay (order 5.1, 24 KB in all)",
+     190.316
+    ],
+    [
+     "Mesh position+aAt+aHow+aMore+aLean (order 5.97, 112 KB in all)",
+     44.029
+    ],
+    [
+     "Mesh position+aFall (order 5.3, 25 KB in all)",
+     39.31
+    ],
+    [
+     "Mesh position+normal (order 0, 138 KB in all)",
+     34.388
+    ],
+    [
+     "Mesh position+aFall (order 5.3, 18 KB in all)",
+     29.483
+    ],
+    [
+     "Mesh position+normal+aHow (order 5.18, 9 KB in all)",
+     18.306
+    ],
+    [
+     "flag4 position+normal+color (order 0, 7 KB in all)",
+     15.742
+    ],
+    [
+     "Mesh position+normal+aHow (order 5.18, 13 KB in all)",
+     12.204
+    ],
+    [
+     "flag1 position+normal+color (order 0, 5 KB in all)",
+     10.495
+    ],
+    [
+     "flag2 position+normal+color (order 0, 5 KB in all)",
+     10.495
+    ]
+   ]
+  }
+ },
+ "programsAgain": {
+  "fleet": {
+   "frames": 1243,
+   "materials": 230,
+   "list": [
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #8e9090 | one by one, colours of corners 3 / one by one, colours of corners 4 | on: -, main_rotor_1, shiny_3, tail_rotor_2, pack_2, shiny",
+     49.066
+    ],
+    [
+     "MeshBasicMaterial onBeforeCompile(){} #20262a | see-through, two sides | one by one, colours of corners 4 | on: main_rotor, tail_rotor",
+     23.981
+    ],
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #1d272b | one by one, colours of corners 3 / one by one, colours of corners 4 | on: -, camera_2, shiny_1",
+     11.991
+    ],
+    [
+     "MeshStandardMaterial worn-part #ffffff | one by one, colours of corners 3 / many at once, colour for each, colours of corners 3 | on: cart_bombs, cart_bombs2, cart_power, cart_power2, cart_tug, cart_tug2",
+     4.01
+    ],
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #ffffff | one by one, colours of corners 3 / many at once, colours of corners 3 | on: ciws_1, ciws_gun, ciws_barrels, ciws_2, director_1, director_2",
+     3.997
+    ],
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #213530 | one by one, colours of corners 3 / one by one, colours of corners 4 | on: -, shiny_2",
+     1.999
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.998
+    ]
+   ]
+  },
+  "carrier": {
+   "frames": 1714,
+   "materials": 255,
+   "list": [
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #8e9090 | one by one, colours of corners 3 / one by one, colours of corners 4 | on: main_rotor_1, shiny_3, tail_rotor_2, pack_2, shiny, details_2",
+     20.098
+    ],
+    [
+     "MeshBasicMaterial onBeforeCompile(){} #20262a | see-through, two sides | one by one, colours of corners 4 | on: main_rotor, tail_rotor",
+     13.879
+    ],
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #1d272b | one by one, colours of corners 3 / one by one, colours of corners 4 | on: camera_2, shiny_1",
+     6.603
+    ],
+    [
+     "MeshStandardMaterial worn-part #ffffff | one by one, colours of corners 3 / many at once, colour for each, colours of corners 3 | on: cart_bombs, cart_bombs2, cart_power, cart_power2, cart_tug, cart_tug2",
+     4.005
+    ],
+    [
+     "MeshStandardMaterial ship-steel #ffffff | see-through, two sides | one by one, colours of corners 3 | on: -",
+     4
+    ],
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #ffffff | one by one, colours of corners 3 / many at once, colours of corners 3 | on: ciws_1, ciws_gun, ciws_barrels, ciws_2, director_1, director_2",
+     2.37
+    ],
+    [
+     "MeshStandardMaterial hudglass #59816f | see-through, two sides | one by one | on: wing010_9",
+     1.592
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     1.592
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     0.782
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     0.713
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     0.709
+    ],
+    [
+     "MeshStandardMaterial gold #95633c | see-through, two sides | one by one | on: wing010_6",
+     0.158
+    ],
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #ffffff | many at once, colour for each, colours of corners 3 | on: -",
+     0.002
+    ],
+    [
+     "MeshStandardMaterial e=>{Object.assign(e.uniforms,G),e.vertex #ffffff | many at once, colour for each, colours of corners 3 | on: -",
+     0.002
+    ],
+    [
+     "MeshStandardMaterial ship-hull #ffffff | one by one | on: -",
+     0.001
+    ],
+    [
+     "MeshStandardMaterial worn-ship #ffffff | one by one, colours of corners 3 | on: -",
+     0.001
+    ]
+   ]
+  }
+ },
+ "smoothing": {
+  "typical": [
+   {
+    "plain": false,
+    "frame": 2.487,
+    "work": 1.028,
+    "gpu": 2.179
+   },
+   {
+    "plain": true,
+    "frame": 2.222,
+    "work": 1.015,
+    "gpu": 1.924
+   },
+   {
+    "plain": false,
+    "frame": 2.479,
+    "work": 1.026,
+    "gpu": 2.174
+   },
+   {
+    "plain": true,
+    "frame": 2.229,
+    "work": 1.011,
+    "gpu": 1.932
+   }
+  ],
+  "carrier": [
+   {
+    "plain": false,
+    "frame": 6.182,
+    "work": 5.308,
+    "gpu": 5.734
+   },
+   {
+    "plain": true,
+    "frame": 6.141,
+    "work": 5.25,
+    "gpu": 5.227
+   },
+   {
+    "plain": false,
+    "frame": 6.118,
+    "work": 5.239,
+    "gpu": 5.69
+   },
+   {
+    "plain": true,
+    "frame": 6.137,
+    "work": 5.246,
+    "gpu": 5.236
+   }
+  ]
+ },
+ "profile": {
+  "typical": {
+   "seconds": 21.381,
+   "frames": 8020,
+   "unit": "ms",
+   "perFrame": 2.666,
+   "files": [
+    [
+     "(browser)",
+     1.67,
+     62.642
+    ],
+    [
+     "node_modules/three/build/three.module.js",
+     0.426,
+     15.99
+    ],
+    [
+     "node_modules/three/build/three.core.js",
+     0.221,
+     8.288
+    ],
+    [
+     "src/ui/hud.js",
+     0.07,
+     2.636
+    ],
+    [
+     "src/sim/pods.js",
+     0.048,
+     1.802
+    ],
+    [
+     "src/view/stage.js",
+     0.036,
+     1.366
+    ],
+    [
+     "src/view/seabed.js",
+     0.036,
+     1.344
+    ],
+    [
+     "src/main.js",
+     0.028,
+     1.053
+    ],
+    [
+     "src/net/interp.js",
+     0.019,
+     0.705
+    ],
+    [
+     "src/view/day.js",
+     0.014,
+     0.534
+    ],
+    [
+     "src/view/whales.js",
+     0.014,
+     0.53
+    ],
+    [
+     "src/ui/deck.js",
+     0.009,
+     0.334
+    ],
+    [
+     "src/view/sunshade.js",
+     0.006,
+     0.227
+    ],
+    [
+     "src/view/sonar.js",
+     0.006,
+     0.217
+    ],
+    [
+     "src/view/subsea.js",
+     0.005,
+     0.2
+    ],
+    [
+     "src/view/echoes.js",
+     0.004,
+     0.151
+    ],
+    [
+     "src/view/wake.js",
+     0.004,
+     0.141
+    ],
+    [
+     "src/view/water.js",
+     0.004,
+     0.137
+    ],
+    [
+     "src/view/boat.js",
+     0.004,
+     0.136
+    ],
+    [
+     "src/view/sealight.js",
+     0.003,
+     0.13
+    ]
+   ],
+   "functions": [
+    [
+     "getBufferSubData  (browser)",
+     1.215,
+     45.566
+    ],
+    [
+     "(program)  (browser)",
+     0.241,
+     9.051
+    ],
+    [
+     "updateMatrixWorld  node_modules/three/build/three.core.js",
+     0.084,
+     3.153
+    ],
+    [
+     "setProgram  node_modules/three/build/three.module.js",
+     0.048,
+     1.798
+    ],
+    [
+     "WebGLRenderer.renderBufferDirect  node_modules/three/build/three.module.js",
+     0.042,
+     1.558
+    ],
+    [
+     "multiplyMatrices  node_modules/three/build/three.core.js",
+     0.04,
+     1.505
+    ],
+    [
+     "projectObject  node_modules/three/build/three.module.js",
+     0.039,
+     1.447
+    ],
+    [
+     "(unnamed)  (browser)",
+     0.034,
+     1.283
+    ],
+    [
+     "update  node_modules/three/build/three.module.js",
+     0.033,
+     1.223
+    ],
+    [
+     "upload  node_modules/three/build/three.module.js",
+     0.028,
+     1.068
+    ],
+    [
+     "near  src/view/seabed.js",
+     0.026,
+     0.98
+    ],
+    [
+     "bindVertexArray  (browser)",
+     0.021,
+     0.773
+    ],
+    [
+     "flatten  node_modules/three/build/three.module.js",
+     0.02,
+     0.751
+    ],
+    [
+     "hash$1  src/sim/pods.js",
+     0.019,
+     0.71
+    ],
+    [
+     "getBindingState  node_modules/three/build/three.module.js",
+     0.017,
+     0.653
+    ],
+    [
+     "copy  node_modules/three/build/three.core.js",
+     0.017,
+     0.626
+    ],
+    [
+     "compass  src/ui/hud.js",
+     0.017,
+     0.621
+    ],
+    [
+     "needsUpdate  node_modules/three/build/three.module.js",
+     0.016,
+     0.587
+    ],
+    [
+     "playFrame  src/main.js",
+     0.015,
+     0.552
+    ],
+    [
+     "podAt  src/sim/pods.js",
+     0.015,
+     0.552
+    ],
+    [
+     "setValue  node_modules/three/build/three.module.js",
+     0.014,
+     0.518
+    ],
+    [
+     "sort  node_modules/three/build/three.module.js",
+     0.014,
+     0.512
+    ],
+    [
+     "drawElements  (browser)",
+     0.012,
+     0.448
+    ],
+    [
+     "blend$1  src/net/interp.js",
+     0.011,
+     0.396
+    ],
+    [
+     "update  src/view/stage.js",
+     0.01,
+     0.386
+    ]
+   ]
+  },
+  "fleet": {
+   "seconds": 18.473,
+   "frames": 1114,
+   "unit": "ms",
+   "perFrame": 16.583,
+   "files": [
+    [
+     "node_modules/three/build/three.module.js",
+     4.465,
+     26.923
+    ],
+    [
+     "(browser)",
+     2.644,
+     15.942
+    ],
+    [
+     "src/view/wake.js",
+     1.998,
+     12.049
+    ],
+    [
+     "node_modules/three/build/three.core.js",
+     1.533,
+     9.245
+    ],
+    [
+     "src/sim/waves.js",
+     0.818,
+     4.933
+    ],
+    [
+     "src/sim/game.js",
+     0.727,
+     4.386
+    ],
+    [
+     "src/view/water.js",
+     0.567,
+     3.418
+    ],
+    [
+     "src/net/slim.js",
+     0.433,
+     2.609
+    ],
+    [
+     "src/bench.js",
+     0.236,
+     1.425
+    ],
+    [
+     "src/sim/terrain.js",
+     0.232,
+     1.398
+    ],
+    [
+     "src/sim/air.js",
+     0.211,
+     1.271
+    ],
+    [
+     "src/view/flags.js",
+     0.203,
+     1.221
+    ],
+    [
+     "src/sim/traffic.js",
+     0.198,
+     1.194
+    ],
+    [
+     "src/view/stage.js",
+     0.169,
+     1.021
+    ],
+    [
+     "src/ui/hud.js",
+     0.137,
+     0.827
+    ],
+    [
+     "src/sim/jet.js",
+     0.137,
+     0.826
+    ],
+    [
+     "src/sim/constants.js",
+     0.136,
+     0.823
+    ],
+    [
+     "src/sim/captains.js",
+     0.136,
+     0.819
+    ],
+    [
+     "src/view/subsea.js",
+     0.115,
+     0.692
+    ],
+    [
+     "src/sim/warship.js",
+     0.109,
+     0.659
+    ]
+   ],
+   "functions": [
+    [
+     "layBow  src/view/wake.js",
+     1.097,
+     6.617
+    ],
+    [
+     "updateMatrixWorld  node_modules/three/build/three.core.js",
+     0.712,
+     4.295
+    ],
+    [
+     "getBufferSubData  (browser)",
+     0.663,
+     4
+    ],
+    [
+     "waveHeight  src/view/water.js",
+     0.483,
+     2.912
+    ],
+    [
+     "getParameters  node_modules/three/build/three.module.js",
+     0.479,
+     2.89
+    ],
+    [
+     "(program)  (browser)",
+     0.451,
+     2.72
+    ],
+    [
+     "setProgram  node_modules/three/build/three.module.js",
+     0.441,
+     2.659
+    ],
+    [
+     "WebGLRenderer.renderBufferDirect  node_modules/three/build/three.module.js",
+     0.384,
+     2.314
+    ],
+    [
+     "ok  src/sim/waves.js",
+     0.35,
+     2.113
+    ],
+    [
+     "flatten  node_modules/three/build/three.module.js",
+     0.315,
+     1.902
+    ],
+    [
+     "multiplyMatrices  node_modules/three/build/three.core.js",
+     0.296,
+     1.785
+    ],
+    [
+     "upload  node_modules/three/build/three.module.js",
+     0.276,
+     1.666
+    ],
+    [
+     "(unnamed)  (browser)",
+     0.241,
+     1.456
+    ],
+    [
+     "projectObject  node_modules/three/build/three.module.js",
+     0.236,
+     1.421
+    ],
+    [
+     "uniformMatrix4fv  (browser)",
+     0.226,
+     1.363
+    ],
+    [
+     "update  node_modules/three/build/three.module.js",
+     0.205,
+     1.233
+    ],
+    [
+     "ripple  src/view/flags.js",
+     0.193,
+     1.163
+    ],
+    [
+     "heightAt  src/sim/terrain.js",
+     0.191,
+     1.154
+    ],
+    [
+     "same  src/net/slim.js",
+     0.173,
+     1.043
+    ],
+    [
+     "put4  src/view/wake.js",
+     0.172,
+     1.034
+    ],
+    [
+     "setValue  node_modules/three/build/three.module.js",
+     0.158,
+     0.953
+    ],
+    [
+     "slopes  src/view/wake.js",
+     0.153,
+     0.92
+    ],
+    [
+     "tick  src/sim/game.js",
+     0.152,
+     0.915
+    ],
+    [
+     "send  src/bench.js",
+     0.147,
+     0.886
+    ],
+    [
+     "getProgram  node_modules/three/build/three.module.js",
+     0.139,
+     0.84
+    ]
+   ]
+  },
+  "most": {
+   "seconds": 27.761,
+   "frames": 3416,
+   "unit": "ms",
+   "perFrame": 8.127,
+   "files": [
+    [
+     "node_modules/three/build/three.module.js",
+     2.535,
+     31.196
+    ],
+    [
+     "(browser)",
+     1.99,
+     24.492
+    ],
+    [
+     "node_modules/three/build/three.core.js",
+     1.323,
+     16.284
+    ],
+    [
+     "src/view/wake.js",
+     0.528,
+     6.496
+    ],
+    [
+     "src/view/refine.js",
+     0.29,
+     3.567
+    ],
+    [
+     "src/view/water.js",
+     0.178,
+     2.191
+    ],
+    [
+     "src/view/stage.js",
+     0.159,
+     1.961
+    ],
+    [
+     "src/ui/hud.js",
+     0.141,
+     1.737
+    ],
+    [
+     "src/net/interp.js",
+     0.069,
+     0.853
+    ],
+    [
+     "src/main.js",
+     0.067,
+     0.829
+    ],
+    [
+     "src/sim/pods.js",
+     0.067,
+     0.822
+    ],
+    [
+     "src/sim/terrain.js",
+     0.063,
+     0.774
+    ],
+    [
+     "src/view/subsea.js",
+     0.063,
+     0.771
+    ],
+    [
+     "src/view/seabed.js",
+     0.06,
+     0.742
+    ],
+    [
+     "src/view/blaze.js",
+     0.056,
+     0.695
+    ],
+    [
+     "src/view/waves.js",
+     0.047,
+     0.574
+    ],
+    [
+     "src/view/jetview.js",
+     0.027,
+     0.336
+    ],
+    [
+     "src/sim/waves.js",
+     0.024,
+     0.299
+    ],
+    [
+     "src/view/submarine.js",
+     0.023,
+     0.289
+    ],
+    [
+     "src/bench.js",
+     0.022,
+     0.266
+    ]
+   ],
+   "functions": [
+    [
+     "updateMatrixWorld  node_modules/three/build/three.core.js",
+     0.689,
+     8.472
+    ],
+    [
+     "(program)  (browser)",
+     0.593,
+     7.302
+    ],
+    [
+     "getBufferSubData  (browser)",
+     0.471,
+     5.795
+    ],
+    [
+     "multiplyMatrices  node_modules/three/build/three.core.js",
+     0.278,
+     3.424
+    ],
+    [
+     "refinedNear  src/view/refine.js",
+     0.264,
+     3.246
+    ],
+    [
+     "setProgram  node_modules/three/build/three.module.js",
+     0.263,
+     3.238
+    ],
+    [
+     "layBow  src/view/wake.js",
+     0.238,
+     2.928
+    ],
+    [
+     "WebGLRenderer.renderBufferDirect  node_modules/three/build/three.module.js",
+     0.228,
+     2.809
+    ],
+    [
+     "getParameters  node_modules/three/build/three.module.js",
+     0.2,
+     2.46
+    ],
+    [
+     "projectObject  node_modules/three/build/three.module.js",
+     0.171,
+     2.101
+    ],
+    [
+     "upload  node_modules/three/build/three.module.js",
+     0.162,
+     1.998
+    ],
+    [
+     "(unnamed)  (browser)",
+     0.16,
+     1.973
+    ],
+    [
+     "update  node_modules/three/build/three.module.js",
+     0.156,
+     1.915
+    ],
+    [
+     "waveHeight  src/view/water.js",
+     0.141,
+     1.729
+    ],
+    [
+     "flatten  node_modules/three/build/three.module.js",
+     0.14,
+     1.724
+    ],
+    [
+     "bindVertexArray  (browser)",
+     0.109,
+     1.346
+    ],
+    [
+     "setValue  node_modules/three/build/three.module.js",
+     0.091,
+     1.119
+    ],
+    [
+     "uniformMatrix4fv  (browser)",
+     0.089,
+     1.096
+    ],
+    [
+     "sort  node_modules/three/build/three.module.js",
+     0.086,
+     1.057
+    ],
+    [
+     "getBindingState  node_modules/three/build/three.module.js",
+     0.085,
+     1.048
+    ],
+    [
+     "needsUpdate  node_modules/three/build/three.module.js",
+     0.079,
+     0.977
+    ],
+    [
+     "layArms  src/view/wake.js",
+     0.079,
+     0.966
+    ],
+    [
+     "getProgram  node_modules/three/build/three.module.js",
+     0.076,
+     0.931
+    ],
+    [
+     "setValueV3f  node_modules/three/build/three.module.js",
+     0.063,
+     0.771
+    ],
+    [
+     "compass  src/ui/hud.js",
+     0.051,
+     0.628
+    ]
+   ]
+  },
+  "carrier": {
+   "seconds": 15.926,
+   "frames": 1468,
+   "unit": "ms",
+   "perFrame": 10.849,
+   "files": [
+    [
+     "node_modules/three/build/three.module.js",
+     2.716,
+     25.04
+    ],
+    [
+     "(browser)",
+     2.291,
+     21.121
+    ],
+    [
+     "node_modules/three/build/three.core.js",
+     1.247,
+     11.498
+    ],
+    [
+     "src/view/wake.js",
+     0.534,
+     4.924
+    ],
+    [
+     "src/sim/game.js",
+     0.371,
+     3.421
+    ],
+    [
+     "src/net/slim.js",
+     0.345,
+     3.176
+    ],
+    [
+     "src/view/flags.js",
+     0.247,
+     2.276
+    ],
+    [
+     "src/view/water.js",
+     0.207,
+     1.912
+    ],
+    [
+     "src/bench.js",
+     0.183,
+     1.69
+    ],
+    [
+     "src/view/stage.js",
+     0.182,
+     1.679
+    ],
+    [
+     "src/sim/air.js",
+     0.181,
+     1.667
+    ],
+    [
+     "src/ui/hud.js",
+     0.167,
+     1.538
+    ],
+    [
+     "src/sim/jet.js",
+     0.152,
+     1.399
+    ],
+    [
+     "src/sim/traffic.js",
+     0.139,
+     1.277
+    ],
+    [
+     "src/sim/terrain.js",
+     0.138,
+     1.274
+    ],
+    [
+     "src/sim/flightdeck.js",
+     0.132,
+     1.22
+    ],
+    [
+     "src/sim/constants.js",
+     0.09,
+     0.831
+    ],
+    [
+     "src/sim/captains.js",
+     0.083,
+     0.762
+    ],
+    [
+     "src/main.js",
+     0.083,
+     0.762
+    ],
+    [
+     "src/sim/escort.js",
+     0.081,
+     0.745
+    ]
+   ],
+   "functions": [
+    [
+     "getBufferSubData  (browser)",
+     0.834,
+     7.687
+    ],
+    [
+     "updateMatrixWorld  node_modules/three/build/three.core.js",
+     0.624,
+     5.754
+    ],
+    [
+     "(program)  (browser)",
+     0.381,
+     3.513
+    ],
+    [
+     "setProgram  node_modules/three/build/three.module.js",
+     0.281,
+     2.593
+    ],
+    [
+     "getParameters  node_modules/three/build/three.module.js",
+     0.258,
+     2.376
+    ],
+    [
+     "layBow  src/view/wake.js",
+     0.244,
+     2.25
+    ],
+    [
+     "ripple  src/view/flags.js",
+     0.242,
+     2.234
+    ],
+    [
+     "multiplyMatrices  node_modules/three/build/three.core.js",
+     0.239,
+     2.204
+    ],
+    [
+     "WebGLRenderer.renderBufferDirect  node_modules/three/build/three.module.js",
+     0.225,
+     2.076
+    ],
+    [
+     "(unnamed)  (browser)",
+     0.218,
+     2.01
+    ],
+    [
+     "update  node_modules/three/build/three.module.js",
+     0.175,
+     1.615
+    ],
+    [
+     "upload  node_modules/three/build/three.module.js",
+     0.164,
+     1.515
+    ],
+    [
+     "waveHeight  src/view/water.js",
+     0.16,
+     1.471
+    ],
+    [
+     "flatten  node_modules/three/build/three.module.js",
+     0.157,
+     1.449
+    ],
+    [
+     "same  src/net/slim.js",
+     0.147,
+     1.356
+    ],
+    [
+     "projectObject  node_modules/three/build/three.module.js",
+     0.133,
+     1.223
+    ],
+    [
+     "heightAt  src/sim/terrain.js",
+     0.118,
+     1.09
+    ],
+    [
+     "send  src/bench.js",
+     0.115,
+     1.064
+    ],
+    [
+     "uniformMatrix4fv  (browser)",
+     0.109,
+     1.006
+    ],
+    [
+     "setValue  node_modules/three/build/three.module.js",
+     0.097,
+     0.895
+    ],
+    [
+     "bindVertexArray  (browser)",
+     0.085,
+     0.782
+    ],
+    [
+     "sort  node_modules/three/build/three.module.js",
+     0.083,
+     0.762
+    ],
+    [
+     "getProgram  node_modules/three/build/three.module.js",
+     0.079,
+     0.731
+    ],
+    [
+     "getBindingState  node_modules/three/build/three.module.js",
+     0.079,
+     0.726
+    ],
+    [
+     "needsUpdate  node_modules/three/build/three.module.js",
+     0.076,
+     0.697
+    ]
+   ]
+  },
+  "defences": {
+   "seconds": 22.2,
+   "frames": 1799,
+   "unit": "ms",
+   "perFrame": 12.34,
+   "files": [
+    [
+     "(browser)",
+     2.283,
+     18.498
+    ],
+    [
+     "node_modules/three/build/three.module.js",
+     2.276,
+     18.447
+    ],
+    [
+     "node_modules/three/build/three.core.js",
+     1.727,
+     13.999
+    ],
+    [
+     "src/view/wake.js",
+     1.445,
+     11.712
+    ],
+    [
+     "src/view/water.js",
+     0.422,
+     3.419
+    ],
+    [
+     "src/sim/game.js",
+     0.297,
+     2.404
+    ],
+    [
+     "src/view/stage.js",
+     0.283,
+     2.294
+    ],
+    [
+     "src/net/slim.js",
+     0.281,
+     2.273
+    ],
+    [
+     "src/view/flags.js",
+     0.224,
+     1.812
+    ],
+    [
+     "src/view/subsea.js",
+     0.211,
+     1.711
+    ],
+    [
+     "src/bench.js",
+     0.208,
+     1.684
+    ],
+    [
+     "src/view/blaze.js",
+     0.193,
+     1.562
+    ],
+    [
+     "src/ui/hud.js",
+     0.148,
+     1.199
+    ],
+    [
+     "src/view/shiplight.js",
+     0.144,
+     1.167
+    ],
+    [
+     "src/sim/air.js",
+     0.135,
+     1.093
+    ],
+    [
+     "src/sim/jet.js",
+     0.129,
+     1.048
+    ],
+    [
+     "src/sim/terrain.js",
+     0.122,
+     0.985
+    ],
+    [
+     "src/sim/flightdeck.js",
+     0.12,
+     0.968
+    ],
+    [
+     "src/view/submarine.js",
+     0.094,
+     0.764
+    ],
+    [
+     "src/sim/traffic.js",
+     0.093,
+     0.75
+    ]
+   ],
+   "functions": [
+    [
+     "updateMatrixWorld  node_modules/three/build/three.core.js",
+     0.892,
+     7.228
+    ],
+    [
+     "getBufferSubData  (browser)",
+     0.888,
+     7.194
+    ],
+    [
+     "layBow  src/view/wake.js",
+     0.56,
+     4.538
+    ],
+    [
+     "(program)  (browser)",
+     0.409,
+     3.311
+    ],
+    [
+     "waveHeight  src/view/water.js",
+     0.369,
+     2.987
+    ],
+    [
+     "multiplyMatrices  node_modules/three/build/three.core.js",
+     0.336,
+     2.723
+    ],
+    [
+     "layArms  src/view/wake.js",
+     0.242,
+     1.962
+    ],
+    [
+     "setProgram  node_modules/three/build/three.module.js",
+     0.241,
+     1.952
+    ],
+    [
+     "ripple  src/view/flags.js",
+     0.219,
+     1.775
+    ],
+    [
+     "WebGLRenderer.renderBufferDirect  node_modules/three/build/three.module.js",
+     0.202,
+     1.638
+    ],
+    [
+     "projectObject  node_modules/three/build/three.module.js",
+     0.16,
+     1.294
+    ],
+    [
+     "put4  src/view/wake.js",
+     0.157,
+     1.273
+    ],
+    [
+     "upload  node_modules/three/build/three.module.js",
+     0.155,
+     1.26
+    ],
+    [
+     "update  node_modules/three/build/three.module.js",
+     0.151,
+     1.224
+    ],
+    [
+     "getParameters  node_modules/three/build/three.module.js",
+     0.15,
+     1.214
+    ],
+    [
+     "update  src/view/blaze.js",
+     0.148,
+     1.196
+    ],
+    [
+     "bufferSubData  (browser)",
+     0.145,
+     1.179
+    ],
+    [
+     "flatten  node_modules/three/build/three.module.js",
+     0.139,
+     1.129
+    ],
+    [
+     "same  src/net/slim.js",
+     0.139,
+     1.124
+    ],
+    [
+     "layTrack  src/view/wake.js",
+     0.135,
+     1.096
+    ],
+    [
+     "(unnamed)  (browser)",
+     0.119,
+     0.963
+    ],
+    [
+     "heightAt  src/sim/terrain.js",
+     0.102,
+     0.828
+    ],
+    [
+     "send  src/bench.js",
+     0.102,
+     0.825
+    ],
+    [
+     "fill  src/view/submarine.js",
+     0.094,
+     0.761
+    ],
+    [
+     "pour  src/view/shiplight.js",
+     0.085,
+     0.691
+    ]
+   ]
+  }
+ },
+ "garbage": {
+  "typical": {
+   "unit": "KB",
+   "frames": 8001,
+   "perFrame": 237.778,
+   "files": [
+    [
+     "node_modules/three/build/three.module.js",
+     61.761,
+     25.974
+    ],
+    [
+     "src/view/seabed.js",
+     46.787,
+     19.677
+    ],
+    [
+     "(browser)",
+     37.256,
+     15.668
+    ],
+    [
+     "src/sim/pods.js",
+     9.591,
+     4.033
+    ],
+    [
+     "src/ui/hud.js",
+     9.087,
+     3.821
+    ],
+    [
+     "src/view/stage.js",
+     8.819,
+     3.709
+    ],
+    [
+     "src/net/interp.js",
+     7.803,
+     3.281
+    ],
+    [
+     "src/ui/deck.js",
+     7.547,
+     3.174
+    ],
+    [
+     "src/view/decoy.js",
+     6.255,
+     2.63
+    ],
+    [
+     "src/view/whales.js",
+     5.726,
+     2.408
+    ],
+    [
+     "src/view/sonar.js",
+     5.323,
+     2.239
+    ],
+    [
+     "src/view/day.js",
+     4.747,
+     1.996
+    ],
+    [
+     "src/main.js",
+     3.979,
+     1.674
+    ],
+    [
+     "src/view/fish.js",
+     2.372,
+     0.998
+    ],
+    [
+     "src/view/subsea.js",
+     2.083,
+     0.876
+    ],
+    [
+     "src/sim/terrain.js",
+     1.878,
+     0.79
+    ],
+    [
+     "node_modules/three/build/three.core.js",
+     1.734,
+     0.729
+    ],
+    [
+     "src/view/boat.js",
+     1.399,
+     0.589
+    ],
+    [
+     "src/view/echoes.js",
+     1.273,
+     0.535
+    ],
+    [
+     "src/view/orbitalhit.js",
+     1.149,
+     0.483
+    ]
+   ],
+   "functions": [
+    [
+     "group.userData.show  src/view/seabed.js",
+     46.765,
+     19.668
+    ],
+    [
+     "hypot  (browser)",
+     15.888,
+     6.682
+    ],
+    [
+     "setValueV3f  node_modules/three/build/three.module.js",
+     14.101,
+     5.93
+    ],
+    [
+     "podAt  src/sim/pods.js",
+     9.261,
+     3.895
+    ],
+    [
+     "painterSortStable  node_modules/three/build/three.module.js",
+     8.582,
+     3.609
+    ],
+    [
+     "bindTexture  node_modules/three/build/three.module.js",
+     7.035,
+     2.959
+    ],
+    [
+     "getParameters  node_modules/three/build/three.module.js",
+     6.414,
+     2.697
+    ],
+    [
+     "g.userData.pose  src/view/decoy.js",
+     5.696,
+     2.396
+    ],
+    [
+     "blend$1  src/net/interp.js",
+     5.673,
+     2.386
+    ],
+    [
+     "push  node_modules/three/build/three.module.js",
+     5.461,
+     2.297
+    ],
+    [
+     "(unnamed)  src/view/sonar.js",
+     5.053,
+     2.125
+    ],
+    [
+     "setup  node_modules/three/build/three.module.js",
+     4.357,
+     1.832
+    ],
+    [
+     "u.animate  src/view/whales.js",
+     4.306,
+     1.811
+    ],
+    [
+     "map  (browser)",
+     4.084,
+     1.718
+    ],
+    [
+     "(unnamed)  src/ui/deck.js",
+     3.694,
+     1.553
+    ],
+    [
+     "state  src/ui/deck.js",
+     3.388,
+     1.425
+    ],
+    [
+     "compass  src/ui/hud.js",
+     3.212,
+     1.351
+    ],
+    [
+     "join  (browser)",
+     3.082,
+     1.296
+    ],
+    [
+     "sort  (browser)",
+     2.869,
+     1.206
+    ],
+    [
+     "projectObject  node_modules/three/build/three.module.js",
+     2.675,
+     1.125
+    ],
+    [
+     "look$1  src/view/day.js",
+     2.519,
+     1.06
+    ],
+    [
+     "next  (browser)",
+     2.462,
+     1.035
+    ],
+    [
+     "setValueV1f  node_modules/three/build/three.module.js",
+     2.449,
+     1.03
+    ],
+    [
+     "setValueV4fArray  node_modules/three/build/three.module.js",
+     2.417,
+     1.016
+    ],
+    [
+     "setProgram  node_modules/three/build/three.module.js",
+     2.361,
+     0.993
+    ]
+   ]
+  },
+  "fleet": {
+   "unit": "KB",
+   "frames": 1157,
+   "perFrame": 7060.988,
+   "files": [
+    [
+     "src/view/wake.js",
+     1485.51,
+     21.038
+    ],
+    [
+     "node_modules/three/build/three.module.js",
+     1189.493,
+     16.846
+    ],
+    [
+     "(browser)",
+     1183.316,
+     16.759
+    ],
+    [
+     "src/sim/waves.js",
+     458.162,
+     6.489
+    ],
+    [
+     "src/sim/game.js",
+     399.959,
+     5.664
+    ],
+    [
+     "src/sim/terrain.js",
+     295.949,
+     4.191
+    ],
+    [
+     "src/net/slim.js",
+     202.66,
+     2.87
+    ],
+    [
+     "src/sim/traffic.js",
+     198.645,
+     2.813
+    ],
+    [
+     "src/view/subsea.js",
+     165.509,
+     2.344
+    ],
+    [
+     "src/view/deckcrew.js",
+     165.195,
+     2.34
+    ],
+    [
+     "src/view/stage.js",
+     114.881,
+     1.627
+    ],
+    [
+     "src/sim/carrierplan.js",
+     108.069,
+     1.531
+    ],
+    [
+     "src/sim/air.js",
+     88.547,
+     1.254
+    ],
+    [
+     "src/sim/escort.js",
+     72.588,
+     1.028
+    ],
+    [
+     "src/sim/captains.js",
+     66.281,
+     0.939
+    ],
+    [
+     "node_modules/three/build/three.core.js",
+     64.842,
+     0.918
+    ],
+    [
+     "src/sim/warship.js",
+     53.745,
+     0.761
+    ],
+    [
+     "src/sim/silos.js",
+     51.084,
+     0.723
+    ],
+    [
+     "src/sim/jet.js",
+     45.601,
+     0.646
+    ],
+    [
+     "src/view/jetview.js",
+     37.1,
+     0.525
+    ]
+   ],
+   "functions": [
+    [
+     "layBow  src/view/wake.js",
+     1290.602,
+     18.278
+    ],
+    [
+     "getParameters  node_modules/three/build/three.module.js",
+     423.517,
+     5.998
+    ],
+    [
+     "next  (browser)",
+     392.264,
+     5.555
+    ],
+    [
+     "join  (browser)",
+     275.858,
+     3.907
+    ],
+    [
+     "lineBlocked  src/sim/terrain.js",
+     255.319,
+     3.616
+    ],
+    [
+     "hypot  (browser)",
+     252.746,
+     3.579
+    ],
+    [
+     "turns  src/sim/waves.js",
+     230.589,
+     3.266
+    ],
+    [
+     "setValueV3f  node_modules/three/build/three.module.js",
+     158.108,
+     2.239
+    ],
+    [
+     "crewStep  src/view/deckcrew.js",
+     141.503,
+     2.004
+    ],
+    [
+     "passiveRange  src/sim/game.js",
+     122.652,
+     1.737
+    ],
+    [
+     "heap  src/view/subsea.js",
+     116.537,
+     1.65
+    ],
+    [
+     "listen$1  src/sim/traffic.js",
+     114.98,
+     1.628
+    ],
+    [
+     "onDeck  src/sim/carrierplan.js",
+     107.861,
+     1.528
+    ],
+    [
+     "step  src/sim/waves.js",
+     103.032,
+     1.459
+    ],
+    [
+     "bindTexture  node_modules/three/build/three.module.js",
+     98.819,
+     1.4
+    ],
+    [
+     "pack  src/net/slim.js",
+     84.99,
+     1.204
+    ],
+    [
+     "painterSortStable  node_modules/three/build/three.module.js",
+     78.757,
+     1.115
+    ],
+    [
+     "moveSub  src/sim/game.js",
+     70.974,
+     1.005
+    ],
+    [
+     "getProgramCacheKeyParameters  node_modules/three/build/three.module.js",
+     66.767,
+     0.946
+    ],
+    [
+     "layArms  src/view/wake.js",
+     65.297,
+     0.925
+    ],
+    [
+     "seqWithValue  node_modules/three/build/three.module.js",
+     64.961,
+     0.92
+    ],
+    [
+     "warWater  src/view/stage.js",
+     58.949,
+     0.835
+    ],
+    [
+     "filter  (browser)",
+     57.303,
+     0.812
+    ],
+    [
+     "push  node_modules/three/build/three.module.js",
+     56.794,
+     0.804
+    ],
+    [
+     "fill  src/net/slim.js",
+     56.338,
+     0.798
+    ]
+   ]
+  }
+ }
+}

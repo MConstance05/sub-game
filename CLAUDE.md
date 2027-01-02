@@ -4,7 +4,7 @@ Browser submarine game: three.js and Vite, no framework. `README.md` explains th
 
 **What the owner has decided about the future of the game is in `docs/project-direction.md`** (technology, Steam, multiplayer, budgets, trials). Follow it, and don't start roadmap items that have not been commissioned.
 
-The state of the technology, measured limits, and the recommended path are in `docs/technical-assessment.md`. Read it before a large technical change. Tools to measure again: `tools/perf/README.md`.
+The state of the technology, measured limits, and the recommended path are in `docs/technical-assessment.md`. Where the time of a frame goes, and the plan for making it faster, are in `docs/performance-audit.md`. Read it before a large technical change. Tools to measure again: `tools/perf/README.md`.
 
 What is fragile in the code, and which cleanup belongs before which feature: `docs/codebase-health.md` and `docs/cleanup-roadmap.md`. Look there before starting a new submarine class, teams, shared boats, servers or a division of `main.js`. Its items aren't commissioned by themselves either.
 
