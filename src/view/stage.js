@@ -8,7 +8,7 @@ import { ORBITAL, SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clam
 import { daytime } from './day.js';
 import { createTracers, GUNS } from './tracers.js';
 import { strafed } from './strafed.js';
-import { daylight, shared, SUN, waveHeight, createSky, createOcean, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT } from './water.js';
+import { daylight, shared, SUN, waveHeight, createSky, createOcean, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT, filterNoise } from './water.js';
 import { createSeabed } from './seabed.js';
 import { createSnow, createDrift } from './drift.js';
 import { hullPoint } from './hull.js';
@@ -162,7 +162,7 @@ export class Stage {
   }
 
   setQuality(q) {
-    this.quality = coarseness.quality = q; this.coarse = coarseness;
+    this.quality = coarseness.quality = q; this.coarse = coarseness; filterNoise(q);
     this.survey.detail = { low: 0.4, medium: 0.7, high: 1 }[q] ?? 1;
     this.sonar.detail = { low: 0.6, medium: 0.8, high: 1 }[q] ?? 1;
     this.scale = { low: 0.65, medium: 1, high: 2 }[q] ?? 1;

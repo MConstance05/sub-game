@@ -12,7 +12,7 @@ import { readSurfaces, createRoom } from './room.js';
 import { createMirrors } from './mirrors.js';
 import { createDisplays } from './displays.js';
 import { createTacmap, reliefOf } from './tacmap.js';
-import { loadCrew, createWatch } from './crew.js';
+import { loadCrew, createWatch } from './crew.js'; import { SHELL } from './deck.js';
 import { lampsFor } from './lamps.js';
 import { createFlood } from '../damage/flood.js'; import { createDoorsOf } from '../damage/doors.js';
 import { STATIONS, stationOf } from './stations.js';
@@ -35,6 +35,8 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
   state.terrain = terrain; state.relief = reliefOf(terrain); state.me = null; const map = createTacmap(state, { name: displays.name, order }), who = createMover({ ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] }, { height, at: [0.95, 2.9, -13.6], zone: placeAt }), watch = createWatch({ posts: next.posts, boat: next, solids, points: POINTS }), rest = createInside(boat, null, { without: finished.map((z) => z.box) }), plain = rest.scene.children.filter((o) => doors.some((d) => o.position.distanceTo(new THREE.Vector3(...d.at)) < 1e-3)), rooms = createRooms(next, kit.surfaces, state, { first: { control: room }, onGone: (r) => lamps.forget(r) }), moves = createMoves(rooms, state), flood = createFlood({ scene, rooms, stops: who.stops }), ways = createDoorsOf(who, state); who.yaw = -0.12; who.pitch = -0.05;
   room.show((id) => (id in FEEDS ? null : displays.where(id)), displays.texture).show((id) => (id === 'table' ? [0, 0, 1, 1] : null), map.texture); scene.add(rooms.group, watch.group); const cameras = createCameras(room, Object.assign(displays.where, { texture: displays.texture })), keybox = createKeybox(room, watch);
   const mirrors = createMirrors(rooms, { walls: next.parts.filter((p) => p.kind === 'wall' && p.box).map((p) => p.box) }); scene.add(mirrors.mesh);
+  { // The can round a trunk (deck.js) is drawn once into the picture and once into a mirror while the boat is made, as a triangle without size: a program belongs to the number of lamps and to what is drawn into, and building these two held up the first picture inside
+    const once = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), SHELL), into = new Set(); once.frustumCulled = false; once.onAfterRender = (r) => { into.add(!r.getRenderTarget()); if (into.size > 1) once.visible = false; }; scene.add(once); }
   // The grey rooms leave out the box where the finished one stands: a point is dropped only where all four planes drop it
   const planes = [[0, 0, -1, BOX[4]], [0, 0, 1, -BOX[5]], [0, -1, 0, BOX[2]], [0, 1, 0, -BOX[3]]].map(([x, y, z, d]) => new THREE.Plane(new THREE.Vector3(x, y, z), d)), holes = new WeakSet(), hollow = () => rest.scene.traverse((o) => { if (o.isMesh && !holes.has(o.material)) { holes.add(o.material); o.material.clippingPlanes = planes; o.material.clipIntersection = true; o.material.needsUpdate = true; } });
   let fight = -1, alarm = null, light = 0, t = 0, zoom = 0, wantZoom = 0, finger = [0.5, 0.4], bob = 0, stride = 0, floats = 0, close = 0, keyed = 9, atKey = 0, lastKey = null, fresh = true, wasGo = false, across = false, round = 0, swing = 0; const lean = [0, 0, 0], hangs = [0, 0], keys = new Set(), E = new THREE.Euler(0, 0, 0, 'YXZ'), LOOK = new THREE.Matrix4(), TO = new THREE.Quaternion(), TURN = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
