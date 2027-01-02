@@ -5,7 +5,8 @@ import { waveHeight } from '../../view/water.js';
 import next from '../boats/next.js';
 import { aimed, gaze, others } from './targets.js';
 import { createTopside } from './topside.js';
-import { LEVELS, SAILDOOR, TRUNKS, ladderDown, swung } from './hatches.js';
+import { LEVELS, SAILDOOR, TRUNKS, swung } from './hatches.js';
+import { openState } from '../damage/read.js';
 import { OUTWAYS, windowOf, zoneAt } from './zones.js';
 import { canTriangles } from './deckshape.js';
 
@@ -26,7 +27,10 @@ function holes(shape) {
 // env: { stage, pose: () => the drawn model of this boat or null, speed: () => m/s, act(id, open), say(text, how), push: () => what throws people about, blocks: () => lids that stand open }
 export function createDeck(ship, env) {
   const { who } = ship, top = createTopside(next, { height: who.height }), { hatches } = top, gaps = holes(top.shape), M = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), N = new THREE.Vector3(), pose = { x: 0, y: -99, z: 0, h: 0, p: 0, r: 0 }; let level = 0, flap = 0, model = null, was = null;
-  const doorBy = (t) => (t.door && who.doors.get(t.door)?.open) || 0; // a door that swings where the ladder comes down
+  let hung = 0, hungAt = 0;
+  const fixed = (t) => !t.door || ['jammed open', 'torn'].includes(openState(ship.state.me, `door.${t.door}`)), doorBy = (t) => (fixed(t) ? 0 : who.doors.get(t.door)?.open) || 0; // a door that swings where the ladder comes down, unless it will never swing again
+  const close = (k) => { const t = TRUNKS[k], n = ([x, y, z]) => Math.hypot(x - t.at[0], z - t.at[1]) < 3 && y > t.foot - 0.5; return n(top.where && top.where !== 'swim' ? top.at : who.at) || !!env.about?.(n); };
+  ship.ways.bars = (door) => Object.entries(TRUNKS).some(([k, t]) => t.door === door && hatches.ladders[k].bars); ship.ways.used = (door) => Object.entries(TRUNKS).some(([k, t]) => t.door === door && hatches.held(k));
   const sea = (x, z) => waveHeight(x, z, env.stage.time), shut = { ahead: 0, side: 0 };
   // ---- the mask: nothing of the rooms is drawn but through the hole, and not through its lid
   const mask = new THREE.Scene(), flat = { colorWrite: false, depthWrite: true, side: THREE.DoubleSide }, all = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new THREE.ShaderMaterial({ ...flat, depthFunc: THREE.AlwaysDepth, vertexShader: 'void main() { gl_Position = vec4(position.xy, -1.0, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }' }));
@@ -48,15 +52,15 @@ export function createDeck(ship, env) {
     near() { return top.where ? aimed(top.targets(env.act), eyeAt(), sight(), { wide: 24 }) : null; }, beside(one) { const l = top.targets(env.act); return others(l, eyeAt(), sight(), l.find((o) => o.id === one?.id), 100); },
     // What there is to touch from the room under a trunk
     below() {
-      const out = []; for (const [k, t] of Object.entries(TRUNKS)) { if (Math.abs(who.at[1] - t.foot) > 0.1 || Math.hypot(who.at[0] - t.at[0], who.at[2] - t.at[1]) > 1.3) continue; const id = `hatch.${k}.low`, h = hatches.get(id), no = hatches.refuses(id, !h.want, top.busy); out.push({ id, kind: 'hatch', at: [t.at[0], t.low - 0.06, t.at[1]], r: 0.42, reach: 2.2, name: `${h.want ? 'shut' : 'open'} the hatch: ${t.name}`, off: no ? me.why(no) : undefined, use: () => env.act(id, !h.want) }); if (hatches.passable(id)) out.push({ id: `out.${k}`, kind: 'ladder', at: [t.at[0], t.foot + 1.75, t.at[1] - 0.25], box: [0.24, 0.35, 0.12], rank: 2, name: `climb up: ${t.name}`, off: doorBy(t) > 0 ? me.why('door') : undefined, use: () => { top.enter(k, who.at, who.yaw); } }); } return out;
+      const out = []; for (const [k, t] of Object.entries(TRUNKS)) { if (Math.abs(who.at[1] - t.foot) > 0.1 || Math.hypot(who.at[0] - t.at[0], who.at[2] - t.at[1]) > 1.3) continue; const id = `hatch.${k}.low`, h = hatches.get(id), no = h.want ? (hatches.held(k) ? 'somebody' : hatches.refuses(id, false, top.busy)) : hatches.refuses(id, true, top.busy), upper = hatches.get(`hatch.${k}.top`), whole = upper.head <= 0, open = !h.want || (whole && !upper.want && !hatches.refuses(upper.id, true, top.busy)); /* the upper one still shut under a dry sky: the same press opens that as well */ out.push({ id, kind: 'hatch', at: [t.at[0], t.low - 0.06, t.at[1]], r: 0.42, reach: 2.2, name: `${open ? 'open' : 'shut'} the ${whole ? 'way out' : 'lower hatch'}: ${t.name}${whole || !open ? '' : top.washed(upper) ? '. The bow throws water over the upper one, slow down to go out' : '. The sea is over the upper one'}`, off: no && !(open && h.want) ? me.why(no) : undefined, use: () => env.act(`way.${k}`, open) }); if (hatches.passable(id)) out.push({ id: `out.${k}`, kind: 'ladder', at: [t.at[0], t.foot + 1.75, t.at[1] - 0.25], box: [0.24, 0.35, 0.12], rank: 2, name: `climb up: ${t.name}`, off: hatches.ladders[k].v < 0.95 ? (hatches.ladders[k].door ? me.why('door') : 'The ladder is coming down') : undefined, use: () => { top.enter(k, who.at, who.yaw); } }); } return out;
     },
     why: null,
     /** The pose of the boat as it was drawn last */
     place() { const o = (model = env.pose()); if (!o) return null; Object.assign(pose, { x: o.position.x, y: o.position.y, z: o.position.z, p: o.rotation.x, h: -o.rotation.y, r: -o.rotation.z }); return pose; },
     // Once for each picture, also while nobody is out: the hatches move. keys: what is held down
     step(dt, keys) {
-      const now = { pose: me.place(), sea, speed: env.speed(), push: env.push?.(), blocks: env.blocks?.() }; if (!now.pose) return; hatches.step(dt, top.over, (id) => top.busy(id) || env.busy?.(id)); const on = (...l) => l.some((k) => keys?.has(k)); top.hold(on('Space', 'KeyC'));
-      if (!top.where) top.step(0, shut, now); else {
+      const now = { pose: me.place(), sea, speed: env.speed(), push: env.push?.(), blocks: env.blocks?.() }; if (!now.pose) return; hung = top.way && Math.abs(top.at[1] - hungAt) < 0.02 ? hung + dt : 0; hungAt = top.at[1]; if (top.way && !(top.hurry && hung > 8)) hatches.hold(top.way, 'me', top.past); else hatches.release('me'); /* who only hangs there while she goes down holds nothing open */ hatches.step(dt, top.over, (id) => top.busy(id) || env.busy?.(id)); hatches.stepLadders(dt, { door: (k) => doorBy(TRUNKS[k]), near: close }); const on = (...l) => l.some((k) => keys?.has(k)); top.hold(on('Space', 'KeyC'));
+      top.hurry = !!env.hurry?.(); if (!top.where) top.step(0, shut, now); else {
         const swam = top.where === 'swim'; who.yaw += top.turned; top.turned = 0; top.yaw = who.yaw; // (out of the water one looks by the boat again)
         const at = top.where; top.step(dt, { ahead: (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0), side: (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0), run: on('ShiftLeft', 'ShiftRight') }, now); who.yaw = top.yaw; if (top.where === 'ladder' && top.going && at === 'ladder') who.yaw += turn(-who.yaw) * (1 - Math.exp(-dt * 3.5)); // one turns to the rungs
         if (top.where === 'swim' && !swam) env.say('You are in the sea. Swim to the side of the boat and climb up', 'bad');
@@ -75,7 +79,7 @@ export function createDeck(ship, env) {
       const spin = (zone, id, lid, v, away = false) => { const r = ship.rooms.room(zone), o = r?.movers.get(id), l = r?.movers.get(lid); if (!o || !l) return; const key = away ? 'away' : v; if (o.was === key) return; o.was = key; if (away) { r.pose(id, null, true); return; } if (v === 0) { r.pose(id, null); return; } r.pose(id, about(l, swung(v) * l.turn).multiply(about(o, Math.min(1, v / 0.3) * 4.2))); };
       for (const [k, t] of Object.entries(TRUNKS)) {
         const low = hatches.get(`hatch.${k}.low`), up = hatches.get(`hatch.${k}.top`); for (const [zone, h] of [[t.into, low], [t.own, low], [t.own, up], ...(k === 'sail' ? [['sail', up]] : [])]) { const away = me.outdoors && h === up && k !== 'sail'; /* from the deck one sees the lid of the hull itself */ turnIt(zone, h.id, swung(h.v), away); spin(zone, h.id.replace('hatch', 'wheel'), h.id, h.v, away); }
-        const down = ladderDown(low.v, doorBy(t), (top.where === 'ladder' && top.trunk === k && top.at[1] < t.low) || env.busy?.(low.id)); ship.rooms.room(t.into)?.move(`ladder.${k}`, 0, (1 - down) * 1.5, null, down === 0); // the ladder comes down into the room once the lid is out of its way
+        const down = hatches.ladders[k].v; ship.rooms.room(t.into)?.move(`ladder.${k}`, 0, (1 - down) * 1.5, null, down === 0); // the ladder comes down into the room once the lid is out of its way
       }
       turnIt('sail', SAILDOOR.id, hatches.open(SAILDOOR.id)); turnIt('sail', 'flap', flap);
     },

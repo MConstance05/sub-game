@@ -211,7 +211,7 @@ export function hullMaterial(options, share, parts = false, coat = null) {
           float d = distance(vHull, s.xyz) / s.w, edge = 0.34 + 0.34 * rough;
           if (d < edge) discard;
           nearHole = max(nearHole, 1.0 - smoothstep(edge, edge + 1.5, d));
-          torn = max(torn, 1.0 - smoothstep(edge, edge + 0.07, d));
+          torn = max(torn, (1.0 - smoothstep(edge, edge + 0.07, d)) * (uOpen > 0.5 ? 0.35 : 1.0)); // where the rooms are drawn behind the hole, a bright rim all round reads as an outline
           scorch = max(scorch, (1.0 - smoothstep(0.5, 1.7 + rough * 1.3, d)));
           glow += exp(-d * 1.1) * (0.55 + 0.45 * sin(uTime * 23.0 + float(i) * 2.0) * sin(uTime * 7.3 + float(i)));
         }
