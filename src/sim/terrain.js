@@ -6,6 +6,7 @@ import { LAYOUTS } from './layouts.js';
 import { fbm, ridged } from './noise.js';
 import { shapeLand, settle } from './landform.js';
 import { homesOf, COVES } from './homes.js';
+import { makeIce, liveIce } from './icecover.js';
 import { shapeIsles, workGround, BLOCK, PARTS, SIDE } from './isles.js';
 
 function polylineDistance(line, x, z) {
@@ -76,8 +77,14 @@ export function buildTerrain(map = USUAL) {
     }
     return false;
   };
+  // The same where ice hangs into the sea as well
+  const iceBlocked = (ax, ay, az, bx, by, bz) => {
+    const { ice } = terrain, steps = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 30));
+    for (let s = 1; s < steps; s++) { const t = s / steps, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t; if (heightAt(x, z) > y || ice.blocks(x, y, z)) return true; }
+    return false;
+  };
   const terrain = {
-    map: null, layout: null, heightAt, lineBlocked,
+    map: null, layout: null, ice: null, heightAt, lineBlocked,
     has: (key, layout) => made.has(key + layout), keep(key, layout, floor) { made.set(key + layout, floor); if (made.size > MOST) made.delete(made.keys().next().value); },
     // Returns whether the ground is new
     use(name, kind = 'classic') {
@@ -88,11 +95,11 @@ export function buildTerrain(map = USUAL) {
       else {
         if (land.trenches) data = shapeLand(land, n, size, half);
         else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
-        const homes = homesOf(key, layout); settle(data, n); floor = { data, fine: null, homes }; floor.fine = shapeIsles(data, n, size, half, land, homes, COVES[key + layout]);
+        const homes = homesOf(key, layout); settle(data, n); floor = { data, fine: null, homes, ice: land.ice ? makeIce(land.ice, half) : null }; floor.fine = shapeIsles(data, n, size, half, land, homes, COVES[key + layout]);
       }
       if (built.length && !floor.built) { floor.built = true; workGround(floor.data, n, size, half, floor.fine, built); floor.homes = homesOf(key, layout, built); }
       terrain.keep(key, layout, floor); ({ data } = floor); ({ index, tiles, m: across } = floor.fine);
-      Object.assign(terrain, { map: key, layout, data, fine: floor.fine, floor, homes: floor.homes, n, size }); return true;
+      Object.assign(terrain, { map: key, layout, data, fine: floor.fine, floor, homes: floor.homes, n, size, ice: floor.ice ? liveIce(floor.ice) : null, lineBlocked: floor.ice ? iceBlocked : lineBlocked }); return true;
     },
   };
   terrain.use(map);

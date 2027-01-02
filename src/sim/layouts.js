@@ -180,14 +180,36 @@ const DROPOFF = {
   },
 };
 
+// The ice edge: closed ice in the north, open sea in the south and broken ice between them (icecover.js says what `ice` holds). Worked out for the usual map; the others are the same one, smaller and larger
+const EDGE = {
+  shift: [3100, -8800], grain: 0.5, floor: -235, zones: [[1700, 1800, 800, -130], [-1900, -1500, 800, -165]],
+  islands: [[-1950, 1450, 430, 96, 1.4]], seamounts: [[700, -300, 300, -92, 1.6], [-700, 800, 280, -84, 1.5], [1900, -1500, 320, -96]],
+  trenches: [
+    [[-3300, -900, 140, -260], [-2000, -500, 230, -345], [-900, -250, 260, -390], [150, 250, 270, -400], [1000, 800, 250, -385], [1900, 500, 220, -350], [3300, 900, 140, -250]],
+    [[-900, -250, 160, -380], [-300, -1100, 190, -370], [700, -1500, 190, -360], [900, -2400, 140, -300], [700, -3300, 90, -240]],
+    [[-300, -1100, 150, -365], [-620, -1700, 140, -345], [-650, -2400, 130, -330], [-500, -3300, 80, -235]],
+  ],
+  ice: {
+    seed: 311, floe: 430, thin: 0.12, old: 0.34, leads: 0.24, ridges: 0.42, deepest: 24, edge: { wide: 0.172, line: [[-1, 0.07], [-0.53, 0.17], [-0.25, -0.07], [0.04, 0.09], [0.31, -0.12], [0.58, 0.03], [1, -0.07]] },
+    bergs: [[0.117, 0.311, 95, 96, 27, 1.3, 0.5], [-0.375, 0.433, 70, 72, 20, 1.2, 1.9], [0.494, 0.411, 120, 118, 33, 1.5, 2.6], [-0.144, -0.328, 110, 105, 24, 1.4, 0.2]],
+  },
+};
+// `k` times as far across. What is there gets smaller or larger by half as much, so that valleys stay wide enough for a boat
+const sized = (land, k, more) => {
+  const j = (1 + k) / 2, far = (list) => list.map(([x, z, r, ...rest]) => [x * k, z * k, r * j, ...rest]);
+  return { ...land, zones: far(land.zones), islands: far(land.islands), seamounts: far(land.seamounts), trenches: land.trenches.map(far), ...more };
+};
+const ICE = { small: sized(EDGE, 0.5, { wind: 90, ice: { ...EDGE.ice, floe: 300, edge: { ...EDGE.ice.edge, line: EDGE.ice.edge.line.map(([x, z]) => [x, z - 0.16]) }, bergs: [EDGE.ice.bergs[1], EDGE.ice.bergs[3]] } }) /* ships need room too */, medium: EDGE, large: sized(EDGE, 1.42, { floor: -196 }) };
+
 export const LAYOUTS = {
   classic: { name: 'Open sea', note: 'The first map: hills, islands and a few canyons', land: Object.fromEntries(Object.entries(MAPS).map(([k, m]) => [k, m.land])) },
   trenches: { name: 'Trenches', note: 'Deep trenches that cross and join under shallow ground', land: TRENCHES },
   islands: { name: 'Great islands', note: 'Large islands with shallows round them and deep straits between', land: ISLANDS },
   dropoff: { name: 'Drop-off', note: 'A shallow shelf cut by canyons, that falls away into the deep', land: DROPOFF },
+  ice: { name: 'The Ice Edge', note: 'Closed ice in the north that you can hide under and break through, open sea in the south', land: ICE, asked: true }, // asked: never by chance, only if the host picks it
 };
 
 // What the host can choose: one of them, or another one each round
 export const RANDOM = 'random';
 export const cleanLayout = (k) => (typeof k === 'string' && Object.hasOwn(LAYOUTS, k) ? k : RANDOM);
-export function pickLayout(k, last, random = Math.random) { if (k !== RANDOM) return k; const all = Object.keys(LAYOUTS).filter((q) => q !== last); return all[Math.min(all.length - 1, Math.floor(random() * all.length))]; }
+export function pickLayout(k, last, random = Math.random) { if (k !== RANDOM) return k; const all = Object.keys(LAYOUTS).filter((q) => q !== last && !LAYOUTS[q].asked); return all[Math.min(all.length - 1, Math.floor(random() * all.length))]; }

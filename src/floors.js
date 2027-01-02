@@ -7,7 +7,7 @@ export function createFloors(terrain) {
   return {
     // `layout`: the one that was picked, or 'random', which can be any of them
     ready(name, layout) {
-      const map = cleanMap(name), layouts = (Object.hasOwn(LAYOUTS, layout) ? [layout] : Object.keys(LAYOUTS)).filter((k) => !asked.has(map + k) && !terrain.has(map, k));
+      const map = cleanMap(name), layouts = (Object.hasOwn(LAYOUTS, layout) ? [layout] : Object.keys(LAYOUTS).filter((k) => !LAYOUTS[k].asked)).filter((k) => !asked.has(map + k) && !terrain.has(map, k));
       if (!layouts.length) return;
       try {
         if (!worker) { worker = new Worker(new URL('./floor-worker.js', import.meta.url), { type: 'module' }); worker.onmessage = ({ data: m }) => terrain.keep(m.map, m.layout, m.floor); worker.onerror = () => {}; }

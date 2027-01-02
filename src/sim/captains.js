@@ -9,6 +9,7 @@ import { planHyper, hyperTime } from './hyper.js';
 import { captainAir } from './air.js';
 import { workDeck } from './podcaptain.js';
 import { nextGoal } from './search.js';
+import { hangs, roofOf } from './icebreak.js';
 
 const DEEPEST = 300; // they keep clear of crush depth
 const between = (g, [a, b]) => a + g.random() * (b - a);
@@ -27,7 +28,7 @@ function canGo(g, s, a) {
   for (let f = 80; f <= 480; f += 50) {
     const x = s.x + Math.sin(a) * f, z = s.z - Math.cos(a) * f, sx = Math.cos(a) * 35, sz = Math.sin(a) * 35;
     const h = Math.max(g.terrain.heightAt(x, z), g.terrain.heightAt(x + sx, z + sz), g.terrain.heightAt(x - sx, z - sz)); // room on both sides
-    if (leaves(s, x, z)) return false;
+    if (leaves(s, x, z) || hangs(g, x, z, s.y)) return false; // the edge, or a keel or an iceberg
     if (creeps ? h > Math.min(-70, s.y + f * 0.25) : h > s.y - 30) return false;
   }
   return true;
@@ -187,7 +188,7 @@ function decide(g, s, dt) {
   const open = d < C.range && !g.terrain.lineBlocked(s.x, s.y, s.z, me.x, me.y, me.z);
   // A missile reaches further than a torpedo, and over whatever is in between
   const unarmed = ![0, 2].some((k) => g.canLoad(s, k)), armed = g.allowed('missile') && (s.missiles > 0 || !g.loadout), cruise = armed && -me.y < PRACTICE.raid.reach, dash = g.allowed('hyper') && s.hypers > 0 && d > HYPER.minRange * 1.05 && -me.y < HYPER.half, rises = armed || dash ? C.missiles : g.allowed('icbm') ? C.icbm ?? 0 : 0;
-  if (rises > 0 && !chaser && (!s.deck || s.deck.kind) && placed && (s.missiles > 0 || dash || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && (d < MISSILE.maxRange || dash) && (!open || unarmed || g.random() < C.missiles)) {
+  if (rises > 0 && !roofOf(g, s) && !chaser && (!s.deck || s.deck.kind) && placed && (s.missiles > 0 || dash || (g.loadout && s.icbms + s.deeps > 0)) && s.raidCd <= 0 && g.time >= gap.raid && d > PRACTICE.raid.near && (d < MISSILE.maxRange || dash) && (!open || unarmed || g.random() < C.missiles)) {
     const raid = { left: PRACTICE.raid.give, shots: 0, hyper: dash && (s.missiles <= 0 || !cruise || d >= MISSILE.maxRange || g.random() < PRACTICE.raid.hyper) };
     s.raidCd = C.raidEvery; gap.raid = g.time + PRACTICE.raid.between; // one boat at a time
     // Too deep for the missiles it has: it only comes up if it is going to send a nuclear one

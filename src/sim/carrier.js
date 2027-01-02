@@ -8,6 +8,7 @@ import { newWing, newParked, newDeck } from './airwing.js';
 import { addWarship, listen, openWater } from './warship.js';
 import { carrierCaptain } from './carriercaptain.js';
 import { runDeck, newOps } from './flightdeck.js';
+import { shoal } from './icebreak.js';
 
 const C = CARRIER;
 export const carriers = (g) => g.traffic.filter((q) => q.cls === 'carrier' && !q.lost);
@@ -28,7 +29,7 @@ export function addCarrier(g) {
   const f = g.fleet, cid = ['', 2, 3].map((n) => C.id + n).find((c) => !carriers(g).some((o) => o.cid === c)); let best = null, most = -1;
   for (let k = 0; k < 160; k++) {
     const a = g.random() * 6.283, d = (0.2 + 0.55 * g.random()) * WORLD.battleRadius, x = Math.sin(a) * d, z = -Math.cos(a) * d, hdg = g.random() * 6.283 - 3.1416, q = { x, z, hdg, cls: 'carrier', war: true };
-    if ([-160, -80, 0, 80, 160].some((r) => [-40, 0, 40].some((w) => g.terrain.heightAt(x + Math.sin(hdg) * r + Math.cos(hdg) * w, z - Math.cos(hdg) * r + Math.sin(hdg) * w) > -C.draught - C.room)) || !openWater(g, q, hdg)) continue;
+    if ([-160, -80, 0, 80, 160].some((r) => [-40, 0, 40].some((w) => shoal(g.terrain, x + Math.sin(hdg) * r + Math.cos(hdg) * w, z - Math.cos(hdg) * r + Math.sin(hdg) * w) > -C.draught - C.room)) || !openWater(g, q, hdg)) continue;
     const far = Math.min(C.apart * WORLD.apart, ...[...g.subs.values()].filter((s) => s.alive && !(f.side !== 'all' && g.sideOf(s.id) === f.side)).map((s) => Math.hypot(s.x - x, s.z - z)), ...g.traffic.filter((o) => o.kind === 'ship' && !o.down).map((o) => Math.hypot(o.x - x, o.z - z) * 2));
     if (far > most) { most = far; best = { x, z, hdg }; } if (far >= C.apart * WORLD.apart) break;
   }
@@ -44,11 +45,11 @@ export function sailCarrier(g, q, dt) {
   if (g.time < 0) return;
   if ((q.lookIn -= dt) <= 0) { q.lookIn += 0.25; listen(g, q, 0.25); carrierCaptain(g, q, 0.25); }
   const o = q.order, power = 0.15 + 0.85 * works(q, 'screws') * (0.2 + 0.4 * works(q, 'engine1') + 0.4 * works(q, 'engine2')), top = C.dash * power * clamp(q.hull / 100 + 0.1, 0.3, 1) * clamp(1 - q.holds.reduce((a, h) => a + h, 0) / 5, 0.3, 1);
-  const shoal = [230, 320, 420].some((f) => g.terrain.heightAt(q.x + Math.sin(q.hdg) * f, q.z - Math.cos(q.hdg) * f) > -C.draught - 5), want = shoal ? 0 : clamp(o.v, 0, top); // backs its engines
+  const shallow = [230, 320, 420].some((f) => shoal(g.terrain, q.x + Math.sin(q.hdg) * f, q.z - Math.cos(q.hdg) * f) > -C.draught - 5), want = shallow ? 0 : clamp(o.v, 0, top); // backs its engines
   q.rud += clamp(clamp(wrapAngle(o.hdg - q.hdg) * 1.6, -1, 1) - q.rud, -dt * C.helm, dt * C.helm);
   const turn = q.rud * C.turn * (0.25 + 0.75 * works(q, 'rudders')) * clamp(q.v / 8, 0.35, 1); q.hdg = wrapAngle(q.hdg + turn * dt); q.course = o.hdg;
   if (!q.hits.length) q.roll += (-q.rud * 0.045 * (q.v / C.dash) - q.roll) * Math.min(1, dt * 0.4); // it heels outwards, slowly
-  q.v += clamp(want - q.v, -C.accel * (shoal ? 4 : 1) * dt, C.accel * dt); q.noise = C.noise[0] + C.noise[1] * q.v;
+  q.v += clamp(want - q.v, -C.accel * (shallow ? 4 : 1) * dt, C.accel * dt); q.noise = C.noise[0] + C.noise[1] * q.v;
   runDeck(g, q, dt);
 }
 // Practice: another group sails in some time after the last one was lost

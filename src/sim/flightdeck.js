@@ -15,6 +15,7 @@ import { hang, poseOf } from './hang.js';
 import { steer } from './jet.js';
 import { clearFor } from './carriercaptain.js';
 import { inShip } from './shipwreck.js';
+import { shoal } from './icebreak.js';
 import { canLaunch, canLand, canLift, canHover, rearmPace } from './carrierdamage.js';
 
 export const OPS = {
@@ -313,7 +314,7 @@ function wayOverSea(g, x, z, hdg, steep) {
 }
 // Metres of deep water straight ahead of the ship on that course
 function straight(g, q, hdg) {
-  const sn = Math.sin(hdg), c = Math.cos(hdg), low = -CARRIER.draught - CARRIER.room; for (let d = 80; d <= 1600; d += 80) { const x = q.x + sn * d, z = q.z - c * d; if (Math.hypot(x, z) > WORLD.battleRadius - 60 || [-70, 0, 70].some((s) => g.terrain.heightAt(x + c * s, z + sn * s) > low)) return d - 80; } return 1600;
+  const sn = Math.sin(hdg), c = Math.cos(hdg), low = -CARRIER.draught - CARRIER.room; for (let d = 80; d <= 1600; d += 80) { const x = q.x + sn * d, z = q.z - c * d; if (Math.hypot(x, z) > WORLD.battleRadius - 60 || [-70, 0, 70].some((s) => shoal(g.terrain, x + c * s, z + sn * s) > low)) return d - 80; } return 1600;
 }
 const wayClear = (g, ship) => { if (!(ship.lookAt > g.time)) { ship.lookAt = g.time + 1; ship.clear = wayOverSea(g, ship.x, ship.z, ship.hdg, ship.steep); } return ship.clear; };
 // With jets on their way home the ship needs a straight course that has open sea ahead of it, and astern for those that come down. It takes the one nearest to where it heads,

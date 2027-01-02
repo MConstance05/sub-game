@@ -201,7 +201,7 @@ function listen(g, q, at) {
     if (!s.alive) continue;
     const d = Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z); if (d < H.reach * 2.2 || s.id === q.owner) to.push(s.id);
     if (g.sameSide(s.id, q.owner)) continue;
-    const r = H.reach * (1 - 0.5 * g.floorCover(s)) * (1 - 0.45 * g.atRest(s));
+    const r = H.reach * (1 - 0.5 * g.pingCover(s)) * (1 - 0.45 * g.atRest(s));
     if (d < r && d < near && !g.terrain.lineBlocked(at.x, at.y, at.z, s.x, s.y, s.z) && g.random() < H.finds) { best = s; near = d; }
   }
   g.emit({ e: 'dipPing', own: q.owner, x: r0(at.x), y: r0(at.y), z: r0(at.z) }, to);

@@ -7,6 +7,7 @@ import { whole, afloat, flood, build, shipSeen, shipAt } from './shipwreck.js';
 import { addWarship, sailWarship } from './warship.js';
 import { addCarrier, sailCarrier, moreCarriers } from './carrier.js';
 import { flownBy, seesFrom } from './pilot.js';
+import { shoal } from './icebreak.js';
 import { TRAFFIC, WARSHIP, WORLD, clamp, wrapAngle, bearingTo, seaRoom } from './constants.js';
 
 const between = (g, [a, b]) => a + (b - a) * g.random();
@@ -17,7 +18,7 @@ function route(g) {
     const a = g.random() * Math.PI * 2, off = (g.random() * 2 - 1) * TRAFFIC.ship.off * WORLD.wide, R = WORLD.edge, half = Math.sqrt(R * R - off * off), sin = Math.sin(a), cos = Math.cos(a);
     const x = -sin * half + cos * off, z = cos * half + sin * off;
     let clear = true;
-    for (let d = 0; clear && d < half * 2; d += 40) for (const w of [-70, 0, 70]) if (g.terrain.heightAt(x + sin * d + cos * w, z - cos * d + sin * w) > -TRAFFIC.ship.draught - 12) { clear = false; break; }
+    for (let d = 0; clear && d < half * 2; d += 40) for (const w of [-70, 0, 70]) if (shoal(g.terrain, x + sin * d + cos * w, z - cos * d + sin * w) > -TRAFFIC.ship.draught - 12) { clear = false; break; }
     if (clear) return { x, z, hdg: a, long: half * 2 };
   }
   return null;
@@ -106,8 +107,8 @@ function swim(g, q, dt) {
   }
   q.turn = clamp(q.turn + (g.random() - 0.5) * dt * 0.12, -0.05, 0.05);
   let want = q.hdg + q.turn * 4, floor = -1e9;
-  for (const f of [0, 60, 140]) floor = Math.max(floor, g.terrain.heightAt(q.x + Math.sin(q.hdg) * f, q.z - Math.cos(q.hdg) * f));
-  if (floor > -45) want = q.hdg + (g.terrain.heightAt(q.x + Math.sin(q.hdg + 0.8) * 140, q.z - Math.cos(q.hdg + 0.8) * 140) < g.terrain.heightAt(q.x + Math.sin(q.hdg - 0.8) * 140, q.z - Math.cos(q.hdg - 0.8) * 140) ? 1.5 : -1.5);
+  for (const f of [0, 60, 140]) floor = Math.max(floor, shoal(g.terrain, q.x + Math.sin(q.hdg) * f, q.z - Math.cos(q.hdg) * f));
+  if (floor > -45) want = q.hdg + (shoal(g.terrain, q.x + Math.sin(q.hdg + 0.8) * 140, q.z - Math.cos(q.hdg + 0.8) * 140) < shoal(g.terrain, q.x + Math.sin(q.hdg - 0.8) * 140, q.z - Math.cos(q.hdg - 0.8) * 140) ? 1.5 : -1.5);
   if (Math.hypot(q.x, q.z) > seaRoom()) want = bearingTo(q.x, q.z, 0, 0);
   let hurry = 1;
   for (const s of g.subs.values()) if (s.alive && Math.hypot(s.x - q.x, s.y - q.y, s.z - q.z) < W.shy) { want = bearingTo(s.x, s.z, q.x, q.z); hurry = 2.2; }

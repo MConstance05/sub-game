@@ -459,6 +459,11 @@ export const SIGHT = { awash: 9, hull: 1100, mast: 600, most: 0.5, lookout: { hu
 export const sightOf = (range) => Math.min(range, WORLD.battleRadius * SIGHT.most);
 export const DAMAGE_CONTROL = { cooldown: 60, duration: 4 };
 export const BLOW = { cooldown: 60, duration: 16 };
+// Ice on the sea (icecover.js, icebreak.js), metres and seconds. easy, slow, blow: how thick it may be for a boat to come up through it at any time, when it lies almost still (`still`, m/s)
+// and pushes for about `time` seconds, and with an emergency blow at more than `hard` m/s, which takes `harm` off the hull. heavy: what each step of flooding takes off all three. slush: less than this
+// is no ice to speak of. long, wide: of the opening it leaves. heard, groan, seen: how far off breaking and pressing are heard, and from where one knows of an opening. blast: a warhead opens no thicker ice
+// cover: within `near` metres under it and slower than `speed` a boat is hard to find with a ping, and a little harder to hear. sound: what the edge drowns, and the calm under closed ice adds. crack: new openings at this share of the round
+export const ICE = { easy: 0.9, slow: 1.8, blow: 3, still: 3 * KNOT, time: 8, hard: 6, harm: [5, 30], heavy: 0.18, slush: 0.12, long: 122, wide: 25, most: 90, heard: 2200, groan: 1400, seen: 1000, blast: 3.5, cover: { near: 25, fade: 15, speed: 0.3, ping: 0.6, hear: 0.88 }, sound: { din: 0.35, still: 0.25 }, seek: 0.7, crack: { at: 0.5, count: 5, long: 520, wide: 34, thick: 6 } };
 // Emergency dive: the ballast tanks are flooded and the boat sinks at `rate` m/s, whatever its speed, until it is `depth` metres down. It stops
 // `clear` metres above a sea floor that is nearer, looking `ahead` seconds along its course, and `spare` above what a damaged hull can stand
 export const PLUNGE = { depth: 150, rate: 11, cooldown: 60, clear: 26, ahead: 14, spare: 8, least: 15, noise: 0.35 };

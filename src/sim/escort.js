@@ -4,6 +4,7 @@
 import { WARSHIP, CARRIER, COMMAND, WORLD, clamp, wrapAngle, bearingTo } from './constants.js';
 import { build } from './shipclass.js';
 import { steerFor } from './warship.js';
+import { shoal } from './icebreak.js';
 
 const E = COMMAND.escort, W = WARSHIP, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const escortsOf = (g, q) => g.traffic.filter((o) => o.escorts === q && !o.lost);
@@ -52,7 +53,7 @@ function tracks(g, e) {
 // Free water between a place and the side of a ship
 const room = (k, p, { l, w }) => { const dx = p.x - k.x, dz = p.z - k.z; return Math.hypot(Math.max(0, Math.abs(dx * k.s - dz * k.c) - l), Math.max(0, Math.abs(dx * k.c + dz * k.s) - w)); };
 // How many of the places round its bow and sides are too shallow for it
-const ashore = (g, x, z, hdg, spare) => { const c = Math.cos(hdg), s = Math.sin(hdg); let n = 0; for (const [f, o] of [[90, 0], [40, 50], [40, -50], [-30, 35], [-30, -35]]) if (g.terrain.heightAt(x + s * f + c * o, z - c * f + s * o) > -W.draught - spare) n++; return n; };
+const ashore = (g, x, z, hdg, spare) => { const c = Math.cos(hdg), s = Math.sin(hdg); let n = 0; for (const [f, o] of [[90, 0], [40, 50], [40, -50], [-30, 35], [-30, -35]]) if (shoal(g.terrain, x + s * f + c * o, z - c * f + s * o) > -W.draught - spare) n++; return n; };
 // It tries courses and speeds in its head, follows each for a while beside the others, and takes the one that ends up in its place with room all round
 export function keepStation(g, e) {
   const q = lead(e); if (e.datum) { (q.marks ??= []).push({ ...e.datum }); e.datum = null; } e.prey = null; // what it has noticed, the carrier's captain decides about

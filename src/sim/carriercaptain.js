@@ -6,6 +6,7 @@
 import { CARRIER, COMMAND, HELI, WORLD, clamp, wrapAngle, bearingTo } from './constants.js';
 import { linked } from './air.js';
 import { works } from './shipparts.js';
+import { shoal } from './icebreak.js';
 import { escortsOf, screen } from './escort.js';
 
 const M = COMMAND, gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), most = (l, f) => l.reduce((a, o) => (f(o) > f(a ?? o) || a === undefined ? o : a), undefined);
@@ -65,7 +66,7 @@ export function clearFor(g, q, h, v) {
   for (let t = dt; t <= all; t += dt) {
     const w = CARRIER.turn * clamp(s / 8, 0.35, 1) * dt * 0.9 * (t < 10 ? 0.6 : 1); hdg = wrapAngle(hdg + clamp(wrapAngle(h - hdg), -w, w)); const sn = Math.sin(hdg), c = Math.cos(hdg); x += sn * s * dt; z -= c * s * dt;
     if (Math.hypot(x + sn * L, z - c * L) > WORLD.battleRadius) return t;
-    for (const [f, o] of [[L + 60, 0], [L, 55], [L, -55], [0, 45], [0, -45], [-L, 45], [-L, -45]]) if (g.terrain.heightAt(x + sn * f + c * o, z - c * f + sn * o) > low) return t;
+    for (const [f, o] of [[L + 60, 0], [L, 55], [L, -55], [0, 45], [0, -45], [-L, 45], [-L, -45]]) if (shoal(g.terrain, x + sn * f + c * o, z - c * f + sn * o) > low) return t;
     for (const o of others) if (Math.hypot(o.x + Math.sin(o.hdg) * o.v * t - x, o.z - Math.cos(o.hdg) * o.v * t - z) < L + 110 + (o.cls ? 110 : 0)) return t;
   }
   return Infinity;
@@ -103,7 +104,7 @@ function steerShip(g, q, m) {
 function nextGoal(g, q, m, near, range) {
   const R = WORLD.battleRadius, known = [...m.subs.values(), ...m.marks, ...m.ships.map((k) => ({ ...k, at: g.time - 60 }))], deep = -CARRIER.draught - CARRIER.room; let best = null, high = -Infinity;
   for (let i = 0; i < 28; i++) {
-    const a = g.random() * 6.283, d = Math.sqrt(g.random()) * R * 0.75, p = { x: Math.sin(a) * d, z: Math.cos(a) * d }; if ([0, 1, 2, 3, 4, 5, 6, 7].some((k) => g.terrain.heightAt(p.x + Math.sin(k * 0.785) * 230, p.z + Math.cos(k * 0.785) * 230) > deep)) continue;
+    const a = g.random() * 6.283, d = Math.sqrt(g.random()) * R * 0.75, p = { x: Math.sin(a) * d, z: Math.cos(a) * d }; if ([0, 1, 2, 3, 4, 5, 6, 7].some((k) => shoal(g.terrain, p.x + Math.sin(k * 0.785) * 230, p.z + Math.cos(k * 0.785) * 230) > deep)) continue;
     const far = gap(p, q), score = -Math.abs(wrapAngle(bearingTo(q.x, q.z, p.x, p.z) - q.hdg)) * 0.35 - Math.max(0, 700 - far) / 350 - known.reduce((s, k) => s + clamp(1 - gap(k, p) / range, 0, 1) * 2 * clamp(1 - (g.time - k.at) / M.forget, 0, 1), 0) + g.random() * 0.7;
     if (score > high) { high = score; best = p; }
   }
