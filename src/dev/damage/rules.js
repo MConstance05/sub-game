@@ -13,6 +13,8 @@ import { LIST, ROWS, stopped } from './chain.js';
 import { floorOf, levelOf, roomOfZone, upOf, vessels } from './rooms.js';
 import { TRUNKS } from '../aboard/hatches.js';
 import { along, way } from './ways.js';
+import { createWays } from '../aboard/crew/ways.js';
+import solids from '../aboard/solids.json' with { type: 'json' };
 import { wayOf } from './tear.js';
 import { H, driftHulk, hulksSeen, inTheWay, makeHulk } from './hulk.js';
 
@@ -21,10 +23,13 @@ const ROOMS = next.rooms, ids = ROOMS.map((r) => r.id), V = vessels(next), DOORS
 const LOCKERS = ['lockers.lobby', 'repair', 'repair.aft'], PARTS = LIST.filter((r) => r.damage.length > 1 && (r.repair || LOCKERS.includes(r.id))), HOMES = ['lockers.lobby', 'repair.aft'], S = space(next), WHO = bodyOf(1.79);
 const roomAt = (z) => ROOMS.find((r) => z >= r.from && z < r.to)?.id ?? null, groupOf = (id) => GROUP.find(([t]) => t.test(id))[1];
 // Where somebody can stand to reach a place: the nearest free spot of floor on each deck of its compartment, the best first. Asked once for each
-const spots = new Map();
+const spots = new Map(); let floor = null; /* where the crew can walk, with everything that stands in the finished rooms: a team is only sent where its people get to. Worked out once (60 ms), before the first round */ const ground = () => (floor ??= createWays({ ...next, parts: [...next.parts, ...Object.values(solids).flat().map((box, i) => ({ id: `solid.${i}`, box }))] })), reached = (x, y, z) => ground().places(x, y, z, 1, 0.6, 4).length > 0; // or close beside it
+// The last stretch of a way to a piece of work goes round what stands in the room, as the people do who are seen; to everything else the straight way is near enough. Remembered
+const rounds = new Map(); function lastLeg(w) { if (!w) return w; const p = w.points, b = p.at(-1), a = p.at(-2), d = Math.hypot(b.at[0] - a.at[0], b.at[2] - a.at[2]); if (!(d > 1) || Math.abs(a.at[1] - b.at[1]) > 0.5) return w; const key = `${a.at.map((v) => v.toFixed(1))} ${b.at}`; let l = rounds.get(key); if (l === undefined) { if (rounds.size > 300) rounds.clear(); const r = ground().find(a.at, b.at); l = r && r.every((q) => q.kind === 'walk') ? r.flatMap((q) => q.pts) : null; rounds.set(key, l); } if (!l) return w;
+  const pts = [[a.at[0], a.at[2]], ...l, [b.at[0], b.at[2]]], far = pts.map((q, i) => (i ? Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0)), pace = d / (b.t - a.t); let t = a.t; const more = pts.slice(1).map(([x, z], i) => ({ at: [x, b.at[1], z], t: (t += far[i + 1] / pace), door: null })); return { points: [...p.slice(0, -1), ...more], seconds: t }; }
 export function standBy(key, [x, y, z], room) {
   if (spots.has(key)) return spots.get(key); const q = ROOMS.find((r) => r.id === room) ?? ROOMS.find((r) => z >= r.from && z < r.to) ?? ROOMS[0], out = new Map();
-  for (const f of S.floors) { let best = null, least = 14; if (f.to < q.from || f.from > q.to) continue; const up = Math.abs(y - f.y - 1.1) * 1.4; if (up > least) continue; for (let d = 0.3; d < 7 && d + up < least; d += 0.3) for (let i = 0, n = Math.ceil(d * 8); i < n; i++) { const a = (i / n) * Math.PI * 2, u = x + Math.sin(a) * d, w = z + Math.cos(a) * d; if (w < q.from + 0.35 || w > q.to - 0.35 || S.stops(u, f.y, w, WHO)) continue; if (d + up < least) { least = d + up; best = [r2(u), f.y, r2(w)]; } } if (best && !(out.get(f.y)?.[0] <= least)) out.set(f.y, [least, best]); }
+  for (const f of S.floors) { let best = null, least = 14; if (f.to < q.from || f.from > q.to) continue; const up = Math.abs(y - f.y - 1.1) * 1.4; if (up > least) continue; for (let d = 0.3; d < 7 && d + up < least; d += 0.3) for (let i = 0, n = Math.ceil(d * 8); i < n; i++) { const a = (i / n) * Math.PI * 2, u = x + Math.sin(a) * d, w = z + Math.cos(a) * d; if (w < q.from + 0.35 || w > q.to - 0.35 || d + up >= least || S.stops(u, f.y, w, WHO) || !reached(u, f.y, w)) continue; { least = d + up; best = [r2(u), f.y, r2(w)]; } } if (best && !(out.get(f.y)?.[0] <= least)) out.set(f.y, [least, best]); }
   const l = [...out.values()].sort((p, q) => p[0] - q[0]).map(([, p]) => p); spots.set(key, l); return l;
 }
 const partSpots = (id) => standBy(id, ROWS.get(id).at, ROWS.get(id).room), partSpot = (id) => partSpots(id)[0];
@@ -161,7 +166,7 @@ function teams(g, s, dt) {
   for (const t of d.teams) {
     if (t.lost) continue; const room = roomAt(t.at[2]), fast = room && d.inflow[room] > 0 && (V.get(room).holds - d.water[room]) / d.inflow[room] < 8; if (room && ((fast && deepAt(s, t.at) > 1.2) || d.water[room] > V.get(room).holds * 0.97 || d.folded.has(room))) { t.lost = true; t.job = null; d.touched = true; say(g, s, { e: 'team', n: t.n, lost: 1 }); continue; }
     if (t.pause > 0) { t.pause -= dt; continue; } t.t += dt;
-    if (t.stage === 1 && !t.way) { if (t.t >= D.fetch) { t.stage = 2; t.t = 0; t.way = t.job && wayFor(s, t.at, t.job.at); if (!t.way) { t.job = null; t.stage = 0; } } continue; }
+    if (t.stage === 1 && !t.way) { if (t.t >= D.fetch) { t.stage = 2; t.t = 0; t.way = t.job && lastLeg(wayFor(s, t.at, t.job.at)); if (!t.way) { t.job = null; t.stage = 0; } } continue; }
     if (t.way) { const q = along(t.way, t.t); t.at = q.at; if (q.door) { const o = d.doors.get(q.door); if (o.st === 'shut' || (o.st === 'moving' && o.by === t.n)) Object.assign(o, { st: 'open', by: t.n, t: D.doorKept }); else if (o.st === 'open' && o.by != null) Object.assign(o, { by: t.n, t: D.doorKept }); } if (!q.done) continue; t.way = null; t.t = 0; if (t.stage === 2) t.stage = 3; else if (t.stage === 4) t.stage = 0; continue; }
     if (t.stage !== 3 || !t.job) continue; const j = t.job, deep = deepAt(s, j.at), reach = deep < 0.3 ? 1 : deep < 0.9 ? 0.6 : deep < 1.5 ? 0.3 : 0, rate = (j.by > 1 ? D.twice / j.by : 1) * reach * (s.fit.power > 0.45 ? 1 : s.fit.power > 0 ? 0.7 : 0.5) * (quiet ? (j.kind === 'plug' ? 0.5 : 0) : 1);
     if (!reach || Math.hypot(...j.at.map((v, i) => v - t.at[i])) > 1) { t.job = null; t.stage = 0; continue; } const all = Math.max(4, timeFor(j)); j.done = Math.min(1, j.done + (rate * dt) / all); j.todo = (1 - j.done) * all / Math.max(0.05, rate * j.by); if (j.kind === 'plug') { j.hole.left = Math.min(j.hole.left, 1 - j.done); if (j.done >= 1) j.hole.left = 0; }
@@ -170,9 +175,9 @@ function teams(g, s, dt) {
   }
 }
 function choose(s, t) {
-  const d = s.dmg, anew = t.anew; t.anew = false; if (!anew && (t.stage === 1 || (t.stage === 2 && t.way && t.job && deepAt(s, t.job.at) < 1.4))) { if (t.stage === 2 && t.way.points.some((p) => p.t > t.t && p.door && d.doors.get(p.door).st === 'jammed shut')) { t.way = null; t.job = null; t.stage = 0; } else return; }
+  const d = s.dmg, anew = t.anew; t.anew = false; if (!anew && (t.stage === 1 || (t.stage === 2 && t.way && t.job && deepAt(s, t.job.at) < 1.4))) { if (t.stage === 2 && t.way.points.some((p) => p.t > t.t && p.door && d.doors.get(p.door).st === 'jammed shut')) { t.way = null; t.job = null; t.stage = 0; } else { /* the water has risen over the place they are going to, and the work is done from a higher deck now: there, and not first down into the water */ const e = t.stage === 2 && t.way.points.at(-1).at; if (e && Math.hypot(...e.map((v, i) => v - t.job.at[i])) > 1) { const w = lastLeg(wayFor(s, t.at, t.job.at)); if (w) { t.way = w; t.t = 0; } } return; } }
   let job = null, most = t.job ? worth(s, t.job, anew ? timeFor(t.job) : 0) * 1.5 : 0, path = null; for (const j of d.jobs.values()) { if (j === t.job || j.room === null) continue; const taken = d.teams.some((q) => q !== t && q.job === j); if (taken && j.kind !== 'plug') continue; if (deepAt(s, j.at) >= 1.4 || worth(s, j, 0) * (taken ? 0.6 : 1) <= most) continue; const w = wayFor(s, t.at, j.at); if (!w) continue; const v = worth(s, j, w.seconds + timeFor(j)) * (taken ? 0.6 : 1); if (v > most) { most = v; job = j; path = w; } }
-  if (job) { const gear = LOCKERS.reduce((b, id) => (Math.hypot(...partSpot(id).map((v, i) => v - t.at[i])) < Math.hypot(...partSpot(b).map((v, i) => v - t.at[i])) ? id : b)), here = Math.hypot(...partSpot(gear).map((v, i) => v - t.at[i])) < 1.5; t.job = job; t.t = 0; if (!t.locker || here) { t.locker = gear; t.stage = 1; t.way = null; } else { t.stage = 2; t.way = path; } return; }
+  if (job) { const gear = LOCKERS.reduce((b, id) => (Math.hypot(...partSpot(id).map((v, i) => v - t.at[i])) < Math.hypot(...partSpot(b).map((v, i) => v - t.at[i])) ? id : b)), here = Math.hypot(...partSpot(gear).map((v, i) => v - t.at[i])) < 1.5; t.job = job; t.t = 0; if (!t.locker || here) { t.locker = gear; t.stage = 1; t.way = null; } else { t.stage = 2; t.way = lastLeg(path); } return; }
   if (t.job || t.stage) t.idle = 0; else t.idle = (t.idle ?? 0) + 0.5; // new work often follows at once, so they stay where they are for a while
   if (!t.job && t.stage === 0 && t.idle > D.linger) { const home = partSpot(t.home); if (Math.hypot(...home.map((v, i) => v - t.at[i])) > 1) { const w = wayFor(s, t.at, home); if (w) { t.stage = 4; t.way = w; t.t = 0; } } else t.locker = null; }
 }
