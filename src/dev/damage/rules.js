@@ -13,6 +13,7 @@ import { LIST, ROWS, stopped } from './chain.js';
 import { floorOf, levelOf, roomOfZone, upOf, vessels } from './rooms.js';
 import { TRUNKS } from '../aboard/hatches.js';
 import { along, way } from './ways.js';
+import { wayOf } from './tear.js';
 import { H, driftHulk, hulksSeen, inTheWay, makeHulk } from './hulk.js';
 
 const r1 = (v) => Math.round(v * 10) / 10 + 0, r2 = (v) => Math.round(v * 100) / 100 + 0, r3 = (v) => Math.round(v * 1000) / 1000 + 0;
@@ -47,8 +48,8 @@ function harm(g, s, id, much) {
   if (now > 0) { if (was >= D.disabled && now < D.disabled) say(g, s, { e: 'part', id, state: 2 }); return now < D.disabled ? 'disabled' : 'damaged'; }
   const place = placeOf.get(id); if (place && !isLost(s, place[0], +place.slice(1))) lose(g, s, [place]); say(g, s, { e: 'part', id, state: 3 }); return 'destroyed';
 }
-function open(g, s, room, at, area, wall = null) {
-  const d = s.dmg, hole = { n: d.next++, room, at, z: at[2], a: Math.atan2(at[0], at[1]), area, left: 1, wall, kind: area < D.seep ? 's' : area > D.close ? 'b' : 'l' }; d.holes.push(hole); d.touched = true;
+function open(g, s, room, at, area, wall = null, by = 'h') {
+  const d = s.dmg, hole = { n: d.next++, room, at, z: at[2], a: Math.atan2(at[0], at[1]), area, left: 1, wall, by, kind: area < D.seep ? 's' : area > D.close ? 'b' : 'l' }; d.holes.push(hole); d.touched = true;
   say(g, s, { e: 'holed', n: hole.n, room, at: at.map(r1), kind: hole.kind }); for (const o of d.doors.values()) if (o.st === 'open' || o.st === 'moving') Object.assign(o, { st: 'moving', to: 0, t: D.doors, by: null }); return hole;
 }
 const room0 = (s, at) => (at ? roomAt(facing(s, at)[0]) : null);
@@ -67,9 +68,9 @@ export function struck(g, s, { damage, cause, flood = 0, at = null, mark = null,
   // Teams near it are thrown back, patches near it open again
   if (at) { for (const t of d.teams) if (!t.lost && roomAt(t.at[2]) === room) { t.pause = D.pause; if (t.job) t.job.done *= 0.5; } for (const h of d.holes) if (h.left < 0.5 && Math.hypot(h.at[0] - p[0], h.at[1] - p[1], h.z - z) < D.patch) { h.left = 0.5; d.touched = true; } }
   if (flood && (W.hole > 0) && (!far || damage > 40)) {
-    const into = room ?? null, weak = sound < 50 ? D.weaker : 1, area = Math.min(D.mostHole, W.hole * weak * Math.exp(D.spread * bell(g)));
-    if (far) { for (let i = 0; i < 1 + Math.floor(damage / 45); i++) { const q = ROOMS[Math.floor(g.random() * ROOMS.length)], b = (g.random() * 2 - 1) * 2.6, y = q.from + 0.5 + g.random() * (q.to - q.from - 1); open(g, s, q.id, [Math.sin(b) * 5.9, Math.cos(b) * 5.9, y], W.hole * (0.5 + g.random() * 0.9)); } }
-    else if (into) { const q = ROOMS.find((r) => r.id === into), i = ROOMS.indexOf(q), side = z - q.from < D.wall ? i - 1 : q.to - z < D.wall ? i + 1 : -1, other = ROOMS[side], k = (v) => v * (V.get(into).high / R), c = [k(p[0]), k(p[1]), z]; open(g, s, into, c, other ? area / 2 : area, other ? other.id : null); if (other) open(g, s, other.id, [c[0], c[1], clamp(z, other.from + 0.05, other.to - 0.05)], area / 2, into); }
+    const into = room ?? null, by = wayOf(fast ? 'needle' : light ? 'light' : WEAPON[cause] ? cause : 'gun'), weak = sound < 50 ? D.weaker : 1, area = Math.min(D.mostHole, W.hole * weak * Math.exp(D.spread * bell(g)));
+    if (far) { for (let i = 0; i < 1 + Math.floor(damage / 45); i++) { const q = ROOMS[Math.floor(g.random() * ROOMS.length)], b = (g.random() * 2 - 1) * 2.6, y = q.from + 0.5 + g.random() * (q.to - q.from - 1); open(g, s, q.id, [Math.sin(b) * 5.9, Math.cos(b) * 5.9, y], W.hole * (0.5 + g.random() * 0.9), null, 'f'); } }
+    else if (into) { const q = ROOMS.find((r) => r.id === into), i = ROOMS.indexOf(q), side = z - q.from < D.wall ? i - 1 : q.to - z < D.wall ? i + 1 : -1, other = ROOMS[side], k = (v) => v * (V.get(into).high / R), c = [k(p[0]), k(p[1]), z]; open(g, s, into, c, other ? area / 2 : area, other ? other.id : null, by); if (other) open(g, s, other.id, [c[0], c[1], clamp(z, other.from + 0.05, other.to - 0.05)], area / 2, into, by); }
   }
   d.think = 0; return broken;
 }
@@ -249,7 +250,7 @@ const KIND = { shut: 0, open: 1, 'jammed open': 2, 'jammed shut': 3, torn: 4, mo
 export function seen(s) {
   const d = s.dmg; if (!d.touched) return null; const F = s.fit; if (!d.parts) { const p = {}; for (const [id, h] of d.health) p[id] = h <= 0 ? 3 : h < D.disabled ? 2 : 1; d.only = []; for (const id of d.wet.keys()) if (!(p[id] >= 2)) { p[id] = 2; d.only.push(id); } d.parts = p; } const p = { ...d.parts }; for (const j of d.jobs.values()) if (j.by > 0 && j.kind === 'mend' && p[j.target]) p[j.target] = p[j.target] === 1 ? 5 : 4;
   const RES = { motor: D.motor, hand: D.hand, helm: D.helm, pump: D.emergencyPump, diesel: D.diesel };
-  const dm = put({ ...plating(d), w: some(Object.fromEntries(ids.filter((r) => d.water[r] > 0.5).map((r) => [r, r3(d.water[r] / V.get(r).holds)]))), f: some(Object.fromEntries(Object.entries(d.inflow).filter(([, v]) => v > 0.005).map(([r, v]) => [r, Math.round(v * 100) * 10]))), i: some(Object.fromEntries(Object.entries(d.down ?? {}).map(([k, v]) => [k, Math.round(v * 100) * 10]))), h: d.holes.length ? d.holes.map((h) => [h.n, h.room, r1(h.z), r2(h.a), r2(h.area), r2(h.left), h.kind, ...(h.wall ? [h.wall] : [])]) : undefined, p: some(p), wo: d.only?.length ? [...d.only] : undefined, r: some(Object.fromEntries(Object.entries(d.res).map(([k, t]) => [k, t < RES[k] ? 1 : 2]))),
+  const dm = put({ ...plating(d), w: some(Object.fromEntries(ids.filter((r) => d.water[r] > 0.5).map((r) => [r, r3(d.water[r] / V.get(r).holds)]))), f: some(Object.fromEntries(Object.entries(d.inflow).filter(([, v]) => v > 0.005).map(([r, v]) => [r, Math.round(v * 100) * 10]))), i: some(Object.fromEntries(Object.entries(d.down ?? {}).map(([k, v]) => [k, Math.round(v * 100) * 10]))), h: d.holes.length ? d.holes.map((h) => [h.n, h.room, r1(h.z), r2(h.a), r2(h.area), r2(h.left), h.kind, ...(h.wall || h.by !== 'h' ? [h.wall ?? 0, h.by] : [])]) : undefined, p: some(p), wo: d.only?.length ? [...d.only] : undefined, r: some(Object.fromEntries(Object.entries(d.res).map(([k, t]) => [k, t < RES[k] ? 1 : 2]))),
     d: some(Object.fromEntries([...d.doors].filter(([, o]) => o.st !== 'shut').map(([id, o]) => [id, o.st === 'moving' && !o.to ? 6 : KIND[o.st]]))), t: d.teams.some((t) => t.stage || t.lost) ? d.teams.filter((t) => !t.lost).map((t) => [t.n, ...t.at.map(r2), t.job?.n ?? 0, t.stage === 3 ? Math.round(t.job?.todo ?? 0) : 0, t.stage, t.locker ?? '']) : undefined, j: d.jobs.size ? [...d.jobs.values()].map((j) => [worth(s, j, 20 + timeFor(j)), j]).sort((p, q) => q[0] - p[0]).map(([, j]) => j) /* the most pressing first, as the teams see it */.map((j) => [j.n, j.kind, j.target, ...j.at]) : undefined,
     lo: d.state === 1 ? d.left : undefined, /* seconds until the command room is lost at this rate */ tr: r3(F.trim) || undefined, li: r3(F.list) || undefined, wt: F.heavy ? Math.round(F.heavy) : undefined, bt: d.battery < 1 ? r2(d.battery) : undefined, pw: F.power < 1 ? r2(F.power) : undefined, s: some(Object.fromEntries(ids.filter((r) => d.strength[r] < 100).map((r) => [r, Math.round(d.strength[r])]))), g: d.gone.size ? [...d.gone] : undefined, q: d.want !== 'balanced' ? d.want : undefined, st: d.state || undefined });
   return Object.keys(dm).length ? { dm } : null;
