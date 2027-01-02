@@ -111,7 +111,7 @@ Each at their own moment and strength, by distance and by what they hold.
 
 **On the hull** the same: the place is kept in the boat's metres, the height is that of the deck there, and waves come from `waterline.js`. Whoever stands lower than the sea is swept off. Out there what counts is the boat **as it is drawn**, swell included: `stage.js` keeps it in `userData.drawn = { x, y, z, h, p, r }` of the boat's model (hook of the topside thread).
 
-An ordinary dive waits up to 12 s while somebody is on deck and says so; an emergency dive doesn't.
+An ordinary dive waits until nobody is outside and the upper hatches are shut, 12 s at most, and says so; an emergency dive doesn't wait (`divegate.js`).
 
 ## 5. Crew: what they can be doing, and where they can hold on
 

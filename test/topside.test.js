@@ -59,7 +59,7 @@ test('hatches: not against the sea, not onto somebody, and an open one under wat
 test('the sea keeps a hatch shut also while nobody is outside', () => { const q = scene({ pose: { x: 0, y: -40, z: 0, h: 0, p: 0, r: 0 } }); q.run(0.1); assert.equal(q.h.refuses('hatch.fore.top', true), 'sea'); assert.equal(q.h.refuses('hatch.fore.low', true), null); });
 test('the crew shuts what stands open before the boat dives, later if somebody is still out there', () => {
   const late = (keep) => { const h = createHatches(); h.order('hatch.fore.top', true); h.order('hatch.fore.low', true); for (let i = 0; i < 200; i++) h.step(DT); let t = 0; while (!h.shut && t < 60) { h.crew(DT, { diving: true, keep: () => keep }); h.step(DT); t += DT; } return t; };
-  assert.ok(late(false) > CREW.react && late(false) < 8); assert.ok(late(true) > CREW.wait && late(true) < 20);
+  assert.ok(late(false) < 4, `${late(false)}`); assert.ok(late(true) > CREW.wait && late(true) < 12.5, `${late(true)}`);
 });
 test('the hatches as another page tells them are checked', () => { const a = createHatches(), b = createHatches(); a.order('hatch.sail.low', true); for (let i = 0; i < 200; i++) a.step(DT); b.read(a.state()); assert.ok(b.passable('hatch.sail.low')); for (const s of [null, 7, { 'hatch.sail.low': ['x', 1] }, { 'hatch.sail.low': [NaN, 1] }, { nobody: [1, 1] }]) b.read(s); assert.ok(b.list.size === 7); });
 test('the deck one walks on is flat in the middle and falls off at the sides', () => { const d = deckShape(next); for (const z of [-44, -30, -5, 20, 30]) { assert.ok(Math.abs(d.heightAt(0, z) - LEVELS.deck) < 0.06, `${z}: ${d.heightAt(0, z)}`); assert.ok(d.heightAt(2.3, z) < d.heightAt(0, z)); assert.ok(Math.hypot(...d.slope(1.5, z)) < 0.25); } assert.ok(d.sailHalf(-17) > 1.5 && d.sailHalf(-30) === 0); });
@@ -109,7 +109,7 @@ test('one press is one action: a second one right after it turns nothing round',
 });
 test('a way somebody uses does not shut, whoever asks, until they stand again', () => {
   for (const fps of [8, 60]) for (const k of Object.keys(TRUNKS)) {
-    const q = scene(), { s, h } = q, dt = 1 / fps, step = (sec, want = {}) => { for (let u = 0; u < sec; u += dt) { if (s.way) h.hold(s.way, 'me'); else h.release('me'); h.crew(dt, { diving: true, busy: s.busy }); h.step(dt, (y, x, z) => s.over(y, x, z), s.busy); h.stepLadders(dt); assert.ok(!s.way || h.order(`way.${k}`, false, s.busy), 'shut on somebody'); s.step(dt, want, q.now); } };
+    const q = scene(), { s, h } = q, dt = 1 / fps, step = (sec, want = {}) => { for (let u = 0; u < sec; u += dt) { if (s.way) h.hold(s.way, 'me'); else h.release('me'); h.crew(dt, { diving: !!s.way, busy: s.busy }); h.step(dt, (y, x, z) => s.over(y, x, z), s.busy); h.stepLadders(dt); assert.ok(!s.way || h.order(`way.${k}`, false, s.busy), 'shut on somebody'); s.step(dt, want, q.now); } };
     h.order(`way.${k}`, true); step(3); s.enter(k, [0, 2.9, TRUNKS[k].at[1] + 0.6]); let n = 0; while (s.where === 'ladder' && n++ < 120) { step(0.25, { ahead: 1 }); if (s.where === 'ladder') assert.ok(h.passable(`hatch.${k}.low`) && h.passable(`hatch.${k}.top`), `${k} at ${s.at}`); } assert.ok(['deck', 'bridge'].includes(s.where), s.where); step(1.5); assert.equal(s.way, null);
   }
 });
@@ -130,4 +130,13 @@ test('a second player sees the hatch move once, however slow the line is', () =>
 
 test('whoever draws a climber is told where they are and what they do', () => {
   const q = scene(), { s, h, run } = q; h.order('way.fore', true); run(3); assert.equal(s.climber, null); s.enter('fore', [0, 2.9, -41.9]); run(0.2); assert.equal(s.climber.phase, 'on'); assert.equal(s.climber.way, 'fore'); run(1, { ahead: 1 }); assert.deepEqual([s.climber.phase, s.climber.dir], ['climb', 1]); run(0.3); assert.equal(s.climber.dir, 0); const seen = new Set(); for (let i = 0; i < 400 && s.way; i++) { run(0.05, { ahead: 1 }); if (s.climber) seen.add(s.climber.phase); } assert.deepEqual([...seen], ['climb', 'off']); assert.equal(s.climber, null);
+});
+
+test('a dive with people on deck: from the order until every upper hatch is home, by every way and at every frame rate', () => {
+  for (const fps of [6, 30, 144]) for (const k of Object.keys(TRUNKS)) {
+    const q = scene(), { s, h } = q, dt = 1 / fps; let t = 0; const step = (want = {}, diving = false) => { if (s.way) h.hold(s.way, 'me', s.past); else h.release('me'); h.crew(dt, { diving, keep: (i) => i === k && s.outside, busy: s.busy }); h.step(dt, (y, x, z) => s.over(y, x, z), s.busy); h.stepLadders(dt); s.step(dt, want, q.now); t += dt; }, go = (sec, w, d) => { for (let u = 0; u < sec; u += dt) step(w, d); };
+    for (const i of Object.keys(TRUNKS)) h.order(`way.${i}`, true); go(3.5); s.enter(k, [0, 2.9, TRUNKS[k].at[1] + 0.6]); while (s.where === 'ladder') step({ ahead: 1 }); go(1.5);
+    t = 0; s.hurry = true; step({}, true); const o = s.targets(() => null).find((i) => i.id === (k === 'sail' ? 'ladder.bridge' : `ladder.${k}`)); assert.ok(o && !o.off, k); o.use(); while (!h.shut && t < 30) step({ ahead: -1 }, true); assert.ok(t > 2 && t < 8, `${k} at ${fps}: ${t.toFixed(1)} s`); assert.notEqual(s.where, 'swim');
+    while (s.where === 'ladder' && t < 40) step({ ahead: -1 }, true); assert.equal(s.where, 'below'); s.leave(); go(30, {}, true); assert.ok(h.shut && h.get(`hatch.${k}.low`).v === 0, 'the lower one follows when nobody has been there for a while');
+  }
 });

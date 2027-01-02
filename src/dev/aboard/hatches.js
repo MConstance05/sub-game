@@ -15,7 +15,7 @@ const WHEEL = 0.3, TIME = 2.6, PASS = 0.9, clamp = (v, a, b) => Math.min(b, Math
 /** How far the lid itself stands open, 0 to 1 */
 export const swung = (v) => clamp((v - WHEEL) / (1 - WHEEL), 0, 1);
 // Why not, in the words the player reads
-export const WHY = { sea: 'The sea is over it', gone: 'It is destroyed', jammed: 'It is jammed', water: 'There is water on the other side', somebody: 'Somebody is in the way', pours: 'The water pours in too hard. Shut the lower hatch', door: 'The ladder is up. Shut the door beside it first', soon: null };
+export const WHY = { sea: 'The sea is over it', gone: 'It is destroyed', jammed: 'It is jammed', water: 'There is water on the other side', somebody: 'Somebody is in the way', pours: 'The water pours in too hard. Shut the lower hatch', door: 'The ladder is up. Shut the door beside it first', soon: null, wash: 'The bow throws water over it. Slow down first' };
 
 /** How far the ladder into the room can be down, 0 to 1: it comes once the lid is out of its way */
 export const ladderRoom = (lid) => clamp((lid - 0.72) / 0.28, 0, 1);
@@ -31,13 +31,14 @@ export function createHatches() {
   const me = {
     list, water, pouring, ladders, get: (id) => list.get(id), has: (id) => list.has(id) || !!wayOf(id),
     // Whoever uses a way holds it, from the press that puts them on its ladder until they stand on a deck again. While anybody does, neither its hatches nor its ladder move towards shut, whoever asks
-    hold(k, who) { if (Object.hasOwn(TRUNKS, k)) users.set(who, k); }, release(who) { users.delete(who); }, held: (k) => [...users.values()].includes(k), open: (id) => swung(list.get(id)?.v ?? 0), passable: (id) => (list.get(id)?.v ?? 0) > PASS,
+    // past: they are on their way down and the upper hatch is over their head: that one may shut behind them, so that a dive needn't wait until they stand below
+    hold(k, who, past = false) { if (Object.hasOwn(TRUNKS, k)) users.set(who, { k, past }); }, release(who) { users.delete(who); }, held: (k, part = 'low') => [...users.values()].some((u) => u.k === k && !(part === 'top' && u.past)), open: (id) => swung(list.get(id)?.v ?? 0), passable: (id) => (list.get(id)?.v ?? 0) > PASS,
     // Water standing in each trunk, metres over its lower hatch, and what is broken: both are told by the damage rules
     tell({ water: w, stuck } = {}) { if (w) for (const k of Object.keys(TRUNKS)) water[k] = Number.isFinite(w[k]) ? Math.max(0, w[k]) : 0; if (stuck) for (const h of list.values()) { const s = stuck[h.id]; h.stuck = s === 'gone' || s === 'jammed' ? s : null; if (h.stuck === 'gone') h.v = h.want = 1; } },
     // Why this hatch cannot be moved now, or null. busy(id): somebody is in it
     refuses(id, open, busy = () => false) {
       const h = list.get(id); if (!h) return 'gone'; if (h.stuck) return h.stuck; if (open) { if (h.part === 'top' && h.head > 0.05) return 'sea'; if (h.part === 'low' && ((water[h.trunk] ?? 0) > 0.3 || pouring(h.trunk))) return 'water'; return null; }
-      if (busy(id) || (h.trunk && me.held(h.trunk))) return 'somebody'; return h.part === 'top' && h.head > 0.6 ? 'pours' : null;
+      if (busy(id) || (h.trunk && me.held(h.trunk, h.part))) return 'somebody'; return h.part === 'top' && h.head > 0.6 ? 'pours' : null;
     },
     // id: one hatch, or 'way.fore', 'way.sail', 'way.aft': both of a way with one press. What of it can't be moved just now stays as it is, and only if nothing moves is there a reason why not
     order(id, open, busy) {
@@ -53,18 +54,19 @@ export function createHatches() {
     },
     /** over(y, x, z): metres of sea over a place of the boat now, below 0 if it is dry */
     step(dt, over = () => -9, busy = () => false) {
-      for (const h of list.values()) { h.since = Math.min(9, h.since + dt); h.asked = Math.max(0, h.asked - dt); h.head = Math.max(0, over(h.y + (h.part === 'top' && !h.light ? 0.06 : 0), ...h.at)); if (h.stuck) continue; if (h.want < h.v && (busy(h.id) || (h.trunk && me.held(h.trunk)))) { h.want = 1; continue; } if (h.want < h.v && h.part === 'top' && h.head > 0.6) { h.want = 1; continue; } h.v = clamp(h.v + (Math.sign(h.want - h.v) * dt) / TIME, Math.min(h.v, h.want), Math.max(h.v, h.want)); }
+      for (const h of list.values()) { h.since = Math.min(9, h.since + dt); h.asked = Math.max(0, h.asked - dt); h.head = Math.max(0, over(h.y + (h.part === 'top' && !h.light ? 0.06 : 0), ...h.at)); if (h.stuck) continue; if (h.want < h.v && (busy(h.id) || (h.trunk && me.held(h.trunk, h.part)))) { h.want = 1; continue; } if (h.want < h.v && h.part === 'top' && h.head > 0.6) { h.want = 1; continue; } h.v = clamp(h.v + (Math.sign(h.want - h.v) * dt) / TIME, Math.min(h.v, h.want), Math.max(h.v, h.want)); }
       // A trunk under an open hatch is full within a second. With the lower hatch open it runs on into the boat, otherwise it is drained once the sea is off it
       for (const k of Object.keys(TRUNKS)) { const w = water[k] ?? 0, wet = pouring(k); if (w || wet) water[k] = swung(list.get(`hatch.${k}.low`).v) > 0 ? 0 : clamp(w + (wet ? FILLS : -DRAINS) * dt, 0, FULL); }
     },
     // The crew shuts an upper hatch that people leave open once the boat is to dive or the sea comes near, and the lower one with it. They need some seconds to get there, so a hatch left open in a fast dive does let
     // water in. A lower hatch alone, with the upper one shut over it, keeps nothing out and hinders nobody: it is shut only when nobody has been near for a while.
     // The seconds count for each way by itself, from when it became urgent there. keep(trunk): somebody is still out there and could come back by it. about(trunk): somebody is near. Returns the ids they have begun to shut
-    crew(dt, { diving = false, near = false, keep = () => false, about = () => false, busy } = {}) {
+    // hurry: an emergency, nobody is waited for
+    crew(dt, { diving = false, near = false, hurry = false, keep = () => false, about = () => false, busy } = {}) {
       const out = [], shut = (h) => { if (h.want && !h.stuck && !me.order(h.id, false, busy)) out.push(h.id); };
       for (const k of Object.keys(TRUNKS)) {
         const top = list.get(`hatch.${k}.top`), low = list.get(`hatch.${k}.low`), w = watch[k], open = top.want > 0 || top.v > 0, now = open && (diving || near); w.calm = now ? 0 : w.calm + dt; w.late = now ? w.late + dt : !open || w.calm > 3 ? 0 : w.late;
-        w.idle = low.want && !open && !about(k) ? w.idle + dt : 0; if (w.idle > CREW.tidy) shut(low); if (!now || w.late < CREW.react || (keep(k) && w.late < CREW.wait)) continue; shut(top); shut(low);
+        w.idle = low.want && !open && !about(k) ? w.idle + dt : 0; if (w.idle > CREW.tidy) shut(low); if (!now || (!hurry && (w.late < (diving ? CREW.quick : CREW.react) || (keep(k) && w.late < CREW.wait)))) continue; shut(top); shut(low);
       } return out;
     },
     /** A new boat: everything shut, whole and dry */
@@ -79,4 +81,4 @@ export function createHatches() {
   };
   return me;
 }
-export const CREW = { react: 4, wait: 16, tidy: 25 }; // seconds after which the crew begins to shut hatches, for how long they keep one open for somebody on deck, and after how long they shut a lower one nobody uses
+export const CREW = { react: 4, quick: 0.4, wait: 9, tidy: 25 }; // seconds after which the crew begins to shut hatches when the sea comes near, and when the boat is to dive; for how long they keep one open for somebody on deck, and after how long they shut a lower one nobody uses
