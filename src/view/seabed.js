@@ -271,7 +271,8 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     for (const o of ground.children) { const b = o.geometry.boundingBox; if (!under && camera && (b.max.y < -DEEP || (b.max.y < SHALLOW && beyond(b, camera)))) o.layers.disable(0); else o.layers.enable(0); }
     for (const tile of rocks.children) { // lit by daylight, by a blast or by a SeaScan's lamp
       const s = tile.boundingSphere, small = tile.userData.small, top = s.center.y + s.radius;
-      if (!under) tile.visible = !small && top > -DEEP && (top > SHALLOW || !camera || Math.hypot(s.center.x - camera.x, s.center.z - camera.z) < REACH + s.radius);
+      if (tile.userData.shallow) { tile.visible = !under; continue; }
+      if (!under) tile.visible = !small && top > -DEEP && (!camera || Math.hypot(s.center.x - camera.x, s.center.z - camera.z) < REACH + s.radius);
       else tile.visible = near(s, uEye.value, small ? Math.min(uSee.value * 1.8, 260) : uSee.value * 1.8) || (uFlare.value.w > 0 && near(s, uFlare.value, 460)) || (uLamp.value.w > 0 && near(s, uLamp.value, 320));
     }
   };
@@ -361,7 +362,9 @@ function scatterRocks(terrain, mat) {
   }
   // Fields of stones between them, too small for sonar to tell from the ground
   for (let i = Math.round(count * 22); i > 0; i--) { const x = (more() - 0.5) * wide, z = (more() - 0.5) * wide; if (noise2(x / 130, z / 130, 12) + noise2(x / 41, z / 41, 7) * 0.5 < 0.18 + more() * 0.5) continue; small(x, z, 0.3 + more() ** 4 * 2.1); }
-  for (const o of group.children) o.dispose(); group.clear(); large.forEach((g, i) => tiles(group, g, mat, all[i])); little.forEach((g, i) => tiles(group, g, mat, bits[i], 350, true));
+  for (const o of group.children) o.dispose(); group.clear(); large.forEach((g, i) => tiles(group, g, mat, all[i]));
+  // From above only these are seen from far away, and then all of a shape are drawn as one. Their tiles are for close by
+  large.forEach((g, i) => { const list = all[i].filter(([m]) => { const e = m.elements; return e[13] + Math.hypot(e[0], e[1], e[2]) * 1.3 > SHALLOW; }); if (!list.length) return; const o = new THREE.InstancedMesh(g, mat, list.length); list.forEach(([m, c], k) => { o.setMatrixAt(k, m); o.setColorAt(k, c); }); o.computeBoundingSphere(); o.userData.shallow = true; group.add(o); }); little.forEach((g, i) => tiles(group, g, mat, bits[i], 350, true));
   };
   return group;
 }
