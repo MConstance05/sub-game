@@ -58,6 +58,7 @@ export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEE
     for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }
     return w;
   }`;
+const along = WAVES.reduce((a, w) => { const k = Math.hypot(w.x, w.z), e = (w.a * w.a * Math.sign(w.w)) / k; return [a[0] - w.x * e, a[1] - w.z * e]; }, [0, 0]), SWELL = `vec2(${along.map((v) => f(v / Math.hypot(...along))).join(', ')})`; // the way the swell runs
 const slope = WAVES.map((w) => `{ ${phase(w)} float k = ${f(w.a)} * (1.0 - smoothstep(${f(w.len * 14)}, ${f(w.len * 60)}, dist)); g += vec2(${f(w.x)}, ${f(w.z)}) * k * cos(q) * (1.0 + 0.45 * sin(q)); crest += k * sin(q); }`).join('\n');
 const CHOP_GLSL = /* glsl */ `vec2 chop(vec2 p, float size, float turn, float speed) {
         float c = cos(turn), s = sin(turn); mat2 m = mat2(c, -s, s, c);
@@ -487,6 +488,16 @@ export function createOcean() {
           l = max(l, smoothstep(R * 0.045, R * 0.025, r)); vec3 tint = uMarks[i].w > 1.5 ? vec3(0.78, 0.2, 0.15) : vec3(0.62, 1.0, 0.93);
           col = mix(col, tint, exp(-pow((r - R) / (R * 0.16), 2.0)) * 0.22); col = mix(col, uMarks[i].w > 1.5 ? tint : mix(tint, vec3(1.0), 0.45), l * 0.95); mark = max(mark, l);
         }
+        // The shore: over a shallow bottom the water is clear and green, and runs out on the beach in lines of foam
+        float thin = 0.0; if (uGroundAt.w > 0.5 && dist < 3200.0) { float bed = groundFlat(p); if (bed > -18.0) {
+          float deepW = max(vW.y * 0.6 - bed, 0.0), s1 = texture2D(uNoise, p / 53.0 + uTime * 0.003).r, s2 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 17.0 - uTime * 0.008).g, s3 = texture2D(uNoise, p / 4.3 + vec2(uTime * 0.02, -uTime * 0.015)).r, fade = smoothstep(3200.0, 1800.0, dist), lay = exp(-deepW * 0.17);
+          // Sand below shows green, rock and weed dark, in patches with banks between them
+          float weed = smoothstep(0.47, 0.57, texture2D(uNoise, p / 173.0 + 0.3).g * 0.45 + s1 * 0.33 + texture2D(uNoise, p / 23.0).b * 0.22) * smoothstep(0.5, 2.2, deepW) * smoothstep(17.0, 9.0, deepW), bank = texture2D(uNoise, mat2(0.9, 0.44, -0.44, 0.9) * p / 97.0).b;
+          col = mix(col, mix(mix(mix(vec3(0.014, 0.19, 0.25), vec3(0.13, 0.50, 0.46), clamp(lay * (0.75 + 0.6 * bank), 0.0, 1.0)), vec3(0.014, 0.060, 0.062), weed * 0.82) * uAir, sky, clamp(fres * 0.85, 0.0, 1.0)), lay * 0.85 * fade); thin = exp(-deepW * 0.75) * fade * (1.0 - 0.8 * clamp(fres * 1.6, 0.0, 1.0));
+          // The swell breaks on the coast it runs against, and hardly reaches the lee of an island
+          vec2 up = vec2(groundFlat(p + vec2(16.0, 0.0)) - bed, groundFlat(p + vec2(0.0, 16.0)) - bed); float hit = smoothstep(-0.55, 0.65, dot(up / max(length(up), 0.3), ${SWELL}) + (s1 - 0.5) * 0.7), force = mix(0.30, 1.0, hit);
+          float run = deepW * 0.30 + uTime * 0.085 + s1 * 1.9, line = fract(run), roll = smoothstep(0.0, 0.05, line) * exp(-line * 5.5) * smoothstep(mix(2.0, 5.6, hit), mix(0.6, 1.5, hit), deepW), web = s2 * 0.55 + s3 * 0.45, lip = smoothstep(0.55, 0.05, deepW + (s2 - 0.5) * 0.5);
+          float froth = max(roll * smoothstep(0.34, 0.60, web + roll * 0.25), lip * smoothstep(0.30, 0.55, web + 0.12)) * smoothstep(0.0, 0.05, deepW); surf = max(surf, froth * 0.9 * force * fade); } }
         // Whitecaps, only on the highest crests
         float grain = texture2D(uNoise, p / 46.0 + uTime * 0.004).g * 0.55 + texture2D(uNoise, mat2(0.8, -0.6, 0.6, 0.8) * p / 21.0).b * 0.45;
         float patchy = texture2D(uNoise, p / 260.0 + uTime * 0.003).r;
@@ -496,7 +507,7 @@ export function createOcean() {
         col = mix(col, foamy * uAir, max(cap * 0.85 * (1.0 - far * 0.6), min(surf, 0.94)));
         if (uNear > 0) col += nearSea(vW, N, v, far, max(cap, min(surf, 0.94)));
         float fogK = (1.0 - exp(-pow(dist * uFogDensity, 2.0))) * (1.0 - 0.75 * mark);
-        gl_FragColor = vec4(mix(col, hazeAt(-v), fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)));
+        gl_FragColor = vec4(mix(col, hazeAt(-v), fogK), mix(0.88, 1.0, clamp(fres * 2.0 + dist * 0.002 + cap + solid, 0.0, 1.0)) * (1.0 - thin * (1.0 - clamp(surf * 1.3 + cap, 0.0, 1.0)) * (1.0 - fogK)));
       }`,
   });
   // Nearly always the sea is calm, so it is drawn without anything that belongs to a blast. That draws the same picture, and the graphics
