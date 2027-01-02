@@ -13,7 +13,7 @@ import { factsFrom, noBallistic, noMissile } from '../../sim/orders.js';
 import { MOST, STATIONS, orderOfAct, ownersOf, stationOf } from './stations.js';
 import { views } from './camlist.js';
 import { KEYS, createKeys, nuclear } from './launchkeys.js';
-import { DEPTHS, FIRE, createCrew, freshConn } from './crewwork.js';
+import { DEPTHS, UP, FIRE, createCrew, freshConn } from './crewwork.js';
 
 export const WHY = { off: 'not in this match', gone: 'its doors are destroyed', empty: 'none left', wait: 'not ready', deep: 'too deep', near: 'too near', outside: 'outside the map', shallow: 'sea too shallow', below: 'target too deep', spot: 'no place' };
 export function windows(name = 'subgame.boat') { const c = new BroadcastChannel(name); return { send: (m) => c.postMessage(m), take: (f) => { c.onmessage = (e) => f(e.data); }, close: () => c.close() }; }
@@ -49,7 +49,7 @@ export function createCaptain(out, bill, does, from = {}) {
   function command(id, d) {
     const c = plan.conn, me = latest?.me, own = (duty) => bill.charge(duty).ids.includes(id) && bill.charge(duty).by === 'seat'; if (!me?.alive) return;
     if (Number.isInteger(d.thr) && d.thr >= 0 && d.thr < THROTTLES.length) { const v = d.thr; if (!task('thr', 'helm', `speed ${THROTTLES[v].name}`, { thr: v }) ) { c.thr = v; manual = -1e9; } }
-    if (num(d.depth)) { const v = Math.min(400, Math.max(DEPTHS[0], d.depth)); if (!task('depth', 'helm', `depth ${Math.round(v)} m`, { depth: v })) { c.depth = v; manual = -1e9; } }
+    if (num(d.depth)) { const v = d.depth <= UP ? UP : Math.min(400, Math.max(DEPTHS[0], d.depth)); if (!task('depth', 'helm', v === UP ? 'surface' : `depth ${Math.round(v)} m`, { depth: v })) { c.depth = v; manual = -1e9; } }
     if (num(d.course)) { const v = wrapAngle(d.course); c.steering = false; if (!task('course', 'helm', `course ${three(v)}`, { course: v })) { c.course = v; manual = -1e9; } }
     if (d.fire in FIRE) { if (d.fire === 'target' && !plan.lock) { word(id, 'Choose a target first', 'bad'); return; } drop('fire'); c.fire = d.fire; if (d.fire !== 'hold') task('fire', 'weapons', d.fire === 'free' ? 'weapons free' : `engage ${plan.names[plan.lock] ?? 'the target'}`, {}); else if (!own('weapons')) for (const q of bill.charge('weapons').ids) if (q !== id) word(q, 'Command: hold fire', 'bad'); }
     if (typeof d.guard === 'boolean') c.guard = d.guard;
