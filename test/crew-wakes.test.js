@@ -1,4 +1,5 @@
 // Who is torn from their sleep: those whose own compartment is in danger, and not those elsewhere
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTeams } from '../src/dev/aboard/crew/teams.js';
@@ -13,4 +14,7 @@ test('water next door counts once the door between stands open', () => {
 });
 test('a compartment is safe again only after a quiet while', () => {
   const t = teams(); t.threats({ dm: { w: { command: 0.1 } } }, 0.25); for (let i = 0; i < 40; i++) t.threats({ dm: {} }, 0.25); assert.ok(t.threats({ dm: {} }, 0.25).has('command')); for (let i = 0; i < 80; i++) t.threats({ dm: {} }, 0.25); assert.ok(!t.threats({ dm: {} }, 0.25).has('command'));
+});
+test('what one part of the crew remembers of a person is not overwritten by another: p.backs is that of somebody who fell (crew.js), and the picture stood still when it was a number', () => {
+  const dir = new URL('../src/dev/aboard/', import.meta.url); for (const f of fs.readdirSync(new URL('crew/', dir)).filter((n) => n.endsWith('.js'))) assert.doesNotMatch(fs.readFileSync(new URL(`crew/${f}`, dir), 'utf8'), /\bp\.backs = /, f);
 });
