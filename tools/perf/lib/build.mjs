@@ -23,7 +23,7 @@ export function versionOf(ref = null) {
 }
 
 // kind: 'public' as players get it, 'dev' with the viewer and the panel for developers, 'read' with names and a map back to the source, for the profiler, 'net' with a broker on this computer
-const KINDS = { public: {}, dev: { env: { VITE_DEBUG: '1' } }, read: { more: ['--minify', 'false', '--sourcemap'] }, net: { env: { VITE_PEER_HOST: 'localhost', VITE_PEER_PORT: '9077', VITE_PEER_SECURE: 'false' } } };
+const KINDS = { public: {}, dev: { env: { VITE_DEBUG: '1' } }, named: { env: { VITE_DEBUG: '1' }, more: ['--minify', 'false'] }, read: { more: ['--minify', 'false', '--sourcemap'] }, net: { env: { VITE_PEER_HOST: 'localhost', VITE_PEER_PORT: '9077', VITE_PEER_SECURE: 'false' } } };
 // What a version is made of, so that nothing is built twice and a build that is in use is never overwritten
 function stateOf(version) {
   if (!version.here && version.commit && version.root.startsWith(HOME)) return version.commit; const l = [], walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else { const s = fs.statSync(p); l.push(`${p} ${s.size} ${s.mtimeMs}`); } } };

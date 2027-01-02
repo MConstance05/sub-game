@@ -109,6 +109,10 @@ Numbers 1 to 17 are those of the brief. **Changed on purpose:**
 | 17 | Low if R22 is first | **High:** messages, joining, trust | Low | Real computers with bad connections |
 | 18 | Medium: changing boats touches joining and the stations | **High:** who owns a person between two boats, and the boat they left | Medium: two boats with open hatches, and a small craft in the swell | Every step broken off in the middle: hit, dive, lost connection |
 
+### The new damage, in which order (owner, 2 January 2027)
+
+1. Missile room improved after the first example. 2. A second example in a very different compartment. 3. **The owner sees both.** 4. Only then the other compartments, each with damage of its own kind by weapon, strength and place. What is asked of it: [submarine-requirements.md](submarine-requirements.md), section 10.
+
 ### Stage 18: inflatable boat and friendly boarding
 
 Wanted by the owner on 2 January 2027 **for later. Planned only, nothing of it is to be built yet.** Port and dry dock come before it, and the faults named after the first walk before those.

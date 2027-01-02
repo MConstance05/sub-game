@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import fs from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { threeColours } from '../src/view/colours.js';
@@ -42,4 +43,9 @@ test('colours of four numbers become three, the same ones', () => {
   const geo = threeColours(new THREE.BufferGeometry().setAttribute('color', new THREE.BufferAttribute(new Uint8Array([255, 0, 51, 255, 0, 255, 102, 9]), 4, true))), c = geo.attributes.color;
   assert.equal(c.itemSize, 3); assert.deepEqual([...c.array].map((v) => +v.toFixed(3)), [1, 0, 0.2, 0, 1, 0.4]); assert.equal(threeColours(geo).attributes.color, c);
   assert.equal(colourKinds({ accessors: [{ type: 'VEC3' }, { type: 'VEC4' }], meshes: [{ primitives: [{ attributes: { COLOR_0: 0 } }, { attributes: { COLOR_0: 1 } }, { attributes: {} }] }] }).size, 2);
+});
+
+test('every model file is packed, so that players fetch no more than they have to', () => {
+  const plain = []; for (const file of fs.readdirSync(DIR, { recursive: true }).map(String).filter((f) => /\.(glb|pack)$/.test(f))) { let b = fs.readFileSync(new URL(file.replaceAll('\\', '/'), DIR)); if (b[0] === 0x1f) b = gunzipSync(b); if (!JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).extensionsRequired?.includes('EXT_meshopt_compression')) plain.push(file); }
+  assert.deepEqual(plain, [], 'pack them: tools/models/README.md');
 });

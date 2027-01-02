@@ -62,6 +62,7 @@ def breakers(m, w=.34, h=.44, name='LIGHTING', up=.7, col=0x8f9898):
     m.box(w - .10, .15, .003, LEAD, 'plastic', r=.002, at=(0, .05, .1187)); [(m.box(.016, .026, .008, 0x3a4144, 'plastic', r=.003, at=(x, y, .123)), m.box(.018, .006, .001, K['paper'], 'plastic', r=0, at=(x, y - .026, .1208))) for y in (.092, .024) for x in (np.arange(n) - (n - 1) / 2) * .032]
     m.box(w * .6, .03, .003, LEAD, 'plastic', r=.001, at=(0, h / 2 - .052, .1192)); m.word(name, .016, at=(0, h / 2 - .052, .1214)); m.box(w * .5, .10, .0012, K['paper'], 'plastic', r=.0003, at=(0, -h / 2 + .10, .1190)); [m.box(w * .4, .0022, .0005, 0x45494c, 'plastic', r=0, at=(0, -h / 2 + .135 - q * .012, .1204)) for q in range(6)]
     m.box(.02, .05, .02, K['steel'], 'steel', r=.004, at=(w / 2 - .018, 0, .124)); [conduit(m, x, h / 2, up, .055) for x in (-w * .25, 0, w * .25)]
+@looses('note', 'soaks')
 def sheet_(m, w=.20, h=.27, col=K['paper'], title=None, tape=True):
     """One sheet of paper taped to a wall, its corners a little curled"""
     u, v = np.meshgrid(np.linspace(-1, 1, 5), np.linspace(-1, 1, 5)); P = np.stack([u * w / 2, v * h / 2, .003 + .006 * (np.abs(u) * np.abs(v)) ** 4 * np.where(v < 0, 1, .2)], -1); i = np.arange(25).reshape(5, 5); q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4); m.add(P, np.broadcast_to([0., 0, 1], P.shape), P[..., :2], np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]), tone(m, col, .04), 'plastic')
@@ -139,20 +140,27 @@ def overhead(m, d, things):
 
 # ---- what people own and wear
 CLOTH = [0x1f3355, 0x202a22, 0x4a4d50, 0x5a1f22, 0x6a5a3c, 0x27507a, 0x86888a, 0x1a1c1f]
+@looses('shoes', 'soaks', .0015)
 def sneakers(m, col=None, sole=0xa9a9a2):
     col = col or int(m.rnd.choice([0x2b3036, 0x6a6e72, 0x7a2420, 0x27507a, 0xa3a49e]))
     for s in (-1, 1):
         with m.push((s * .065 + m.rnd.uniform(-.01, .01), 0, m.rnd.uniform(-.03, .03)), ('y', s * .1 + m.rnd.uniform(-.2, .2))): m.soft(.092, .035, .275, sole, 'rubber', 3.4, 5, at=(0, .017, 0)); m.soft(.082, .075, .17, col, 'cloth', 2.6, 6, at=(0, .05, .035)); m.soft(.084, .055, .26, col, 'cloth', 2.6, 6, at=(0, .042, -.002)); m.soft(.05, .012, .07, LEAD, 'cloth', 3, 4, at=(0, .0865, .065)); [m.box(.045, .004, .007, sole, 'cloth', r=.001, at=(0, .076 - .009 * k, -.01 - k * .018), skip='y') for k in range(3)]
+@looses('slippers', 'floats', .0015)
 def slides(m, col=0x1f2a3a):
     for s in (-1, 1):
         with m.push((s * .065, 0, 0), ('y', s * .12)): m.soft(.095, .028, .27, 0x1b1d1f, 'rubber', 3, 5, at=(0, .014, 0)); m.soft(.10, .055, .085, col, 'vinyl', 2.6, 6, at=(0, .035, -.045))
+@looses('bag', 'soaks')
 def bag(m, col=None, h=.42, w=.24): # a laundry bag on a cord, heavy at the bottom
     from quarters import sheetlike # which itself begins with this file
     col = col or int(m.rnd.choice(CLOTH)); a = np.linspace(0, 2 * np.pi, 31); p = m.rnd.uniform(0, 6, 3); rows = [np.stack([w * r * np.cos(a) * (f := 1 + k * (np.sin(7 * a + p[0]) + .6 * np.sin(11 * a + p[1] + t * 2)) + .07 * np.sin(2 * a + p[2] + t * 3) * (t < .9)), np.full(31, -h * t) + (.012 * np.sin(3 * a + p[1]) if .3 < t < .97 else 0), w * r * np.sin(a) * f * .84], -1) for r, t, k in ((.17, .08, .16), (.13, .12, .20), (.07, .17, .10), (.15, .22, .16), (.25, .31, .12), (.34, .42, .085), (.41, .54, .06), (.45, .67, .045), (.455, .79, .05), (.41, .89, .05), (.30, .965, .05), (.14, .995, .04), (.01, 1.0, 0))]; sheetlike(m, np.array(rows)[::-1], col, 'cloth', both=False, wrap=True, flip=True); m.pipe([[0, -h * .17, 0], [0, 0, 0]], .004, K['paper'], 'cloth', 5)
+@looses('cap', 'soaks')
 def cap(m, col=0x1a2436): m.soft(.17, .17, .20, col, 'cloth', 2.1, 5, at=(0, .0, .05)); m.soft(.15, .012, .11, col, 'cloth', 2.4, 3, at=(0, -.045, .165))
+@looses('headphones', 'sinks')
 def headphones(m): a = np.linspace(0, np.pi, 12); m.pipe(np.stack([.075 * np.cos(a), .09 * np.sin(a), 0 * a], -1), .007, LEAD, 'plastic', 7, step=1); [(m.push((s * .075, -.01, 0), ('z', np.pi / 2)), m.turned([[0, -.018], [.033, -.016], [.037, 0], [.033, .016], [0, .018]], 0x33383c, 'vinyl', 14), m.pop()) for s in (-1, 1)]
+@looses('tablet', 'sinks', .0015)
 def tablet(m, w=.20, h=.14): m.box(w, h, .008, 0x15171a, 'plastic', r=.003, at=(0, h / 2, 0)); field(m, w - .018, h - .018, (0, h / 2, .0052), *[(0x3a6a8a, 0x1a2a3a), (0x8a5a3a, 0x2a1a22), (0x2a3a4a, 0x10161c)][int(m.rnd.integers(3))])
 def fan_(m): # a small fan clipped to the shelf
     m.box(.03, .05, .03, LEAD, 'plastic', r=.004, at=(0, .02, 0)); m.push((0, .11, .02)); [m.pipe(np.stack([r * np.cos(a), r * np.sin(a), 0 * a + z], -1), .002, 0x6a7276, 'steel', 4, closed=True, step=1) for a in (np.linspace(0, 2 * np.pi, 15),) for r, z in ((.062, .0), (.062, .03))]; [m.pipe([[.062 * np.cos(a), .062 * np.sin(a), .03], [0, 0, .034], [-.062 * np.cos(a), -.062 * np.sin(a), .03]], .0014, 0x6a7276, 'steel', 4) for a in np.arange(4) * np.pi / 4]; [(m.push((0, 0, .015), ('z', a), ('x', .0)), m.soft(.03, .055, .006, 0x4a5a66, 'plastic', 2.2, 4, at=(0, .03, 0)), m.pop()) for a in np.arange(3) * 2.094]; m.pop()
 def pennant(m, col, l=.34): m.plate([(0, .06), (0, -.06), (l, 0)], .0016, col, 'cloth'); m.box(.018, .125, .003, 0xb0ae9e, 'cloth', r=.0006, at=(.004, 0, .0012))
+@looses('teddy', 'soaks', .0015)
 def teddy(m, col=0x7a5a3a): m.soft(.10, .12, .09, col, 'cloth', 2.1, 4, at=(0, .06, 0)); m.soft(.085, .08, .08, col, 'cloth', 2.1, 4, at=(0, .145, .005)); [m.soft(.03, .03, .018, col, 'cloth', 2, 3, at=(s * .034, .185, 0)) for s in (-1, 1)]; [m.soft(.038, .038, .085, col, 'cloth', 2.1, 3, at=(s * .038, .025, .055)) for s in (-1, 1)]; [m.soft(.032, .075, .035, col, 'cloth', 2.1, 3, at=(s * .058, .085, .02)) for s in (-1, 1)]; m.soft(.03, .022, .022, 0x9a7a54, 'cloth', 2, 3, at=(0, .135, .045)); m.soft(.008, .007, .006, LEAD, 'gloss', 2, 2, at=(0, .142, .056)); [m.soft(.007, .007, .005, LEAD, 'gloss', 2, 2, at=(s * .018, .158, .043)) for s in (-1, 1)]

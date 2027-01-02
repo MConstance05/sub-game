@@ -37,6 +37,9 @@ const BC5 = `${HEAD}
     for (int i = 0; i < 16; i++) { int k = int((float(a) - v[i]) / float(a - b) * 7.0 + 0.5); uint n = k <= 0 ? 0u : k >= 7 ? 1u : uint(k + 1); int at = 16 + i * 3; if (at < 32) { q.x |= n << at; if (at > 29) q.y |= n >> (32 - at); } else q.y |= n << (at - 32); } return q; }
   void main() { ivec2 from = ivec2(gl_FragCoord.xy) * 4; float x[16], y[16]; for (int i = 0; i < 16; i++) { vec4 c = at(from + ivec2(i & 3, i >> 2)); x[i] = c.r; y[i] = c.g; } o = uvec4(one(x), one(y)); }`;
 
+// What happens beyond the edge of a picture has to stay as it was: models come with places outside 0 to 1, and repeat there
+const EDGE = { [THREE.RepeatWrapping]: 'REPEAT', [THREE.MirroredRepeatWrapping]: 'MIRRORED_REPEAT', [THREE.ClampToEdgeWrapping]: 'CLAMP_TO_EDGE' };
+
 const programs = new WeakMap(); // one set for each graphics context
 function tools(gl) {
   if (programs.has(gl)) return programs.get(gl); const seven = gl.getExtension('EXT_texture_compression_bptc'), five = gl.getExtension('EXT_texture_compression_rgtc'); let t = null;
@@ -55,7 +58,7 @@ export function pack(renderer, texture, what, { kind = null } = {}) {
   try {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, blocks); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32UI, bw, bh); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, blocks, 0);
     gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, shelf); gl.bufferData(gl.PIXEL_PACK_BUFFER, bw * bh * 16, gl.STREAM_COPY);
-    gl.bindTexture(gl.TEXTURE_2D, out); gl.texStorage2D(gl.TEXTURE_2D, levels, format, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindTexture(gl.TEXTURE_2D, out); gl.texStorage2D(gl.TEXTURE_2D, levels, format, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl[EDGE[texture.wrapS]]], [gl.TEXTURE_WRAP_T, gl[EDGE[texture.wrapT]]]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const sharp = gl.getExtension('EXT_texture_filter_anisotropic'); if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(texture.anisotropy, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.useProgram(p); gl.bindVertexArray(t.empty); for (const c of [gl.BLEND, gl.DEPTH_TEST, gl.SCISSOR_TEST, gl.CULL_FACE, gl.STENCIL_TEST, gl.SAMPLE_ALPHA_TO_COVERAGE]) gl.disable(c); gl.colorMask(true, true, true, true); gl.pixelStorei(gl.PACK_ALIGNMENT, 4); gl.uniform1i(U('uFrom'), 0); gl.uniform1i(U('uKind'), 1); gl.uniform1i(U('uCurve'), curve ? 1 : 0); gl.uniform1i(U('uWithKind'), kind ? 1 : 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, raw(kind ?? texture)); gl.activeTexture(gl.TEXTURE0);
@@ -65,11 +68,11 @@ export function pack(renderer, texture, what, { kind = null } = {}) {
     }
     const wrong = gl.getError(); if (wrong) throw new Error(`squeeze: ${wrong}`);
   } catch (e) { gl.deleteTexture(out); console.warn(e); return null; } finally { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.bindBuffer(gl.PIXEL_UNPACK_BUFFER, null); gl.deleteFramebuffer(frame); gl.deleteTexture(blocks); gl.deleteBuffer(shelf); renderer.resetState(); }
-  const small = new THREE.ExternalTexture(out); Object.assign(small, { colorSpace: texture.colorSpace, flipY: false, name: texture.name }); small.userData.size = [w, h]; small.addEventListener('dispose', () => gl.deleteTexture(out)); return small;
+  const small = new THREE.ExternalTexture(out); Object.assign(small, { colorSpace: texture.colorSpace, flipY: false, name: texture.name, wrapS: texture.wrapS, wrapT: texture.wrapT, channel: texture.channel }); small.userData.size = [w, h]; small.addEventListener('dispose', () => gl.deleteTexture(out)); return small;
 }
 
-// Several pictures that are not colours, in place of which the packed ones are used; packed once more when the card was taken away and has come back. Where the card cannot read them, or without one, they stay as they are
-export function packAll(renderer, was) {
-  if (!renderer || !canPack(renderer)) return was; const now = was.map((t) => pack(renderer, t, 'data')); packed(renderer); if (now.includes(null)) { for (const t of now) t?.dispose(); return was; } for (const t of was) t.dispose();
-  renderer.domElement.addEventListener('webglcontextrestored', () => { now.forEach((t, i) => { was[i].needsUpdate = true; t.sourceTexture = pack(renderer, was[i], 'data').sourceTexture; was[i].dispose(); }); packed(renderer); }); return now;
+// Several pictures of one kind (see pack), in place of which the packed ones are used; packed once more when the card was taken away and has come back. Where the card cannot read them, or without one, they stay as they are
+export function packAll(renderer, was, what = 'data') {
+  if (!renderer || !canPack(renderer)) return was; const now = was.map((t) => pack(renderer, t, what)); packed(renderer); if (now.includes(null)) { for (const t of now) t?.dispose(); return was; } for (const t of was) t.dispose();
+  renderer.domElement.addEventListener('webglcontextrestored', () => { now.forEach((t, i) => { was[i].needsUpdate = true; t.sourceTexture = pack(renderer, was[i], what).sourceTexture; was[i].dispose(); }); packed(renderer); }); return now;
 }

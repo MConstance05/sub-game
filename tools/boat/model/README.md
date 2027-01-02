@@ -41,6 +41,8 @@ Traps met so far: A point of one sheet on the middle of its neighbour's edge fla
 
 In the living quarters whatever can be held, sat on or worked at leaves a mark with `pt()` where it is drawn (`handrail`, `overrail`, `grip`, berths, benches, chairs). `python3 tools/boat/model/life.py <folder>/boat.json` adds the places to stand and writes `src/dev/aboard/points/<zone>.json` and `life-living.js`; run it after every change there, then `node tools/boat/points.mjs <zone> --ways`. `nightlights` hangs small lamps where `dark.mjs` says it is too dark.
 
+`loosened.py`, `loose.py`: what can come loose. Mark a thing where it is drawn (`@looses('mug', 'sinks', .0015)` or `with loose(m, 'tin', 'sinks'):`), build the room, then `python3 tools/boat/model/loose.py <boat.json>` works out its box, tries it on the finished room as the page does, and writes `src/dev/aboard/loose-living.js`. Left out by itself: what carries lettering (drawn apart, it would stay behind), what is longer than 0.66 m, and what something else lies on.
+
 ## The after end
 
 `aft.py` holds the rooms `reactor`, `auxiliary.1` to `.3` and `engine`; `machinery.py` the shapes they share. Each room runs through `finished`: `run_on` carries short pipe ends on to the next surface and prints the ends that lead nowhere (bag handles and pieces nobody can see may stay), `tone` takes the evenness out of the paint and wears the floor along `WAYS`. Floors: `grating` needs the same numbers in the `holes` of the floor and of what closes it from below, and a `sump` or a lit bilge under it, or it looks into black. Rails: `rail` (on posts), `bar` (on a wall or machine), `over` (overhead, hangs itself), `grab` (short grip); each remembers its points and `write_holds` writes them. After new pipes along a walkway run `test/life-aft.test.js`: `clear.mjs` can say that nothing is lost although one of two ways round is shut.
@@ -54,6 +56,8 @@ In the living quarters whatever can be held, sat on or worked at leaves a mark w
 - **Steam** goes one way through all rooms: boiler, along both sides of deck 1, stop valve, turbine, condenser, feed pumps. The exhaust of the diesel likewise: engine, up through decks 2 and 1, valve in the hull. Whoever moves one of them moves it in the next room too.
 
 Left for later: nobody can go down into the reactor compartment (it is seen through four windows and in the cutaway); the throttles at the engine control are pieces that can move but don't yet.
+
+What blow or water can carry off is drawn inside `with loose(m, 'bag', 'sinks'):` (`machinery.py`). `loose_list.py` writes the lines for `src/dev/aboard/loose.js` from it in half a minute, without light, and names every box that holds something else too: a bolt head behind it, or a smaller thing inside it. Run it again after moving anything loose. Hooks start inside the wall (z < 0) and lean at their tip, or `run_on` takes a thin upright end for a hanger and carries it up to the ceiling.
 
 ## Pictures of the control room and the hull
 
