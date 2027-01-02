@@ -43,8 +43,8 @@ export const LAPPED = /* glsl */ `
     float fall = texture2D(uNoise, vec2(vHull.z / 5.2 + n1 * 0.30, round_ / 9.0 * sign(vHull.x) - uTime * 0.030)).g * 0.6 + texture2D(uNoise, vec2(vHull.z / 1.9 + n2 * 0.4, round_ / 3.4 * sign(vHull.x) - uTime * 0.06)).b * 0.4, left_ = lapHigh / max(lapMark, 0.08), drops = step(0.0, lapHigh) * smoothstep(1.05, 0.25, left_) * smoothstep(0.60 - 0.12 * lapStir.y, 0.74, fall) * (0.05 + 0.14 * lapStir.x + 0.42 * lapStir.y) * level * close;
     float foam = clamp(max(max(thread * (0.40 + 0.45 * lapStir.x), froth * (0.35 + 0.5 * lapStir.x)), drops), 0.0, 0.9) * lapOn * min(1.0, 0.10 / max(px, 0.10) + 0.35);
     #ifdef LAPSOFTER
-    { float n4 = mix(0.5, texture2D(uNoise, at / 0.62 + vec2(n2, n3) * 0.35).r, close), hug = exp(-pow(max(lapHigh, 0.0) / (0.07 + 0.60 * top + px), 1.4)) * smoothstep(-1.3, -0.2, lapHigh) * level; // full of fine bubbles where it touches, as the sea beside it is (lapping.js)
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(water, vec3(0.16, 0.42, 0.47) * uAir, 0.75), hug * (0.22 + 0.60 * n1) * lapOn); float lace = pat * 0.62 + n4 * 0.38, left = exp(-pow((lapHigh - top) / (0.10 + 0.35 * lapStir.x), 2.0)) * 0.5;
+    { float n4 = mix(0.5, texture2D(uNoise, at / 0.62 + vec2(n2, n3) * 0.35).r, close), hug = exp(-pow(max(lapHigh, 0.0) / (0.07 + 0.60 * top + px), 1.4)) * smoothstep(-1.3, -0.2, lapHigh) * mix(0.75, 1.0, level); // full of fine bubbles where it touches, as the sea beside it is (lapping.js)
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(water, vec3(0.16, 0.42, 0.47) * uAir, 0.75), hug * (0.30 + 0.60 * n1) * lapOn); float lace = pat * 0.62 + n4 * 0.38, left = exp(-pow((lapHigh - top) / (0.10 + 0.35 * lapStir.x), 2.0)) * 0.5;
       foam = max(foam, smoothstep(0.66 - 0.22 * hug - 0.12 * lapStir.x, 0.84 - 0.18 * hug, lace + 0.06 * left) * max(hug, left * level) * 0.85 * lapOn); }
     #endif
     gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(0.50, 0.64, 0.71), vec3(0.93, 0.97, 0.98), clamp(0.5 + 0.35 * dot(Nw, uSun) + (n2 + n3 - 1.0) * 0.9, 0.0, 1.0)) * uAir, foam);

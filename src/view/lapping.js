@@ -63,7 +63,7 @@ const material = () => new THREE.ShaderMaterial({
       #ifdef LAPSOFTER
       float soft_ = exp(-pow(D / (0.35 + 1.5 * n1 * n1 + 0.5 * n2 + 1.2 * s.x + px), 1.3)) * (1.0 - 0.5 * over), lace_ = pat * 0.75 + n4 * 0.25; milk = clamp(milk + soft_ * (0.18 + 0.60 * n1), 0.0, 0.68);
       foam = max(foam, smoothstep(0.66 - 0.22 * soft_ - 0.12 * s.x, 0.86 - 0.18 * soft_, lace_) * soft_ * 0.85);
-      foam *= smoothstep(-0.22, 0.02, c.x); milk *= smoothstep(-0.22, 0.02, c.x); bodied *= smoothstep(-0.22, 0.02, c.x); // the net lies a little nearer to the eye than the sea: what of it lies over the steel would end in a straight line there
+      foam *= smoothstep(-0.55, -0.10, c.x + (n3 - 0.5) * 0.3); milk *= smoothstep(-0.55, -0.10, c.x + (n3 - 0.5) * 0.3); bodied *= smoothstep(-0.55, -0.10, c.x + (n3 - 0.5) * 0.3); // the net lies a little nearer to the eye than the sea: what of it lies over the steel would end in a straight line there
       #endif
       vec3 white = mix(vec3(0.50, 0.64, 0.71), vec3(0.94, 0.98, 0.98), clamp(0.55 + (n2 + n3 - 1.0) * 1.1, 0.0, 1.0)) * uAir; for (int i = 0; i < ${NEAR_MOST}; i++) { if (i >= uNear) break; vec4 l = uNearAt[i]; vec3 o = l.xyz - vW; float k = dot(o, o) / (l.w * l.w); if (k < 1.0) white += sqrt(uNearCol[i].rgb) * (1.0 - k) * (1.0 - k) / (1.0 + 14.0 * k) * 0.35; }
       vec3 pale = mix(col, vec3(0.16, 0.42, 0.47) * uAir, 0.75); float base = max(bodied * 0.85, milk); col = mix(mix(col, pale, milk / max(base, 0.01)), white, foam); float alpha = (1.0 - (1.0 - foam) * (1.0 - base)) * uLap.x * smoothstep(13.0, 9.0, c.x); if (alpha < 0.006) discard;
