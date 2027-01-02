@@ -4,7 +4,6 @@ Small faults that hardly show in play are collected here and corrected together 
 
 - Decoys glow too much (outside).
 - A small black smudge in the polished ring of the after hatch.
-- Mackerel and jacks are not packed on the graphics card, because their pictures' sides are no powers of two: about 29 MB more possible.
 - Play test `tools/boat/together.mjs`: its trip into the deep with an open hatch has not run since it was corrected.
 - Decoys have rock-like lumps in their glow (outside, with the line above).
 - Smoke right at the camera has a hard round edge.

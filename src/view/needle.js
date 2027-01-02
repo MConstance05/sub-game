@@ -1,4 +1,5 @@
 // The Needle, a rocket torpedo: one long smooth cone behind a flat steel disc, with vents that blow the bubble it runs in.
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { shared } from './water.js';
 import { throughWater } from './seabed.js';
@@ -13,7 +14,7 @@ function skin() { // bare grey metal with joints, bolts, scuffs and two bands
   for (let i = 0; i < 520; i++) { g.fillStyle = `rgba(${i % 2 ? '210,222,228' : '30,40,46'},${0.02 + 0.05 * Math.abs(Math.sin(i * 7.3))})`; g.fillRect((i * 331.7) % 2048, (i * 67.3) % 256, 30 + ((i * 43) % 260), 1 + (i % 5)); }
   g.fillStyle = '#c4962c'; g.fillRect(X(1.89), 0, 38, 256); g.fillStyle = '#9c3a2a'; g.fillRect(X(2.23), 0, 12, 256);
   for (const z of [-0.37, 1.48, 2.98]) { g.fillStyle = 'rgba(8,12,14,0.85)'; g.fillRect(X(z), 0, 6, 256); g.fillStyle = 'rgba(20,28,32,0.8)'; for (let y = 5; y < 256; y += 11) g.fillRect(X(z) + 16, y, 5, 5); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 function build() {
   const m = (o) => throughWater(new THREE.MeshStandardMaterial(o));

@@ -1,4 +1,5 @@
 // The model of a container ship, and of a container adrift. The bow points at -z. Whales are in whales.js
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
@@ -15,7 +16,7 @@ import { kit } from './shipkit.js';
 import { slid, blown, ownOf } from './cargoslide.js';
 import { within } from './small.js';
 
-function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), rng(91)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
+function paint(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), rng(91)); const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; }
 
 // Collects shapes with one colour each into a single mesh
 export function gather() {

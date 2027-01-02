@@ -36,7 +36,7 @@ const BEND = /* glsl */ `
   }`;
 
 let kit = null;
-// renderer: the skins are packed on that card, a quarter of the memory. The two small kinds have pictures whose sides are no powers of two and stay as they are
+// renderer: the skins are packed on that card, a quarter of the memory.
 export async function loadFish(renderer = null) {
   if (kit) return; const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file), all = {};
   scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry, [, kind, lod] = o.name.match(/^([a-z]+)(\d)$/); g.setAttribute('aLimb', g.attributes._limb); g.setAttribute('aFin', g.attributes._fin); g.deleteAttribute('_limb'); g.deleteAttribute('_fin'); if (g.attributes._jaw) { g.setAttribute('aJaw', g.attributes._jaw); g.deleteAttribute('_jaw'); } (all[kind] ??= { geo: [] }).geo[lod] = g; all[kind].paint = o.material; });

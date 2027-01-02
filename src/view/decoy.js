@@ -2,6 +2,7 @@
 // at one end, a stack of ribbed sound rings behind it that make the noise, slots that let the sea into its battery, and a small propeller
 // in a ring at the other end. A caged blue lamp on the nose and one on either side give it its light. Close by you see the
 // capsule itself, from further off a bright blue point of light. Close by, the light stands behind the capsule as a soft glow and never covers it.
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { glows } from './glow.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -23,7 +24,7 @@ function skin() {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(214,218,206,0.82)';
   for (const y of [H * 0.25, H * 0.75]) { g.font = '700 25px Arial, sans-serif'; g.fillText('DECOY', X(0.095), y - 26); g.font = '600 15px Arial, sans-serif'; g.fillText('ACOUSTIC', X(0.095), y - 3); g.fillText('EXPENDABLE', X(0.095), y + 15); g.fillText('LOT 07-114', X(0.095), y + 34); }
   g.fillStyle = 'rgba(20,22,22,0.8)'; g.font = '600 14px Arial, sans-serif'; g.fillText('THIS END OUT', X(-0.12), H * 0.5);
-  const texture = (from) => { const t = new THREE.CanvasTexture(from); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  const texture = (from) => { const t = painted(new THREE.CanvasTexture(from)); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   // The same skin as its own lamps show it: dim all over, and bright blue right beside each lamp
   const e = document.createElement('canvas'); e.width = W; e.height = H; const q = e.getContext('2d'); q.drawImage(c, 0, 0); q.globalCompositeOperation = 'multiply'; q.fillStyle = 'rgb(122,156,168)'; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'lighter';
   const shine = (x, y, wide, tall) => { q.save(); q.translate(x, y); q.scale(wide, tall); const s = q.createRadialGradient(0, 0, 0, 0, 0, 1); s.addColorStop(0, 'rgba(60,190,255,0.95)'); s.addColorStop(0.35, 'rgba(20,120,220,0.42)'); s.addColorStop(1, 'rgba(0,60,160,0)'); q.fillStyle = s; q.fillRect(-1, -1, 2, 2); q.restore(); };

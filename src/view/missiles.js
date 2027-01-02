@@ -1,6 +1,7 @@
 // The missiles that are not nuclear: the cruise missile from the hatches, the Tomahawk with its capsule, the three missiles that go after things in the
 // air, the destroyer's torpedo rocket and the small rockets of its launchers. Each is one turned body with painted skin, one mesh for all that is
 // fixed to it, and its fire. Noses point at -z.
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { throughWater } from './seabed.js';
 import { finGeometry } from './fittings.js';
@@ -50,7 +51,7 @@ function sheet(z0, z1, r, W, H, base, seed) {
     },
     // Soot that thickens towards the tail
     soot(from, to, k, color = '18,16,15') { const a = g.createLinearGradient(X(from), 0, X(to), 0); a.addColorStop(0, `rgba(${color},0)`); a.addColorStop(1, `rgba(${color},${k})`); g.fillStyle = a; g.fillRect(X(from), 0, X(to) - X(from), H); },
-    done() { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; },
+    done() { const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; },
   };
   return s;
 }

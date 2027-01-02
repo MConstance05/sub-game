@@ -1,4 +1,5 @@
 // Building blocks for models made in code: fins, tiles, and a collector that merges many small parts into one mesh
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HULL_RADIUS, radiusAt } from './hull.js';
@@ -16,7 +17,7 @@ export function tileTexture() {
   g.fillStyle = '#e8e8e8'; g.fillRect(0, 0, 512, 512);
   for (let y = 0; y < 512; y += 64) for (let x = 0; x < 512; x += 64) { const v = Math.floor(205 + rnd() * 50); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 64, 64); g.fillStyle = 'rgba(0,0,0,0.42)'; g.fillRect(x, y, 2, 64); g.fillRect(x, y, 64, 2); }
   for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},${rnd() * 0.12})`; g.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 4, 20 + rnd() * 120); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
 }
 
