@@ -49,6 +49,9 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 | Speed of the control room, going inside and out (graphics card) | `node tools/boat/speed.mjs`; the hull at sea: `npm run perf -- render --scene open-sea --address nextboat`, today's with `--address none` |
 | A walk through the control room (78 s) | `node tools/boat/tour.mjs <file.mp4>` |
 | Every weapon leaving the boat, at normal speed and slowly, out of a real recorded match; the boat in the sea from 14 places (`--list`) | `node tools/boat/deploy.mjs <folder> [names] [--stills 4] [--size 1920x1080]` (films need ffmpeg and a graphics card) |
+| The outside as somebody sees it who walks on deck, in the sail or on the bridge, with hatches open; also a place inside with a lower hatch shut, half open or open | `EYE="name=x,z,yaw,pitch …" OPEN=fore,sail node tools/boat/aboard.mjs tools/boat/eye.mjs <folder>` (its head says the rest) |
+| Does a weapon pass through anything on its way out; each launch from two more places | `node tools/boat/deploy.mjs <folder> --check`, `--angles` |
+| Does a lower hatch touch anything in its room | `node tools/boat/swing.mjs` |
 | A film through all finished rooms (rooms not there yet are left out) | `node tools/boat/rounds.mjs <file.mp4>`, `--stills` for one picture of each shot |
 | A finished room while it is made | `node tools/boat/model/look.mjs <folder> --room torpedo.3` |
 | Any place aboard, with what it costs; a tube being loaded | `node tools/boat/inside.mjs <folder> name=x,y,z,yaw,pitch --open all --tube 0:12` |
@@ -220,7 +223,7 @@ At the surface somebody on foot leaves the boat by the forward escape trunk, the
 | `src/dev/aboard/deckshape.js` | The shape of the deck and of the sail, the same sums as `section`, `at` and `sail` in `hull.py`. Whoever changes those changes this too |
 | `src/dev/aboard/deck.js` | Camera and picture. Inside and outside are drawn one over the other only while somebody can look through an open hatch |
 | `src/dev/aboard/outside.js` | Joins it to the match: orders, the crew before a dive, other people |
-| `tools/boat/model/trunks.py` | The trunks, the inside of the sail, and `way_out`, the hatch as the room below sees it |
+| `tools/boat/model/trunks.py`, `lids.py`, `fin.py` | The trunks and `way_out`, the hatch as the room below sees it; the pressure lids, upper and lower; the inside of the sail |
 
 Rules: the sea over a hatch keeps it shut, and a stream too strong keeps one open that stands fully open and that nobody had begun to shut. Water over the deck drags by its depth and the square of its speed; from about 6 m/s the bow throws water over the fore deck. Space or C holds on, which carries several times as much but allows no walking. Who is swept off swims, and can climb back by the steps in either side (z -25.45 and 25.85) while the boat makes less than 4 m/s; after 75 seconds or 260 m they are lost, and the player goes on as another of the crew. 
 

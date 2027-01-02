@@ -15,6 +15,7 @@ After building a room run `node tools/boat/clear.mjs --write`: it finds where th
 | `living.py`, `quarters.py`, `lived.py`, `life.py` | The living quarters; berths, tables and washrooms; what makes a room look used (wear, papers, sockets, pipe brackets, belongings; any room can use it); where the crew can be there |
 | `light.py` | Light of each lamp group for every point, in four layers: white, night, emergency, screens |
 | `words.py`, `surfaces.py` | The sheet of lettering of a room; the shared surfaces (paint, metal, rubber, floor, cloth, polished), rebuilt with `--surfaces` |
+| `trunks.py`, `lids.py`, `fin.py` | The ways out, the lids that close them (`drop_*`: the lower ones, which fold down into the room), the inside of the sail |
 | `skin.py`, `hull.py` | The hull as one smooth skin, with openings cut into it and their doors as parts of their own |
 | `pack.py`, `build_room.py` | Packs into one file: 16 bit places, 8 bit normals and light |
 | `views.mjs` | From where each room is looked at |
@@ -70,7 +71,7 @@ Known, left for later: nothing lies on the glass of the map table, because every
 - Judge the water from the bridge and from low over the sea, at 0, 4, 8, 11, 16 and 30 m/s, with the deck dry, just under, and the sail alone out of the water.
 - A part goes on until the next `b.part(...)`. Whoever adds a part that moves ends it with `b.part('skin')`: once the whole hull had ended up in the shutters of the bow planes, where the bow wave did not find it (`test/hullfile.test.js` looks for that now).
 - `seen.py` sorts each part: first what can be seen from outside while the doors are shut (about 210,000 of 314,000 triangles), and of the skin first what can stand out of the sea and be mirrored in it. `outer.js` draws no more than that until a door opens, the boat is hit, or somebody looks out from inside.
-- `audit.py` searches the finished outside for faces that lie within 6 mm of each other, faces turned the wrong way and parts that touch nothing (`python3 audit.py <boat.json>`, 12 seconds). Run it after every change to `hull.py`. Shafts inside their collars and the foot of the sail always show up; paint, skin and lids must not.
+- `audit.py` searches the finished outside for faces that lie within 6 mm of each other, faces turned the wrong way and parts that touch nothing (`python3 audit.py <boat.json>`, 12 seconds). Run it after every change to `hull.py`. `hull.py` itself prints how far every open lid and shutter stands from the bore of its tube, and says TOO NEAR or TOUCHES. Shafts inside their collars and the foot of the sail always show up; paint, skin and lids must not.
 - Anything painted on the hull goes through `mark(outline, ink)`, which lets it into the skin. Laid on top, even 2 mm up, it breaks up into flickering pieces when seen from 200 m through a periscope.
 - A lid turns on the edge of its own outline (`hinged`), outwards whatever the sign of the axis, and gets arms and brackets by itself. `trunk` is what one sees down a crew hatch.
 - Grains in `coat.js` end through `still(px, grains per metre)` before they get as small as a point of the screen.

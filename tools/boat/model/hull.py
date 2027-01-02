@@ -128,8 +128,21 @@ def bored(b, H, k, i, name, r, grow, ledge, thick, ink, hinge, angle, slide=None
     now = b.now; b.part('skin'); b.wall(H, outline, 0, -ledge, EDGE, inward=True); b.sheet(H, outline.difference(hole), METAL, -ledge); gap = (ring - o) @ way; assert gap.min() > e + .01, (name, 'the lining begins outside the sleeve', gap.min(), e)
     deepest.setdefault(k, []).append((round(gap.min(), 2), round(gap.max(), 2))); end = ring + np.outer(e - gap, way); P = np.stack([ring, end]); P = np.concatenate([P, P[:, :1]], 1); c = o + np.outer(gap, way); N = unit(c - ring); N = np.stack([N, N]); N = np.concatenate([N, N[:, :1]], 1); m = P.shape[1]; q = np.arange(2 * m).reshape(2, m); b.add(P, N, np.concatenate([np.stack([q[0, :-1], q[0, 1:], q[1, 1:]], -1), np.stack([q[0, :-1], q[1, 1:], q[1, :-1]], -1)]), SLEEVE)
     near = mid + np.asarray(hinge[0], float) * 2; opening(b, H, name, outline, ink, near, hinge[1], angle, ledge, thick, kind=k, floor=False, marks=marks, slid=slide is not None)
-    if slide is not None: b.meta[name].update(slide=slide(n))
+    if slide is not None: b.meta[name].update(slide=aft_under(b, H, name, outline, mid, n, o, way, r, slide, thick))
+    else: beside_bore(b, name, outline, o, way, r, angle)
     b.part(now); return outline
+def beside_bore(b, name, outline, o, way, r, angle):
+    """How far an open lid stands from what comes out of its tube"""
+    q = b.meta[name]; c, k = np.asarray(q['pivot'], float), unit(np.asarray(q['axis'], float)); P = b.at(*np.array(outline.exterior.segmentize(.05).coords).T) - c; ring = P
+    P = np.concatenate([P * t for t in np.linspace(.0, 1, 12)]); P = P * np.cos(angle) + np.cross(k, P) * np.sin(angle) + k * (P @ k)[:, None] * (1 - np.cos(angle)); d = P + c - o; m = np.linalg.norm(d - np.outer(d @ way, way), axis=1).min() - r; print(f'   {name}: open lid {m:.2f} m from the bore' + ('  TOO NEAR' if m < 0 else ''))
+def aft_under(b, H, name, outline, mid, n, o, way, r, far, thick):
+    """How a shutter slides: in from its seat, then aft between the skin and the tube. The skin goes outwards there and the tube inwards, so its way follows the skin; straight aft it would lie in the bore"""
+    c = np.array(outline.centroid.coords[0]); best = None; P = b.at(*np.array(outline.exterior.segmentize(.1).coords).T); P = np.concatenate([P, P - n * thick]); z = P - o
+    for down in np.arange(.16, .60, .02):
+        u = np.interp(mid[2] + far, b._z, b._s); q = np.array([[u, c[1]]]); to = b.at(*q.T)[0] - H.normal(*q.T)[0] * down; L = P - mid + to; uv = np.stack([b.S(L[:, 2]), np.arctan2(L[:, 0], L[:, 1]) * b.R], -1); skin = (np.linalg.norm(b.at(*uv.T)[:, :2], axis=1) - np.hypot(L[:, 0], L[:, 1])).min(); d = L - o; tube = np.linalg.norm(d - np.outer(d @ way, way), axis=1).min() - r; m = min(skin, tube)
+        if best is None or m > best[0]: best = (m, down, skin, tube, to)
+    m, down, skin, tube, to = best; print(f'   {name}: open, {skin:.2f} m under the skin and {tube:.2f} m beside the tube'); fails = m < .02 and print('   ', name, 'SHUTTER TOUCHES', round(down, 2), np.ptp(P, axis=0).round(2), way.round(2), n.round(2))
+    sink = min(down, .20); return [(-n * sink).tolist(), (to - mid + n * sink).tolist()]
 deepest = {}
 def cover(b, H, x, z, r, deep, no=None, n=30): # what shuts a missile's tube below its lid: a dome of brittle plastic in gores that the missile breaks, held by a ring with bolts
     at = lambda q: b.at(*b.over(np.array([q]), np.array([z])).T)[0]; p = at(x); e = at(x + .2) - at(x - .2); b.part('skin'); m = Mesh(.4); m.push(tuple(p), ('z', np.arctan2(e[1], e[0]))); y = -deep - .145; a = np.arange(8) * np.pi / 4 + .2
@@ -214,12 +227,12 @@ def build(d):
     for i, (x, y, z) in enumerate(P['n']): o = cut(b.plan(disc(1.22, (x, z), 20))); s = np.sign(x); on = [(b.plan(disc(.055, (x + np.cos(a * np.pi / 2 + .785) * .86, z + np.sin(a * np.pi / 2 + .785) * .86), 6)), BLACK) for a in range(4)] + [(b.plan(disc(1.06, (x, z), 24).difference(disc(1.035, (x, z), 24)).difference(rect(x - .002, z, x + .002, z + 2))), EDGE)]; opening(b, H, f'silo.{i}', o, DECK, top(x + s * 1.24, z), (0, 0, -s), 1.75, .5, .22, (1.05, None, b.plan(disc(1.05, (x, z), 16))), 'n', marks=on) # on every lid four sockets for the lifting gear and the edge of its pad
     for i, (x, y, z) in enumerate(P['c']): o = cut(b.plan(slab(1.18, 1.34, .16, (x, z)))); s = np.sign(x); opening(b, H, f'cruise.{i}', o, DECK, top(x + s * .60, z), (0, 0, -s), 1.85, .40, .12, (.58, None, b.plan(disc(.58, (x, z), 14))), 'c')
     for i, (x, y, z) in enumerate(P['a']): o = cut(b.plan(slab(.92, .84, .12, (x, z)))); s = np.sign(x); opening(b, H, f'anti.{i}', o, DECK, top(x + s * .47, z), (0, 0, -s), 1.85, .3, .08, (.34, None, b.plan(disc(.34, (x, z), 10))), 'a')
-    for i, (x, y, z) in enumerate(P['s']): cut(bored(b, H, 's', i, f'sam.{i}', d['tubes']['s']['r'], .14, .16, .09, COAT, ([-np.sign(x), .6, 0], (0, 0, -np.sign(x))), 1.7))
+    for i, (x, y, z) in enumerate(P['s']): cut(bored(b, H, 's', i, f'sam.{i}', d['tubes']['s']['r'], .14, .16, .09, COAT, ([-np.sign(x), .6, 0], (0, 0, -np.sign(x))), 2.35))
     for i, (x, y, z) in enumerate(P['d']): cut(bored(b, H, 'd', i, f'decoy.{i}', d['tubes']['d']['r'], .07, .10, .05, COAT, ([0, 1, 0], (0, 0, np.sign(x))), 2.0))
     for i, (x, y, z) in enumerate(P['m']): cut(bored(b, H, 'm', i, f'mine.{i}', d['tubes']['m']['r'], .12, .17, .10, COAT, ([0, 0, -1], (0, np.sign(x), 0)), 1.7))
-    cut(bored(b, H, 'p', 0, 'seascan', d['tubes']['p']['r'], .10, .14, .08, COAT, ([0, 1, 0], (0, 1, 0)), 0, lambda n: [(-n * .20).tolist(), [0, 0, 4.9]])) # as long as it is because the drone leaves at a slant: a shutter that slides aft under the skin, like those of the torpedo tubes
+    cut(bored(b, H, 'p', 0, 'seascan', d['tubes']['p']['r'], .10, .14, .08, COAT, ([0, 1, 0], (0, 1, 0)), 0, 5.7)) # as long as it is because the drone leaves at a slant: a shutter that slides aft under the skin, like those of the torpedo tubes
     x, y, z = P['r'][0]; w, l = 3.1, 3.7; o = cut(b.plan(slab(w, l, .14, (0, z)))); halves = [o.intersection(rect(-1e3, 0, 1e3, 1e3)), o.intersection(rect(-1e3, -1e3, 1e3, 0))]; opening(b, H, 'launcher', o, DECK, [top(w / 2, z), top(-w / 2, z)], [(0, 0, -1), (0, 0, 1)], 2.7, 2.4, .11, None, 'r', leaf=halves)
-    for i in range(len(P['t'])): cut(bored(b, H, 't', i, f'torpedo.{i}', d['tubes']['t']['r'], .10, .14, .07, COAT, ([0, 1, 0], (0, 1, 0)), 0, lambda n: [(-n * .18).tolist(), [0, 0, 2.6]])) # shutters over the tubes slide back into the bow
+    for i in range(len(P['t'])): cut(bored(b, H, 't', i, f'torpedo.{i}', d['tubes']['t']['r'], .10, .14, .07, COAT, ([0, 1, 0], (0, 1, 0)), 0, 2.6)) # shutters over the tubes slide back into the bow
     # ---- hatches for people, with the white marks a rescue boat looks for
     for t in d['trunks']:
         if t['id'] == 'sail': continue
