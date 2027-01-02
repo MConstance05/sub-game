@@ -44,7 +44,7 @@ Detail follows the reference. Large plates may stay clean: give them seams, slig
 Check every moving part closed, at several places on the way and open, from below and behind as well, for clipping and for what shows behind it. A weapon must fit its own port, and leave through it. Keep names and pivots of existing parts; code and damage rely on them.
 
 ## Technical
-- Models are made with code or with Blender scripts, exported to `src/assets` (`.glb`, meshopt-packed for the large ones). Say in the pull request how the file was made; without the source nobody can repeat it.
+- Models are made with code or with Blender scripts, exported to `src/assets` (`.glb`, packed with `tools/models`). Say in the pull request how the file was made; without the source nobody can repeat it.
 - `jet.glb` and `deckair.glb` were corrected directly in the file (normals of a belly step; ten stray triangles). A new export from an old source brings those faults back.
 - Only own work or licences that allow redistribution. No real ship names; own hull numbers.
 - Details in detail levels: see `performance.md`.
