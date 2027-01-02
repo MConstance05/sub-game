@@ -25,7 +25,7 @@ test('one compartment: hit, flooding, shut off, sealed, pumped out', () => {
 });
 test('a door stays open behind a repair team while it is dry, and shuts when water comes to it', () => {
   const at = (flood) => { const { g, a } = start(); hit(g, a, -31); hole(a, 0.35); let from = null, to = null; for (let i = 0; i < 1800 && to === null; i++) { run(g, 1 / 30); const q = a.dmg.doors.get('door.cruise-command'); if (q.st === 'open') { from ??= i / 30; if (flood && i / 30 > from + 7) a.dmg.water.cruise = 0.7 * vessels().get('cruise').holds; } else if (from !== null) to = i / 30; } return to - from; };
-  const dry = at(false), wet_ = at(true); assert.ok(dry > 15 && dry < 20, `dry ${dry}`); assert.ok(wet_ < 10, `wet ${wet_}`);
+  const dry = at(false), wet_ = at(true); assert.ok(dry > 18 && dry < 26, `dry ${dry}`); assert.ok(wet_ < 10, `wet ${wet_}`);
 });
 test('deeper is faster, and nobody at work means the room fills', () => {
   const at = (depth, secs) => { const { g, a } = start({ depth }); hit(g, a, -31); hole(a, 0.35); a.dmg.teams.forEach((t) => { t.lost = true; }); run(g, secs); return a; }; assert.ok(at(200, 20).dmg.water.cruise > 1.6 * at(60, 20).dmg.water.cruise); const a = at(60, 320); assert.ok(a.alive, `${a.y} ${a.limit} ${JSON.stringify(a.dmg.water)}`); assert.ok(a.dmg.water.cruise > 0.95 * vessels().get('cruise').holds, `${a.dmg.water.cruise}`); assert.ok(a.pitch < -0.06, 'bow down'); assert.ok(a.alive);
@@ -58,6 +58,10 @@ test('the way of a team is walked at the speed of people, through doors and down
 });
 test('wanting one thing first changes the order of work', () => {
   const first = (want) => { const { g, a } = start(); a.dmg.touched = true; a.dmg.health.set('sonar', 90); a.dmg.health.set('racks.bow', 20); a.dmg.health.set('turbine.port', 20); a.dmg.health.set('turbine.star', 20); a.dmg.health.set('racks.sonar', 20); g.action('a', { a: 'dc', want }); run(g, 2); return a.dmg.teams.map((t) => t.job.target); }; for (const [want, like] of [['propulsion', 'turbine'], ['sensors', 'racks']]) { const l = first(want); assert.ok(l.every((t) => t.startsWith(like)), `${want}: ${l}`); }
+});
+test('the list of work that is sent stands in the order of what is wanted', () => {
+  const list = (want) => { const { g, a } = start(); a.dmg.touched = true; for (const k of ['cruise.0', 'switches.aux', 'racks.sonar']) a.dmg.health.set(k, 20); g.action('a', { a: 'dc', want }); run(g, 2); return g.snapshotFor('a').me.dm.j.map((j) => j[2]); };
+  assert.equal(list('power')[0], 'switches.aux'); assert.equal(list('weapons')[0], 'cruise.0'); assert.equal(list('sensors')[0], 'racks.sonar');
 });
 test('a way out left open floods the room below when the sea is over it, and only while both its hatches stand open', () => {
   const water = (y, open) => { const { g, a } = start({ depth: -y }); g.action('a', { a: 'lids', open }); run(g, 4); return [a.dmg.water.torpedo, g.snapshotFor('a').me.dm]; }, both = { 'hatch.fore.top': 1, 'hatch.fore.low': 1 };

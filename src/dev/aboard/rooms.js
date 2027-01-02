@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { ZONES, portalsOf, seen, beside, zoneAt } from './zones.js';
 import { createRoom, readRoom } from './room.js';
 import { createPanels } from './panels.js';
+import { makeReady } from './ready.js';
 const url = (l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k.split('/').at(-1).replace(/(-words)?\.\w+$/, ''), v])), FILES = url(import.meta.glob(['../../assets/aboard/*.bin', '!**/hull.bin'], { query: '?url', import: 'default', eager: true })), WORDS = url(import.meta.glob('../../assets/aboard/*-words.webp', { query: '?url', import: 'default', eager: true }));
 export const isFinished = (id) => id in FILES, FINISHED = ZONES.filter((z) => isFinished(z.id));
 let worker = null, asked = 0; const waits = new Map();
@@ -32,6 +33,8 @@ export function createRooms(boat, surfaces, state, { first = {}, onMade = () => 
         o.fresh = false; o.room.mirror(renderer); if (!drew && o.panels?.update(t, renderer)) drew = true; const [x0, y0, x1, y1] = w, sx = 2 / (x1 - x0), sy = 2 / (y1 - y0); own.set(sx, 0, 0, -((x0 + x1) / 2) * sx, 0, sy, 0, -((y0 + y1) / 2) * sy, 0, 0, 1, 0, 0, 0, 0, 1).multiply(M); frustum.setFromProjectionMatrix(own); o.room.cull(frustum, cam.position); }
       const idle = [...made.values()].filter((o) => !want.has(o.id) && !first[o.id]).sort((a, b) => a.age - b.age); while (idle.length > MOST) me.drop(idle.shift().id); return now;
     },
+    // For pictures from the sea: which of these can be drawn now. The others are fetched and made ready bit by bit
+    finished: isFinished, ready: (renderer, ids) => makeReady(made, ids, (id) => { if (coming.size < AT_ONCE) fetchIt(id); }, renderer),
     drop(id) { const o = made.get(id); if (!o) return; made.delete(id); group.remove(o.room.group); onGone(o.room); o.room.dispose(); o.panels?.dispose(); },
     dispose() { gone = true; for (const id of [...made.keys()]) me.drop(id); veil.geometry.dispose(); veil.material.dispose(); },
   };
