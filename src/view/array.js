@@ -23,7 +23,7 @@ export function createArray() {
   // `from` is where it leaves the stern and `back` points aft; without them it has been cut and sinks. `out` runs from 0 to 1
   o.userData.follow = (from, back, out, speed, dt, floorAt) => {
     // Its length arrives in steps of a hundredth, 2.4 m; passed on as they are they would throw the free end about
-    paid = begun ? paid + Math.max(-0.13 * dt, Math.min(0.13 * dt, out - paid)) : out; out = Math.max(paid, 0.001);
+    const was = paid; paid = begun ? paid + Math.max(-0.13 * dt, Math.min(0.13 * dt, out - paid)) : out; out = Math.max(paid, 0.001);
     if (!begun) { begun = true; at.forEach((p, i) => p.copy(from).addScaledVector(back, i * LINK * out)); }
     if (from) at[0].copy(from); else at[0].y -= 3.5 * dt;
     const sink = from ? 2.4 / (1 + Math.max(0, speed) * 0.55) : 3.5, link = LINK * out;
@@ -32,8 +32,8 @@ export function createArray() {
       p.y -= sink * dt * (0.4 + i / LINKS);
       way.subVectors(p, before);
       const d = way.length();
-      // Pulled along; and the sea holds it stretched, also as it is paid out faster than the boat runs, or it would pile up and hang straight down behind the tube
-      if (d > link) p.copy(before).addScaledVector(way, link / d); else if (from) { way.multiplyScalar(0.3 / Math.max(d, 1e-4)).add(back).addScaledVector(UP, -Math.min(1.4, sink * 0.5 / Math.max(speed, 0.3)) * (0.4 + i / LINKS)).normalize(); p.copy(before).addScaledVector(way, link); }
+      // Pulled along; and the sea holds it stretched, also as it is paid out faster than the boat runs (then a link can come out past the next one), or it would pile up and hang straight down behind the tube
+      if (d > link && !(paid > was && from && way.dot(back) < 0)) p.copy(before).addScaledVector(way, link / d); else if (from) { way.multiplyScalar(0.3 / Math.max(d, 1e-4)).add(back).addScaledVector(UP, -Math.min(1.4, sink * 0.5 / Math.max(speed, 0.3)) * (0.4 + i / LINKS)).normalize(); p.copy(before).addScaledVector(way, link); }
       const near = i * link < 16; // the first metres run past the propeller, which is to one side of the tube, so they bend least
       if (from && (near || i < 9)) { // it leaves the tube straight aft and bends from there, so it never lies across the fins or the propeller
         way.subVectors(p, from); const along = way.dot(back), wide = way.addScaledVector(back, -along).length(), least = Math.max(wide * (near ? 2.1 : 0.35), 0);
