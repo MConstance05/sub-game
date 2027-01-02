@@ -552,7 +552,7 @@ export class Stage {
     const at0 = e.fz ?? -4; if (!w.o && e.fz !== undefined) e.cut = Math.min(38, Math.max(-38, e.fz));
     const BUCKLE = 0.55, FOLD = 0.32, at = (t) => before < t && w.t + dt >= t;
     w.t += dt;
-    if (!w.o) { w.o = createSubmarine(); w.o.userData.hurt(e.sc, e.dt, e.xp); this.scene.add(w.o); }
+    if (!w.o) { w.o = createSubmarine(); w.o.userData.hurt(e.sc, e.dt, e.xp); this.scene.add(w.o); for (const s of [1, -1]) w.o.userData.askEnd?.(e.cut ?? -5, s); }
     const k = Math.min(1, Math.max(0, (w.t - BUCKLE) / FOLD));
     w.o.position.set(e.x + (k ? 0 : (Math.random() - 0.5) * 0.35), e.y + (k ? 0 : (Math.random() - 0.5) * 0.35), e.z);
     w.o.rotation.set(e.p, -e.h, -e.r);
