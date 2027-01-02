@@ -25,6 +25,7 @@ import * as sub from '../view/submarine.js';
 import * as whales from '../view/whales.js';
 import * as air from '../view/aircraft.js';
 import * as carrierFile from '../view/carriermodel.js';
+import * as deckcars from '../view/deckcars.js';
 import * as seabed from '../view/seabed.js';
 import * as ports from '../sim/ports.js';
 import * as plan from '../sim/carrierplan.js';
@@ -101,8 +102,15 @@ made('subgun', 'Close-in gun of the submarine', 'defences', 'equipment', guns, '
 made('chutetorpedo', 'Light torpedo with its parachute', 'equipment', 'weapon', air, 'createLightTorpedo', [], (o, dt, t, opt) => o.userData.animate(dt, opt.open ?? 1), { opts: [range('open', 'Parachute open', 0, 1, 1)] });
 
 // Vehicles and gear of the carrier, as they lie in its files
-for (const [file, name, id, called, kind] of [['air', 'tug', 'tug', 'Aircraft tug', 'equipment'], ['ship', 'cart_tug', 'cart', 'Weapon cart tug', 'equipment'], ['ship', 'cart_bombs', 'bombcart', 'Weapon cart', 'equipment'], ['gear', 'gear', 'jetgear', 'Landing gear of the jet', 'equipment'], ['gear', 'hook', 'jethook', 'Arrester hook of the jet', 'equipment']]) if (carrierFile.carrierFiles) {
+for (const [file, name, id, called, kind] of [['gear', 'gear', 'jetgear', 'Landing gear of the jet', 'equipment'], ['gear', 'hook', 'jethook', 'Arrester hook of the jet', 'equipment']]) if (carrierFile.carrierFiles) {
   add(id, called, 'equipment', kind, still(() => { const o = carrierFile.carrierFiles()?.[file]?.getObjectByName(name)?.clone(); if (!o) return null; const mat = (add.steel ??= seabed.throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))); o.traverse((m) => { if (m.isMesh && !m.userData.patch) m.material = mat; }); o.position.set(0, 0, 0); const g = new THREE.Group(); g.add(o); return g; }));
+}
+
+// The vehicles on its deck (deckcars.js)
+if (deckcars.createTug) {
+  for (const [id, what, called] of [['crane', 'crane', 'Crash crane'], ['firetruck', 'fire_truck', 'Fire truck'], ['forklift', 'forklift', 'Forklift'], ['powercart', 'power', 'Power cart'], ['bombcart', 'bombs', 'Trailer with bombs'], ['missilecart', 'missiles', 'Trailer with missiles']])
+    add(id, called, 'equipment', 'equipment', () => { deckcars.paintDeckCars(); const o = deckcars.parked(what), lean = new THREE.Quaternion(), g = new THREE.Group(); g.add(o); return { o: g, tick(dt, t, opt, far) { deckcars.detail(o, far < deckcars.DETAIL); deckcars.swing(o, lean.setFromAxisAngle(new THREE.Vector3(0, 0, 1), opt.lean ?? 0), dt); } }; }, { lods: [20, 200], opts: what === 'crane' ? [range('lean', 'Ship leaning', -0.2, 0.2, 0)] : [] });
+  add('tug', 'Tow tractor', 'equipment', 'equipment', () => { deckcars.paintDeckCars(); const o = deckcars.createTug(2.7), s = { x: 0, z: 0, h: 0 }, g = new THREE.Group(); g.add(o); return { o: g, tick(dt, t, opt, far) { const v = opt.v ?? 0; s.h += v * dt * (opt.turn ?? 0) * 0.25; s.x += Math.sin(s.h) * v * dt; s.z -= Math.cos(s.h) * v * dt; deckcars.rollTug(o, s, dt); o.userData.near.visible = far < deckcars.DETAIL; o.userData.far.visible = !o.userData.near.visible; } }; }, { lods: [15, 200], opts: [range('v', 'Speed', -2, 6, 0), range('turn', 'Turning', -1, 1, 0)] });
 }
 
 // ---- sea life: by itself on the spot, so that every beat can be looked at, or on its way through the sea as in the game

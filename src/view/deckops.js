@@ -21,6 +21,7 @@ import { cutWings, hingeTop, HINGE, UPRIGHT } from './wingfold.js';
 import { createPeople, outfit, peopleWarm } from './crewjobs.js';
 import { createLamps, tipsOf, tipLamps, HELI_TIPS } from './lamps.js';
 import { clamp, wrapAngle, WARSHIP } from '../sim/constants.js';
+import { deckCars, paintDeckCars, createTug, rollTug, parked, detail, BAR_LONG, DETAIL } from './deckcars.js';
 
 const j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a), ease = (t) => t * t * (3 - 2 * t), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), e1 = new THREE.Euler(0, 0, 0, 'YXZ'), m1 = new THREE.Matrix4(), Z = new THREE.Vector3(0, 0, 1);
 const HOOK = [0, -1.95, 6.7], NOSE = -5.4; // where the hook of a jet touches the deck, and its nose wheel
@@ -29,12 +30,7 @@ function build() {
   const f = carrierFiles(); if (!f) return null;
   const plain = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })), rope = throughWater(new THREE.MeshStandardMaterial({ color: 0x191a1b, roughness: 0.6, metalness: 0.3 }));
   const burnt = throughWater(new THREE.MeshStandardMaterial({ color: 0x0e0d0c, roughness: 0.95 }));
-  return (kit = { plain, burnt, gear: f.gear.getObjectByName('gear'), hook: f.gear.getObjectByName('hook'), tug: f.air.getObjectByName('tug'), cart: f.ship.getObjectByName('cart_tug'), bombs: f.ship.getObjectByName('cart_bombs'), rope, bar: towbar(), line: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5) });
-}
-// A towbar one metre long, from the hook of the tug (0) back to the wheel it holds: a tube, the fork at its end and two small wheels it rolls on when nobody holds it
-function towbar() {
-  const paint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(c); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
-  return mergeGeometries([paint(new THREE.CylinderGeometry(0.055, 0.055, 0.9, 7).rotateX(Math.PI / 2).translate(0, 0.42, 0.47), 0xb8912a), paint(new THREE.BoxGeometry(0.16, 0.1, 0.05).translate(0, 0.42, 0.02), 0x30302e), paint(new THREE.BoxGeometry(0.5, 0.09, 0.03).translate(0, 0.42, 0.92), 0xb8912a), ...[-0.23, 0.23].map((x) => paint(new THREE.BoxGeometry(0.05, 0.1, 0.09).translate(x, 0.4, 0.96), 0x8c8f90)), ...[-0.2, 0.2].map((x) => paint(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 10).rotateZ(Math.PI / 2).scale(1, 1, 0.3).translate(x, 0.2, 0.7), 0x141414)), paint(new THREE.BoxGeometry(0.42, 0.24, 0.02).translate(0, 0.3, 0.7), 0x5d5f5e)]);
+  paintDeckCars(); return (kit = { plain, burnt, gear: f.gear.getObjectByName('gear'), hook: f.gear.getObjectByName('hook'), rope, line: new THREE.CylinderGeometry(0.045, 0.045, 1, 6).rotateX(Math.PI / 2).translate(0, 0, 0.5) });
 }
 const bare = (o) => { const c = o.clone(); for (const m of c.children.filter((k) => k.userData.patch)) c.remove(m); return c; }; // without the soft patch under it (contact.js)
 const copy = (o) => { const c = bare(o); c.traverse((m) => { if (m.isMesh) m.material = kit.plain; }); return c; };
@@ -122,7 +118,7 @@ function shadowOf(name, geos) {
   kit.quad ??= new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2); return (shade[name] = mat);
 }
 const shadow = (kind) => { const l = standing(kind); if (!l) return new THREE.Group(); const m = new THREE.Mesh(kit.quad ?? new THREE.BufferGeometry(), shadowOf(kind, l.filter(([, mat]) => !mat.transparent).map(([g]) => g))); m.geometry = kit.quad; m.renderOrder = 0.5; m.userData.shade = true; return m; };
-const tugShade = () => { const l = []; kit.tug.traverse((m) => m.isMesh && l.push(m.geometry)); const m = new THREE.Mesh(kit.quad, shadowOf('tug', l)); m.geometry = kit.quad; m.position.y = 0.05; m.renderOrder = 0.5; m.userData.shade = true; return m; };
+const tugShade = () => { const m = new THREE.Mesh(kit.quad, shadowOf('tug', [deckCars().shapes.tug.far])); m.geometry = kit.quad; m.position.y = 0.05; m.renderOrder = 0.5; m.userData.shade = true; return m; };
 // Hung under one that moves on deck, and only there while it is low over it
 function shadeUnder(o, q, on) {
   const u = o.userData, a = u.shade; if (!on) { if (a) a.visible = false; return; } const kind = q.ak === 2 ? 'jet' : 'heli'; if (!a) { if (!(kit ?? build())) return; u.shade = shadow(kind); o.add(u.shade); }
@@ -136,25 +132,24 @@ function tipped(m, kind) {
   const l = (ends[kind] ??= tipLamps(kind === 'heli' ? HELI_TIPS : tipsOf((standing(kind) ?? []).filter(([, mat]) => !mat.transparent).map(([geo]) => geo)), 0.9)), w = m.userData.wings; if (!w) { m.add(createLamps(l)); return; }
   m.add(createLamps([l[2]])); w.forEach((o, i) => { const [p, ...more] = l[i]; o.add(createLamps([[[p[0] - o.position.x, p[1] - o.position.y, p[2] - o.position.z], ...more]])); });
 }
-const beacon = (at = [0, 1.75, 0.6]) => createLamps([[at, 0xffa31f, -1.6, [0.9, 0.25, 0]]]);
 function crew(o, i) { // everything here that belongs to one ship and lives as long as it does
   const g = new THREE.Group(), spots = SPOTS.map((s) => { const m = make(s.kind); tipped(m, s.kind); m.position.set(s.x, DECK + STAND[s.kind], s.z); m.rotation.y = -s.h; m.visible = false; const d = shadow(s.kind); d.position.y = -STAND[s.kind] + 0.05; m.add(d); m.userData.dark = d; m.userData.fold?.(1); const f = new THREE.Group(); for (const [geo, mat] of distant(s.kind)) f.add(new THREE.Mesh(geo, mat)); f.visible = false; m.userData.far = f; m.add(f); g.add(m); return m; }), wrecks = SPOTS.map(() => null);
-  const tugs = newTugs().map(tugOf), row = alike(tugs); g.add(row);
+  const tugs = newTugs().map(tugOf), traffic = newTraffic(), row = alike([...tugs, ...traffic.carts.map((c) => { tugOf(c); c.rod.visible = false; return c; })]); g.add(row);
   const ropes = [0, 1].map(() => { const m = new THREE.Mesh(kit.line, kit.rope); m.visible = false; g.add(m); return m; });
   const cats = CATS.map((c) => ({ c, s: 0, going: false, steam: 0 })), across = [Math.cos(STRIP.hdg), Math.sin(STRIP.hdg)];
   const wires = STRIP.wires.map((s) => { const [x, z] = stripAt(s); return { a: [x - across[0] * 14.2, z - across[1] * 14.2], b: [x + across[0] * 14.2, z + across[1] * 14.2], mid: [x, z], pull: null }; });
-  const traffic = newTraffic(); for (const c of traffic.carts) { for (const e of c.tow ? [c, c.tow] : [c]) { e.o = copy(e === c ? kit.cart : kit.bombs); e.o.position.set(0, 0, 0); e.o.rotation.set(0, 0, 0, 'YXZ'); g.add(e.o); } c.lamp = beacon(); c.o.add(c.lamp); } const wheeled = traffic.carts.flatMap((c) => (c.tow ? [c, c.tow] : [c])); for (const m of wheeled) m.o.add(tugShade());
+  const wheeled = traffic.carts.flatMap((c) => { if (!c.tow) return [c]; const m = (c.tow.o = parked('bombs')); m.add(tugShade()); g.add(m); return [c, c.tow]; });
   const team = newCrew(), seats = [...traffic.carts, ...tugs], drivers = seats.map((s, n) => ({ n, act: 'sit', wear: outfit(wearOf(n % 3 ? 'blue' : 'yellow', n), n + 40), off: true })), people = createPeople(team.list.length + seats.length, { ship: i, kind: 'carrier' }); for (const p of team.list) p.wear = outfit(wearOf(p.color, p.n), p.n); if (people) g.add(people); const was = o.userData.dispose; o.userData.dispose = () => { people?.userData.dispose(); was?.(); }; // their places are free again once the ship is gone
   o.add(g); return { fresh: true, g, traffic, wheeled, team, seats, drivers, people, wrecks, spots, tugs, row, ropes, cats, wires, sp: '' };
 }
-const tugOf = (t) => { const m = copy(kit.tug), rod = new THREE.Mesh(kit.bar, kit.plain); m.rotation.order = 'YXZ'; const lamp = beacon([0.45, 1.24, -1.3]); rod.position.z = TUG.hook; rod.scale.z = 3.4; m.add(lamp, rod, tugShade()); return Object.assign(t, { o: m, lamp, rod }); };
+const tugOf = (t) => { const o = createTug(TUG.hook); o.add(tugShade()); return Object.assign(t, { o, lamp: o.userData.lamp, rod: o.userData.bar }); };
 const span = (m, x, y, z, X_, Y_, Z_) => { v1.set(X_ - x, Y_ - y, Z_ - z); m.position.set(x, y, z); m.scale.set(1, 1, v1.length()); m.quaternion.setFromUnitVectors(Z, v1.normalize()); };
-// The tugs are all alike, so each part of them is drawn in one go for all. The tugs themselves only say where that is, until `end`, when each goes its own way
+// The tugs are all alike, so each shape they have is drawn in one go for all, their wheels too. The tugs themselves only say where that is, until `end`, when each goes its own way
 function alike(tugs) {
-  const g = new THREE.Group(), leaves = tugs.map((t) => { const l = []; g.add(t.o); t.o.traverse((m) => m.isMesh && l.push(m)); return l; });
-  const rows = leaves[0].map((m, k) => { const mat = m.material.clone(); mat.onBeforeCompile = m.material.onBeforeCompile; mat.customProgramCacheKey = m.material.customProgramCacheKey; const r = new THREE.InstancedMesh(m.geometry, mat, tugs.length); r.renderOrder = m.renderOrder; r.frustumCulled = false; for (const l of leaves) { l[k].layers.mask = 0; l[k].userData.apart = true; } g.add(r); return r; });
-  g.userData.show = () => rows.forEach((r, k) => { let n = 0; for (const [i, t] of tugs.entries()) { const m = leaves[i][k]; if (!t.o.visible || !m.visible) continue; m.updateMatrix(); m1.copy(m.matrix); for (let p = m.parent; p !== g; p = p.parent) { p.updateMatrix(); m1.premultiply(p.matrix); } r.setMatrixAt(n++, m1); } r.count = n; r.visible = n > 0; r.instanceMatrix.needsUpdate = true; });
-  g.userData.end = () => { for (const r of rows) { g.remove(r); r.dispose(); r.material.dispose(); } rows.length = 0; for (const m of leaves.flat()) { m.layers.mask = 1; delete m.userData.apart; } }; return g;
+  const g = new THREE.Group(), kinds = new Map(); for (const t of tugs) { g.add(t.o); t.o.traverse((m) => { if (!m.isMesh) return; const key = m.geometry.uuid + m.material.uuid; (kinds.get(key) ?? kinds.set(key, []).get(key)).push([m, t]); m.layers.mask = 0; m.userData.apart = true; }); }
+  const rows = [...kinds.values()].map((leaves) => { const [[m]] = leaves, mat = m.material.clone(); mat.onBeforeCompile = m.material.onBeforeCompile; mat.customProgramCacheKey = m.material.customProgramCacheKey; const r = new THREE.InstancedMesh(m.geometry, mat, leaves.length); r.renderOrder = m.renderOrder; r.frustumCulled = false; r.userData.leaves = leaves; g.add(r); return r; });
+  g.userData.show = () => { for (const r of rows) { let n = 0; for (const [m, t] of r.userData.leaves) { if (!t.o.visible || !m.visible) continue; m.updateMatrix(); m1.copy(m.matrix); for (let p = m.parent; p !== g; p = p.parent) { p.updateMatrix(); m1.premultiply(p.matrix); } r.setMatrixAt(n++, m1); } r.count = n; r.visible = n > 0; r.instanceMatrix.needsUpdate = true; } };
+  g.userData.end = () => { for (const r of rows) { g.remove(r); r.dispose(); r.material.dispose(); for (const [m] of r.userData.leaves) { m.layers.mask = 1; delete m.userData.apart; } } rows.length = 0; }; return g;
 }
 // Turns a place on the ship into one in the world
 const world = (o, x, y, z, to = v2) => to.set(x, y, z).applyMatrix4(o.matrixWorld);
@@ -176,7 +171,7 @@ export function drawDecks(stage, state, dt) {
       }
       if (m.visible) for (const c of m.children) c.visible = c === u.far ? far >= FAR : far < 700 || (far < FAR && (c === m.children[0] || !!u.wings?.includes(c)));
     }); D.fresh = false;
-    const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); tractors(D, q.cvn, on, dt, far); D.row.userData.show(); carts(D, q, on, state, dt, far, stage.camera); if (D.people?.visible && u.fore?.userData.crew) u.fore.userData.crew.visible = false;
+    const speed = [Math.sin(q.h) * q.v, -Math.cos(q.h) * q.v]; catapults(stage, o, D, q, on, dt, far, speed); arrest(o, D, on, dt); D.eye = o.worldToLocal((D.eye ??= new THREE.Vector3()).copy(stage.camera.position)); tractors(D, q.cvn, on, dt, far); carts(D, q, on, state, dt, far, stage.camera); rolling(stage, o, D, dt, far, speed); D.row.userData.show(); if (D.people?.visible && u.fore?.userData.crew) u.fore.userData.crew.visible = false;
     if (far < 1500) for (const a of on) if (a.ak === 2) blast(stage, o, a, dt, speed, q);
   }
 }
@@ -224,12 +219,20 @@ function arrest(o, D, on, dt) {
 // Tugs (sim/decktugs.js), each with its towbar. One that holds an aircraft is drawn where that one has it, so that the two never come apart
 function tractors(D, cvn, on, dt, far) {
   D.tugs.forEach((t, i) => {
-    const e = cvn.tu?.[i], a = e?.length === 1 ? on.find((o) => o.i === e[0]) : null, was = t.held; t.busy = !!e?.length; t.held = !!a; t.long = 3.4; let to = tugShown(e, t.home);
+    const e = cvn.tu?.[i], a = e?.length === 1 ? on.find((o) => o.i === e[0]) : null, was = t.held; t.busy = !!e?.length; t.held = !!a; t.long = BAR_LONG; let to = tugShown(e, t.home);
     if (a) { const g = tugAt({ ...a.on, b: a.nw, g: a.ta }, a.ak === 2 ? 'jet' : 'heli'); to = [g.x, g.z, g.h, wrapAngle(Math.atan2(g.hook[0] - g.from[0], g.from[1] - g.hook[1]) - g.h)]; t.long = Math.hypot(g.hook[0] - g.from[0], g.hook[1] - g.from[1]); }
     if (a && !was) { const d = Math.hypot(t.x - to[0], t.z - to[1]); t.gap = d < 3 ? [t.x - to[0], t.z - to[1], wrapAngle(t.h - to[2]), wrapAngle(t.bar - to[3])] : [0, 0, 0, 0]; } const k = a ? Math.exp(-1.6 * dt) : 0; t.gap = (t.gap ?? [0, 0, 0, 0]).map((v) => v * k); // what is left between the two when it takes hold goes away bit by bit
     [t.x, t.z, t.h, t.bar] = to.map((v, n) => v + t.gap[n]);
-    t.o.visible = far < (t.low ? 500 : 1200); t.lamp.visible = t.busy; t.y = t.low ? HANGAR : DECK; t.o.position.set(t.x, t.y, t.z); t.o.rotation.y = -t.h; t.rod.visible = far < 500; t.rod.rotation.y = -t.bar; t.rod.scale.z = t.long;
+    t.o.visible = far < (t.low ? 500 : 1200); t.lamp.visible = t.busy; t.y = t.low ? HANGAR : DECK; t.o.position.set(t.x, t.y, t.z); t.o.rotation.y = -t.h; t.rod.visible = far < 500; t.rod.rotation.y = -t.bar; t.rod.scale.z = t.long / BAR_LONG;
   });
+}
+// The wheels of all that drive, and the breath of a diesel that has to pull
+function rolling(stage, o, D, dt, far, [vx, vz]) {
+  if (far < 1200) for (const t of [...D.tugs, ...D.traffic.carts]) {
+    const u = t.o.userData, y = t.y ?? DECK, near = (t.x - D.eye.x) ** 2 + (y - D.eye.y) ** 2 + (t.z - D.eye.z) ** 2, pull = rollTug(t.o, t, dt); u.near.visible = near < DETAIL * DETAIL; u.far.visible = !u.near.visible; if (near > 200 * 200 || t.low) continue;
+    u.puff = clamp((u.puff ?? 0) + (pull > 0.35 ? dt * 3 : -dt * 0.9), 0, 1); if (Math.random() > dt * 14 * u.puff) continue; const s = Math.sin(t.h), c = Math.cos(t.h), p = world(o, t.x + 1.02 * c - 0.5 * s, y + 0.3, t.z + 1.02 * s + 0.5 * c); stage.effects.emit('smoke', p.x, p.y, p.z, vx * 0.9 + j(0.4), rand(0.3, 0.8), vz * 0.9 + j(0.4), rand(0.12, 0.25), rand(0.7, 1.4), 1.2, 0.16 * u.puff);
+  }
+  for (const c of D.traffic.carts) if (c.tow) detail(c.tow.o, far < DETAIL);
 }
 // A jet that a tug takes to the hangar or out of it has its wings folded up. It is drawn as those that stand ready are, for the one with engines can't fold them
 function towed(D, on, dt) {
@@ -255,4 +258,4 @@ function carts(D, q, on, state, dt, far, camera) {
 // All the shapes that throw a shadow for something else
 export const decksOutlines = () => ['jet', 'heli'].flatMap((k) => { const p = parts(k); return [standing(k), p.body, p.left, p.right].filter((l) => l?.length).map(outlineOf); });
 // One of each, for the warm-up
-export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [...peopleWarm(),  tugShade(), make('jet'), make('heli'), ...[0, 1, 2].flatMap((w) => [wreckOf('jet', w), wreckOf('heli', w)]), shadow('jet'), shadow('heli'), alike(newTugs().map(tugOf)), copy(kit.cart), new THREE.Mesh(kit.line, kit.rope), new THREE.Mesh(kit.bar, kit.plain), g]; }
+export function decksWarm() { if (!(kit ?? build())) return []; const g = new THREE.Group(); legs(g).set(1, 1, true); return [...peopleWarm(),  tugShade(), make('jet'), make('heli'), ...[0, 1, 2].flatMap((w) => [wreckOf('jet', w), wreckOf('heli', w)]), shadow('jet'), shadow('heli'), alike(newTugs().map(tugOf)), parked('crane'), new THREE.Mesh(kit.line, kit.rope), g]; }
