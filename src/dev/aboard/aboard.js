@@ -78,6 +78,10 @@ export function createAboard(kit, { terrain, order = () => {}, height = 1.79 } =
     // The next camera on the display somebody looks at from their seat; on foot it is one of the things E does (touch)
     camera(s = me.screen()) { if (s) order('view', { views: { ...cameras.shows, turn: null, [s.id]: nextView(cameras.shows[s.id]) } }); return s; }, get atKey() { return atKey > 0.5; }, screen: () => (close > 0.5 || atKey > 0.1 ? null : cameras.aimed(cam.position.toArray(), cam.getWorldDirection(new THREE.Vector3()).toArray())), screenName: (s) => `${nameOfView(cameras.shows[s.id])}, next camera`,
     // Draws the rooms with the renderer of the game, and leaves that as it was
+    // Asks for the programs of the first picture ahead, with the lamps and settings of paint(): built one after the other at the first picture, they held it up for 7 s on a computer that had never drawn them
+    async ready(renderer) {
+      const all = []; for (const to of [null, mirrors.target]) { const was = [renderer.localClippingEnabled, renderer.getRenderTarget()]; renderer.localClippingEnabled = true; lamps.take(LIGHTS[light], room, renderer); cam.updateMatrixWorld(); renderer.setRenderTarget(to); all.push(renderer.compileAsync(scene, cam)); [renderer.localClippingEnabled] = was; renderer.setRenderTarget(was[1]); await new Promise((r) => setTimeout(r, 60)); } await Promise.all(all); // asked for in two turns, so that neither holds up a picture for long
+    },
     render(renderer) { // no sea in here: what the game has just told every material about the water round the camera is taken back for the moment
       const sea = Object.entries(DRY).map(([k, v]) => { const w = shared[k].value; shared[k].value = v; return [k, w]; }); try { me.paint(renderer); } finally { for (const [k, w] of sea) shared[k].value = w; }
     },

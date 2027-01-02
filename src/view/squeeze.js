@@ -41,9 +41,13 @@ const BC5 = `${HEAD}
 const EDGE = { [THREE.RepeatWrapping]: 'REPEAT', [THREE.MirroredRepeatWrapping]: 'MIRRORED_REPEAT', [THREE.ClampToEdgeWrapping]: 'CLAMP_TO_EDGE' };
 
 const programs = new WeakMap(); // one set for each graphics context
-function tools(gl) {
+const checked = (gl, t) => { if (t && !t.sure) { for (const p of [t.bc7, t.bc5]) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { programs.delete(gl); throw new Error(`squeeze: ${gl.getProgramInfoLog(p)}`); } t.sure = true; } return t; };
+const tools = (gl) => checked(gl, begun(gl));
+// Asks for the programs without waiting for them, so that they are built while the files are still on their way
+export const readyToPack = (renderer) => { begun(renderer.getContext()); };
+function begun(gl) {
   if (programs.has(gl)) return programs.get(gl); const seven = gl.getExtension('EXT_texture_compression_bptc'), five = gl.getExtension('EXT_texture_compression_rgtc'); let t = null;
-  if (seven && five) { const make = (text) => { const p = gl.createProgram(); for (const [kind, s] of [[gl.VERTEX_SHADER, FULL], [gl.FRAGMENT_SHADER, text]]) { const q = gl.createShader(kind); gl.shaderSource(q, s); gl.compileShader(q); gl.attachShader(p, q); gl.deleteShader(q); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`squeeze: ${gl.getProgramInfoLog(p)}`); return p; }; t = { seven, five, bc7: make(BC7), bc5: make(BC5), empty: gl.createVertexArray() }; }
+  if (seven && five) { const make = (text) => { const p = gl.createProgram(); for (const [kind, s] of [[gl.VERTEX_SHADER, FULL], [gl.FRAGMENT_SHADER, text]]) { const q = gl.createShader(kind); gl.shaderSource(q, s); gl.compileShader(q); gl.attachShader(p, q); gl.deleteShader(q); } gl.linkProgram(p); return p; }; t = { seven, five, bc7: make(BC7), bc5: make(BC5), empty: gl.createVertexArray() }; }
   programs.set(gl, t); return t;
 }
 export const canPack = (renderer) => { const gl = renderer.getContext(); return !!(gl.getExtension('EXT_texture_compression_bptc') && gl.getExtension('EXT_texture_compression_rgtc')); };

@@ -5,7 +5,7 @@
 export const STATIONS = {
   helm: { name: 'Helm', posts: ['helm', 'depth'], help: [['W S', 'speed'], ['A D', 'rudder'], ['Space C', 'rise, dive'], ['⇧ Space', 'emergency surface']] },
   command: { name: 'Tactical command', posts: ['table', 'captain'], help: [['T X', 'choose a target']] },
-  weapons: { name: 'Weapons', posts: ['torpedoes', 'missiles', 'defence', 'drones'], help: [['T X', 'target'], ['1', 'torpedo'], ['Tab', 'load'], ['2', 'missile'], ['3', 'decoy'], ['6', 'anti-missile']] },
+  weapons: { name: 'Weapons', posts: ['torpedoes', 'missiles', 'defence', 'drones'], help: [['T X', 'target'], ['1', 'torpedo'], ['Tab', 'load'], ['2', 'missile'], ['3', 'decoy'], ['6', 'interceptor']] },
   sonar: { name: 'Sonar', posts: ['sonar', 'flank', 'tracks', 'log', 'chart', 'radio'], help: [['T X', 'contact'], ['F', 'active ping'], ['H', 'towed array'], ['R', 'radio buoy'], ['4', 'SeaScan']] },
   engineering: { name: 'Engineering', posts: ['damage', 'engine'], help: [['Q', 'silent running'], ['⇧ Space', 'blow the tanks'], ['⇧ C', 'flood the tanks']] },
 };

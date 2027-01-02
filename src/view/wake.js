@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { shared, waveHeight, greatAt, rolling, SURFACE_GLSL, SEEN, SKY } from './water.js';
 import { lowWave } from './risingsea.js';
+import { STEEL } from './lapshader.js';
 import { NEAR_GLSL, NEAR_MOST } from './nearshader.js';
 
 // A ship's waterline, here the destroyer's: metres from its middle to the stem and stern, half its width `s` metres behind the stem, how deep it sits,
@@ -50,7 +51,7 @@ const SEA = `${SURFACE_GLSL} ${NEARER} uniform vec2 uFrom; vec3 lying(vec2 p) { 
 const mid = { value: new THREE.Vector2() };
 
 const trackMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...shared, uFrom: mid },
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: STEEL.soft ? { LAPSOFTER: 1 } : {}, uniforms: { ...shared, uFrom: mid },
   vertexShader: /* glsl */ `
     attribute vec4 aWake, aMore, aShip; varying vec3 vW; varying vec2 vP; varying vec4 vWake, vMore, vShip; uniform sampler2D uNoise; ${SEA}
     void main() {
@@ -90,6 +91,9 @@ const trackMaterial = () => new THREE.ShaderMaterial({
       }
       if (a < 0.0 && vMore.x < 0.05) { // under the hull there is none, until the deck itself goes under. A hull that fills hangs askew and bares that place, so there it ends raggedly
         float rag = n1 + n2 * 0.8 + n3 * 0.6, open = max(smoothstep(-1.3, -0.5, o + boil * (rag * 7.0 - 1.0)), smoothstep(0.88, 1.10, boil + rag * 0.4)); if (open < 0.01) discard; left *= open; }
+      #ifdef LAPSOFTER
+      if (slim > 0.5 && a < 0.0) left *= mix(1.0, smoothstep(0.05, 1.5, o + n1 * 1.6 + n2 * 1.1 + n3 * 0.5), 1.0 - min(boil, 1.0)); // this sheet lies a hand's breadth nearer to the eye than the sea and would end on the steel in a straight, pale line: it thins out before, and the water beside the steel belongs to lapping.js
+      #endif
 
       float foam = clamp(max(max(froth, max(threads, lace) * 0.75), froth2) * left, 0.0, 1.0), milk = clamp(max(max(pale, blue * 0.74), more * 0.42) * left, 0.0, 0.86);
       vec3 v = normalize(cameraPosition - vW); float up = texture2D(uNoise, p / 8.0).r * 0.6 + texture2D(uNoise, p / 27.0).r * 0.9, lit = up - texture2D(uNoise, (p + uSun.xz * 1.7) / 8.0).r * 0.6 - texture2D(uNoise, (p + uSun.xz * 4.0) / 27.0).r * 0.9, light = clamp(0.72 + lit * 1.7 + (grain - 0.5) * 0.45, 0.0, 1.0), sky = 0.55 * pow(1.0 - max(v.y, 0.0), 5.0);

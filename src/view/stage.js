@@ -58,6 +58,7 @@ import { createEchoes } from './echoes.js';
 import { createBreakup } from './breakup.js';
 import { createEffects } from './effects.js';
 import { createWarmUp } from './warm.js';
+import { readyToPack } from './squeeze.js';
 import { createDeepNukes, rideSea } from './deepnuke.js';
 import { createOrbital } from './orbitalglue.js';
 import { duskOrder } from './glow.js';
@@ -92,6 +93,7 @@ export class Stage {
     this.terrain = terrain; useTerrain(terrain);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || (import.meta.env.VITE_DEBUG && !import.meta.env.VITE_TRIAL)); // asking makes the game wait for the graphics card
+    readyToPack(this.renderer);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.setTransparentSort(duskOrder);
@@ -551,7 +553,7 @@ export class Stage {
     const at0 = e.fz ?? -4; if (!w.o && e.fz !== undefined) e.cut = Math.min(38, Math.max(-38, e.fz));
     const BUCKLE = 0.55, FOLD = 0.32, at = (t) => before < t && w.t + dt >= t;
     w.t += dt;
-    if (!w.o) { w.o = createSubmarine(); w.o.userData.hurt(e.sc, e.dt, e.xp); this.scene.add(w.o); }
+    if (!w.o) { w.o = createSubmarine(); w.o.userData.hurt(e.sc, e.dt, e.xp); this.scene.add(w.o); for (const s of [1, -1]) w.o.userData.askEnd?.(e.cut ?? -5, s); }
     const k = Math.min(1, Math.max(0, (w.t - BUCKLE) / FOLD));
     w.o.position.set(e.x + (k ? 0 : (Math.random() - 0.5) * 0.35), e.y + (k ? 0 : (Math.random() - 0.5) * 0.35), e.z);
     w.o.rotation.set(e.p, -e.h, -e.r);

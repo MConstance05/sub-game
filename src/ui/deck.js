@@ -2,6 +2,7 @@
 // that closes at launch, red has gone. While the cursor is free the silos can be clicked. All places are in the drawing's own units
 import { symbol } from './icons.js';
 import { loadedIn } from '../sim/losses.js';
+import { USUAL } from '../boats/index.js';
 import { CRUISE, AIRDEFENCE, SILOS, COUNTERS } from '../sim/ports.js';
 
 const W = 158, H = 530, C = 79;
@@ -12,13 +13,13 @@ const PORTS = [
   ...COUNTERS.map((_, i) => ({ k: 'a', i, x: C + (i % 2 ? 6 : -6), y: 403 + (i >> 1) * 11, r: 3.6 })),
   ...Array.from({ length: 3 }, (_, i) => ({ k: 'r', i, x: C - 11 + i * 11, y: 443, r: 4.2 })),
 ];
-const NAMES = { c: 'Cruise missile', s: 'Surface-to-air', a: 'Anti-missile', r: 'Canister load' };
+const NAMES = { c: 'Cruise missile', s: 'Surface-to-air', a: 'Interceptor', r: 'Canister load' };
 const HULL = `<g transform="translate(4 0)"><path class="hull" d="M75 14C93 16 114 32 114 62V366C114 410 102 438 93 466L84 494H66L57 466C48 438 36 410 36 366V62C36 32 57 16 75 14Z"/><path class="hull" d="M59.3 473L34 484V494L64.7 490M90.7 473L116 484V494L85.3 490"/><path class="hull" d="M70 494H80V500H70Z"/><path class="hull" d="M75 160C82 160 84 172 84 180C84 192 79 203 75 206C71 203 66 192 66 180C66 172 68 160 75 160ZM66 176L46 180V186L66 184M84 176L104 180V186L84 184"/><path class="fine" d="M75 24V54M58 434.5H92V451.5H58Z"/></g>`;
 
 export class Deck {
   constructor(root) {
     this.root = root; this.last = new Map(); this.hover = null;
-    root.innerHTML = `<svg class="whole" viewBox="0 0 ${W} ${H}">${HULL}<g class="x" data-hide="1"><rect x="130" y="0" width="28" height="28" fill="transparent"/><path d="M140 9L148 17M148 9L140 17"/></g>${PORTS.map((p) => `<g class="p" data-p="${p.k}${p.i}"></g>`).join('')}<text x="${C}" y="517" text-anchor="middle"><tspan></tspan><tspan dx="4"></tspan></text></svg><div class="shut" data-hide="1"><svg viewBox="8 1 14 27"><path class="hull" d="M15 4C18 6 19 9 19 12V20L17 25H13L11 20V12C11 9 12 6 15 4Z"/></svg><kbd>O</kbd>Show submarine</div>`;
+    root.innerHTML = `<svg class="whole" viewBox="0 0 ${W} ${H}">${USUAL.above ?? HULL}<g class="x" data-hide="1"><rect x="130" y="0" width="28" height="28" fill="transparent"/><path d="M140 9L148 17M148 9L140 17"/></g>${PORTS.map((p) => `<g class="p" data-p="${p.k}${p.i}"></g>`).join('')}<text x="${C}" y="517" text-anchor="middle"><tspan></tspan><tspan dx="4"></tspan></text></svg><div class="shut" data-hide="1"><svg viewBox="8 1 14 27"><path class="hull" d="M15 4C18 6 19 9 19 12V20L17 25H13L11 20V12C11 9 12 6 15 4Z"/></svg><kbd>O</kbd>Show submarine</div>`;
     this.at = PORTS.map((p) => root.querySelector(`[data-p=${p.k}${p.i}]`)); this.words = [...root.querySelectorAll('tspan')];
     root.addEventListener('mouseover', (e) => { this.hover = e.target.closest('[data-p]')?.dataset.p ?? null; });
     root.addEventListener('mouseleave', () => { this.hover = null; });
