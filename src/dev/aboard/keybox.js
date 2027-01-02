@@ -30,8 +30,9 @@ export function createKeybox(room, watch) {
     for (const [i, [d, v]] of [['COMMAND', q?.a], ['WEAPONS', q?.b]].entries()) { const x = 20 + i * (W / 2 - 4), on = v?.s === 2; g.fillStyle = on ? INK.green : v?.s === 1 ? INK.amber : '#122a31'; g.strokeStyle = on ? INK.green : INK.dim; g.lineWidth = 3; g.beginPath(); g.arc(x + 16, y + 200, 15, 0, Math.PI * 2); g.fill(); g.stroke(); text(d, x + 42, 211, 31, on ? INK.text : INK.dim); }
     texture.needsUpdate = true;
   }
+  const beside = (b) => [b.lock.x + b.near.x * 0.44 - b.right.x * 0.24, b.lock.z + b.near.z * 0.44 - b.right.z * 0.24]; // where somebody stands at the command key
   // Where the bow of the key is now, and which way across it thumb and forefinger press: the officer's hand goes with the key. It starts turned back a little, so that no wrist has to do the whole turn. Before the key is lifted the hand waits a little in front of it, clear of the open cover
-  const hold = (b, id = b.hand, pose = b === box.b ? [46, 0.6] : [28, 0.35]) => { const w = wayOfKey(b.v), a = ANGLE * 0.9 * w.turn - 0.25, waits = 1 - part(b.v, 0, 0.22); watch.turnKey(id, { at: b.bow.clone().addScaledVector(b.up, 0.045 * waits).addScaledVector(b.near, 0.075 * waits).addScaledVector(b.right, -0.02 * waits).toArray(), up: b.up.toArray(), flat: b.right.clone().multiplyScalar(Math.cos(a)).addScaledVector(b.near, Math.sin(a)).toArray(), lean: pose[0], twist: pose[1] }); };
+  const hold = (b, id = b.hand, pose = b === box.b ? [46, 0.6] : [28, 0.35]) => { const w = wayOfKey(b.v), a = ANGLE * 0.9 * w.turn - 0.25, waits = 1 - part(b.v, 0, 0.22); watch.turnKey(id, { at: b.bow.clone().addScaledVector(b.up, 0.045 * waits).addScaledVector(b.near, 0.075 * waits).addScaledVector(b.right, -0.02 * waits).toArray(), up: b.up.toArray(), flat: b.right.clone().multiplyScalar(Math.cos(a)).addScaledVector(b.near, Math.sin(a)).toArray(), lean: pose[0], twist: pose[1], stand: b === box.a ? beside(b) : null }); };
   // The player's own arm, while the eye is at the key of their station: the hand is on the key until it is round, and then lets go
   function arm(k, q) {
     const b = box[k]; if (!b || !q) { watch.mine?.(null); return; } const [near, side, y, lean, twist] = OWN[k], f = new THREE.Vector3(b.near.x, 0, b.near.z).normalize();
@@ -49,15 +50,15 @@ export function createKeybox(room, watch) {
     eye: (k) => { const b = box[k]; return { at: b.mid.clone().addScaledVector(b.up, 0.34).addScaledVector(b.near, 0.17), look: b.mid }; },
     /** The same for the officer at the other key, seen from where the player stands or sits */
     over: (k) => { const b = box[k], s = WATCHED[k]; return { at: b.lock.clone().addScaledVector(b.near, s[0]).add(P.set(s[1], s[2], s[3])), look: b.lock.clone().add(P.set(0, 0.06, 0)) }; }, far: (k, at) => Math.hypot(box[k].lock.x - at[0], box[k].lock.z - at[2]),
-    /** own: the key at the station of whoever plays here, null on foot or elsewhere. looks: their eye is at it now */
-    step(dt, q, own = null, looks = false) { last = dt;
-      { const call = !!q && !q.go && q.help?.includes('a') && (own === 'b' || q.b.s > 0) && q.a.s < 2; if (call !== called) { called = call; const b = box.a; watch.callTo?.(KEYS.a.officer, call ? { x: b.lock.x + b.near.x * 0.44 - b.right.x * 0.24, z: b.lock.z + b.near.z * 0.44 - b.right.z * 0.24, h: Math.atan2(-b.near.x, b.near.z) } : null); } } // nobody of the crew stands at the command key: one of them goes there, with the lock before the right shoulder
+    /** own: the key at the station of whoever plays here, null on foot or elsewhere. looks: their eye is at it now. mates: { a, b } who stands there for another player */
+    step(dt, q, own = null, looks = false, mates = {}) { last = dt;
+      { const call = !!q && !q.go && q.help?.includes('a') && (own === 'b' || q.b.s > 0) && q.a.s < 2; if (call !== called) { called = call; const b = box.a; watch.callTo?.(KEYS.a.officer, call ? { x: beside(b)[0], z: beside(b)[1], h: Math.atan2(-b.near.x, b.near.z) } : null); } } // nobody of the crew stands at the command key: one of them goes there, with the lock before the right shoulder
       t += dt; const on = !!q; if (on !== !!had) sounds.push([on ? 'open' : 'shut', null]);
       for (const k of ids) {
         const b = box[k], s = q?.[k].s ?? 0, was = had?.[k].s ?? 0, v0 = b.v, want = s ? 1 : on && (b.v > 0.5 || was === 2) ? IN : 0, go = dt / TURN; b.v = want > b.v ? Math.min(want, b.v + go) : Math.max(want, b.v - go * 1.4); b.open = clamp(b.open + (on || b.v > 0 ? dt : -dt) / 0.45);
         if (v0 < 0.6 && b.v >= 0.6) sounds.push(['in', k]); if (v0 < 0.9 && b.v >= 0.9) sounds.push(['turn', k]); if (v0 > 0.9 && b.v <= 0.9) sounds.push(['back', k]);
-        const reach = (s === 1 && (q[k].by === 'crew' || q[k].far)) || (s === 0 && q?.[k === 'a' ? 'b' : 'a'].s === 2) ? 1 : 0; // the officer's hand is on its way as soon as the other key is round
-        if (reach && !b.hand) { b.hand = KEYS[k].officer; give(b); } else if (!reach && b.hand && b.v >= 1 - 1e-3) { watch.turnKey?.(b.hand, null); b.hand = null; }
+        const reach = (s === 1 && (q[k].by === 'crew' || q[k].far || (mates[k] && own !== k))) || (s === 0 && q?.[k === 'a' ? 'b' : 'a'].s === 2) ? 1 : 0; // the officer's hand is on its way as soon as the other key is round
+        if (reach && !b.hand) { b.hand = (q[k].by !== 'crew' && !q[k].far && mates[k]) || KEYS[k].officer; give(b); } else if (!reach && b.hand && (b.v >= 1 - 1e-3 || !s)) { watch.turnKey?.(b.hand, null); b.hand = null; }
         pose(k); if (b.hand && watch.turnKey) hold(b); draw(k, q);
       }
       arm(own, looks ? q : null); if (q?.go && !had?.go && had) sounds.push(['go', null]); had = q ? { a: { ...q.a }, b: { ...q.b }, go: q.go } : null;

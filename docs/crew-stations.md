@@ -47,7 +47,7 @@ An invention of this game. Every order for SLBM missiles (strike page of the tab
 | | |
 |---|---|
 | **Enter**, or E or a click on the key | Puts it in and turns it, 1.1 s. At the table and at the missile desk the eye goes down to it. From another station, or too far away, an officer does it on your word |
-| The other key | Whoever has that station. If that is nobody, or the same person, one's own display says TURNED, the own hand lets go, and an officer turns it 1.1 s after the first is round (1.8 s at the command key), and the view goes over to the officer meanwhile (at once if little time is left). For the command key the officer at the table walks to it. So alone it is one press for the whole strike |
+| The other key | Whoever has that station; while one's own key is held the view goes to their hand. If that is nobody, or the same person, one's own display says TURNED, the own hand lets go, and an officer turns it 1.1 s after the first is round (1.8 s at the command key), and the view goes over to the officer meanwhile (at once if little time is left). For the command key the officer at the table walks to it. So alone it is one press for the whole strike |
 | Only one turned | It waits 6 s, then springs back and can be turned again |
 | Both turned | Released, for every missile of that order |
 | Not both by 8.6 s before the launch | Called off before the silo opens; the missiles stay aboard, cruise missiles of the plan go on |
