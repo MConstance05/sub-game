@@ -26,6 +26,16 @@ A design of 30 December 2026, approved with changes on 2 January 2027 and being 
 | Speed with boat and port together | Open, with the next full benchmark |
 | Port on the sea chart, damage to cranes and gate | Planned, not begun |
 
+**How a player uses it** (for the guide):
+
+1. Play on an 8 km map. Come within about 1 km of a port and a message tells its distance and bearing. Until then Shift+P gives the way to the nearest one.
+2. Come within 400 m of the place in front of its gate, no deeper than 20 m and no faster than 7 m/s, with no other boat close to the dock, and press **Shift+P**. Only whoever steers the boat can ask. If the dock is taken, the port says for about how long.
+3. The tugs turn the boat and tow it in, stern first. That takes about 1 to 2 minutes. From the moment it is moored nobody can hurt it or aim at it, and it can't fire.
+4. Afloat, everything that is limited is filled up again: 5 seconds for a cruise or hypersonic missile, 15 for an SLBM, 6 for a torpedo.
+5. If the hull is hurt when the boat asks, the dock is emptied as well: gate 10 seconds, water out 45, inspection 8, work on the hull 30 to 120 by how bad it is, water in 35, gate 12. Loading goes on meanwhile at half the pace.
+6. When all is done the boat is towed out by itself. **Shift+P** in the dock leaves earlier: what is mended stays mended, the dock fills in 20 seconds.
+7. An enemy may wait outside. The port shoots down most of what comes at it, and can lose its defences for the rest of the round.
+
 **In the code.** `numbers.js` all numbers. `site.js` where they lie, and the ground. `rules.js`, `work.js`, `defence.js`, `captain.js` the host's side (`g.ports`; `g.port` is the first and says that there are some). `build.js` dock and quays, `roof.js` the roofs, `town.js` and `bits.js` the yard, `house.js` the builders they share, `coat.js` concrete, asphalt, grass and steel, and how shapes are stored small (`slim`), `gear.js` cranes and defences, `yard.js` people and work, `view.js` all of it together, `talk.js` words and key, `noises.js` sounds. The port nearest to the camera is drawn whole, the others with what is large. Pictures: `tools/boat/port.mjs` (PORT, LAYOUT, NIGHT, QUALITY, SHOTS).
 
 **In the messages.** To everybody `po`, a list with one entry for each port: state, level, gate, defences. To the boat in a dock `pd`: `i` which port, `c` what is being loaded (kind, share done, number of its hatch), `y` the places mended (along the hull, angle, size, share done), or `null`. The quays are 26 m wide, not 12. An SLBM goes down out of an upright tube that the crane holds over the open silo, as on real boats, so the crane only moves from hatch to hatch.
