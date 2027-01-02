@@ -3,9 +3,37 @@
 //   kind: 'floats' (bottles, cushions, insulation, wood), 'sinks' (tins, tools, metal), 'soaks' (paper, cloth, bedding: it floats, fills with water and goes down)
 // To add one: { id: 'mess.cup.1', zone: 'mess', box: [x0, y0, z0, x1, y1, z1], kind: 'sinks' }. The box has to hold the whole thing; what only reaches into it stays where it is (test/submarine-loose.test.js looks at that)
 import { LOOSE_LIVING } from './loose-living.js';
-const SHOWN = new Set(['bunks']); // the living quarters' other rooms follow when the owner has approved the damage in this one
+const SHOWN = new Set(['mess', 'bunks']); // the living quarters' other rooms follow when the owner has approved the damage in the mess; the berths lie below it, and its water runs there
 export const LOOSE = [
   ...LOOSE_LIVING.filter((o) => SHOWN.has(o.zone)), // written by tools/boat/model/loose.py
+  // what is left on the tables of the mess: the racks with their bottles, cutlery, plates. Left out of the list above, and then they stood upright beside the jet
+  { id: 'mess.set.1', zone: 'mess', box: [-1.682, 1.1095, -21.923, -1.426, 1.146, -21.667], kind: 'sinks' },
+  { id: 'mess.set.2', zone: 'mess', box: [-1.764, 1.1095, -21.890, -1.704, 1.118, -21.704], kind: 'sinks' },
+  { id: 'mess.set.3', zone: 'mess', box: [-4.659, 1.1095, -21.658, -4.301, 1.317, -21.474], kind: 'sinks' },
+  { id: 'mess.set.4', zone: 'mess', box: [-2.710, 1.1095, -21.648, -2.350, 1.317, -21.462], kind: 'sinks' },
+  { id: 'mess.set.5', zone: 'mess', box: [-2.474, 1.1095, -21.451, -2.410, 1.118, -21.262], kind: 'sinks' },
+  { id: 'mess.set.6', zone: 'mess', box: [-2.012, 1.1095, -19.957, -1.896, 1.207, -19.873], kind: 'sinks' },
+  { id: 'mess.set.7', zone: 'mess', box: [-4.597, 1.1095, -19.922, -4.189, 1.317, -19.512], kind: 'sinks' },
+  { id: 'mess.set.8', zone: 'mess', box: [-2.706, 1.1095, -19.904, -2.354, 1.297, -19.737], kind: 'sinks' },
+  { id: 'mess.set.9', zone: 'mess', box: [-4.500, 1.1095, -18.423, -4.199, 1.207, -18.122], kind: 'sinks' },
+  { id: 'mess.set.10', zone: 'mess', box: [-4.578, 1.1095, -18.389, -4.555, 1.116, -18.202], kind: 'sinks' },
+  { id: 'mess.set.11', zone: 'mess', box: [-4.551, 1.1095, -18.388, -4.523, 1.118, -18.232], kind: 'sinks' },
+  { id: 'mess.set.12', zone: 'mess', box: [-1.722, 1.1095, -18.387, -1.647, 1.118, -18.197], kind: 'sinks' },
+  { id: 'mess.set.13', zone: 'mess', box: [-2.432, 1.1095, -18.206, -1.904, 1.317, -17.727], kind: 'sinks' },
+  { id: 'mess.set.14', zone: 'mess', box: [-4.131, 1.1095, -18.142, -3.773, 1.317, -17.727], kind: 'sinks' },
+  { id: 'mess.set.15', zone: 'mess', box: [-1.678, 1.1095, -18.027, -1.377, 1.207, -17.727], kind: 'sinks' },
+  { id: 'mess.set.16', zone: 'mess', box: [-3.760, 1.1095, -17.953, -3.681, 1.118, -17.763], kind: 'sinks' },
+  { id: 'mess.set.17', zone: 'mess', box: [-1.358, 1.1095, -17.951, -1.292, 1.118, -17.762], kind: 'sinks' },
+  { id: 'mess.set.18', zone: 'mess', box: [-1.888, 1.1095, -17.944, -1.814, 1.118, -17.758], kind: 'sinks' },
+  { id: 'mess.set.19', zone: 'mess', box: [-4.602, 1.1095, -16.485, -4.191, 1.307, -15.977], kind: 'sinks' },
+  { id: 'mess.set.20', zone: 'mess', box: [-2.715, 1.1095, -16.469, -2.199, 1.317, -16.199], kind: 'sinks' },
+  { id: 'mess.set.21', zone: 'mess', box: [-4.030, 1.1095, -16.277, -3.914, 1.207, -16.193], kind: 'sinks' },
+  { id: 'mess.set.22', zone: 'mess', box: [-5.077, 1.1095, -16.233, -4.821, 1.138, -15.977], kind: 'sinks' },
+  { id: 'mess.set.23', zone: 'mess', box: [-2.175, 1.1095, -16.233, -1.919, 1.145, -15.977], kind: 'sinks' },
+  { id: 'mess.set.24', zone: 'mess', box: [-4.193, 1.1095, -16.201, -4.160, 1.116, -16.014], kind: 'sinks' },
+  { id: 'mess.set.25', zone: 'mess', box: [-1.863, 1.1095, -16.198, -1.842, 1.116, -16.012], kind: 'sinks' },
+  { id: 'mess.set.26', zone: 'mess', box: [-4.804, 1.1095, -16.195, -4.734, 1.118, -16.008], kind: 'sinks' },
+  { id: 'mess.set.27', zone: 'mess', box: [-1.896, 1.1095, -16.168, -1.868, 1.118, -16.012], kind: 'sinks' },
   { id: 'cruise.2.extinguisher', zone: 'cruise.2', box: [1.50, 0.40, -24.30, 1.74, 1.00, -24.0752], kind: 'sinks' },
   { id: 'cruise.2.note.1', zone: 'cruise.2', box: [2.19, 1.60, -37.8035, 2.40, 1.88, -37.79], kind: 'soaks' },
   { id: 'cruise.2.note.2', zone: 'cruise.2', box: [2.435, 1.64, -37.8035, 2.64, 1.915, -37.79], kind: 'soaks' },

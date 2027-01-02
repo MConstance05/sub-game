@@ -33,8 +33,8 @@ const bell = (g) => { let n = 0; for (let i = 0; i < 6; i++) n += g.random(); re
 const say = (g, s, ev) => g.emit({ ...ev, to: s.id }, [s.id]);
 
 export function begin(g, s) {
-  if (s.boat !== next.id) return;
-  s.dmg = { water: Object.fromEntries(ids.map((r) => [r, 0])), inflow: {}, holes: [], next: 1, health: new Map(), wet: new Map(), stop: new Set(), strength: Object.fromEntries(ids.map((r) => [r, 100])), doors: new Map(DOORS.map((o) => [o.id, { st: 'shut', t: 0 }])), gone: new Set(), folded: new Set(),
+  if (s.boat !== next.id) return; const last = g.wounds?.[s.id] ?? 1; // a new boat counts on where the lost one ended: every page knows a hole by its number, and the first hole of the new boat was drawn as that of the old one
+  s.dmg = { water: Object.fromEntries(ids.map((r) => [r, 0])), inflow: {}, holes: [], next: last, health: new Map(), wet: new Map(), stop: new Set(), strength: Object.fromEntries(ids.map((r) => [r, 100])), doors: new Map(DOORS.map((o) => [o.id, { st: 'shut', t: 0 }])), gone: new Set(), folded: new Set(),
     teams: HOMES.map((home, n) => ({ n, home, at: [...partSpot(home)], job: null, stage: 0, way: null, t: 0, pause: 0, locker: null, lost: false })), jobs: new Map(), want: 'balanced', first: null, battery: 1, air: 1, dark: 0, res: {}, crush: 0, think: 0, state: 0, parts: null, shown: null, touched: false };
   s.fit = fitOf(g, s);
 }
@@ -49,7 +49,7 @@ function harm(g, s, id, much) {
   const place = placeOf.get(id); if (place && !isLost(s, place[0], +place.slice(1))) lose(g, s, [place]); say(g, s, { e: 'part', id, state: 3 }); return 'destroyed';
 }
 function open(g, s, room, at, area, wall = null, by = 'h') {
-  const d = s.dmg, hole = { n: d.next++, room, at, z: at[2], a: Math.atan2(at[0], at[1]), area, left: 1, wall, by, kind: area < D.seep ? 's' : area > D.close ? 'b' : 'l' }; d.holes.push(hole); d.touched = true;
+  const d = s.dmg, hole = { n: d.next++, room, at, z: at[2], a: Math.atan2(at[0], at[1]), area, left: 1, wall, by, kind: area < D.seep ? 's' : area > D.close ? 'b' : 'l' }; d.holes.push(hole); (g.wounds ??= {})[s.id] = d.next; d.touched = true;
   say(g, s, { e: 'holed', n: hole.n, room, at: at.map(r1), kind: hole.kind }); for (const o of d.doors.values()) if (o.st === 'open' || o.st === 'moving') Object.assign(o, { st: 'moving', to: 0, t: D.doors, by: null }); return hole;
 }
 const room0 = (s, at) => (at ? roomAt(facing(s, at)[0]) : null);

@@ -3,7 +3,7 @@
 import { MOST_BITS } from './rend.js';
 
 export const PLATED = 0.46; // how much of the closing the plates take, the rest is bars, timber and wedges
-const LIES0 = 0.145, UP0 = 0.235, CLOTH = [150, 146, 116, 9], STEEL = [[166, 168, 164, 1], [178, 172, 158, 1], [156, 161, 163, 1]], BAR = [158, 136, 110, 0], BOLT = [196, 194, 186, 12], WOOD = [132, 116, 92, 9] /* wet, and rough, not varnished */, dice = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
+const LIES0 = 0.145, UP0 = 0.235, CLOTH = [150, 146, 116, 9], STEEL = [[166, 168, 164, 1], [178, 172, 158, 1], [156, 161, 163, 1]], BAR = [128, 134, 136, 1] /* bare steel: painted in the pale brown of before they were taken for planks */, BOLT = [196, 194, 186, 12], WOOD = [132, 116, 92, 9] /* wet, and rough, not varnished */, dice = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
 const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
 const WIDE = 1.6; // metres: a wider sheet goes through no door
 /** What a repair has to cover round the hull and along it, with what the plates lie on all round */
