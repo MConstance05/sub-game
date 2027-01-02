@@ -158,6 +158,8 @@ An interruption asks for a new goal; the way there leads back through `stand`. W
 - The occupied control room stays at about 2 million triangles.
 - Commits that add a cost say how much, measured by `npm run perf -- plan`.
 
+**Shared shaders** (`hull.js`, `lapshader.js` and others that draw much of a picture): inside a condition read pictures with `textureGrad`, the slopes worked out before it, never with `texture2D`, `dFdx` or `fwidth`. Under Direct3D a card otherwise works out both sides of the condition for every point.
+
 ## 9. Order
 
 1. Names, `openings.js`, `targets.js`, `sway.js` (done with this page).

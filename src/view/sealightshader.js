@@ -51,11 +51,12 @@ export const SEA_SUN_GLSL = FIELD_GLSL + DOCK_GLSL + /* glsl */ `
   vec3 dyed(float d) { vec3 t = exp(-uAbsorb * d); return t / max(dot(t, vec3(0.25, 0.6, 0.15)), 0.5); }
   float seaTop = 0.0; vec3 pushed = vec3(0.0); // pushed: how far a dent has moved this spot. Shadows are drawn from the whole hull, so they are looked up where the spot was
   void seaSun(inout IncidentLight l, vec3 w, vec3 n) {
-    vec2 gx = dFdx(w.xz), gy = dFdy(w.xz); float d = ${DOCKS ? '(inWalls(w.xz) ? uDockIs.z : seaTop)' : 'seaTop'} - w.y; l.color *= mix(1.0, sunShade(w - pushed, n), exp(-max(d, 0.0) / 80.0)); if (d <= 0.0) return; // deep down the light comes from all round, and shadows melt away
+    vec2 gx = dFdx(w.xz), gy = dFdy(w.xz); float d = ${DOCKS ? '(inWalls(w.xz) ? uDockIs.z : seaTop)' : 'seaTop'} - w.y; l.color *= mix(1.0, sunShade(w - pushed, n), exp(-max(d, 0.0) / 80.0)); // deep down the light comes from all round, and shadows melt away
+    if (d > 0.0) { // questions round what they spare, not a return: after a return a card under Direct3D works out the rest all the same, and the net is dear
     l.direction = normalize((viewMatrix * vec4(uBent, 0.0)).xyz); vec3 dye = dyed(d / uBent.y), white = vec3(dot(dye, vec3(0.25, 0.6, 0.15))), sun = l.color; dye = mix(dye, white, 0.12 * exp(-d / 60.0)); l.color *= dye;
-    if (uNet <= 0.0 || dot(n, uBent) <= 0.0) return;
+    if (uNet > 0.0) if (dot(n, uBent) > 0.0) {
     vec3 more = (net(w, d, gx, gy) - 1.0) * uNet * exp(-d * ${WATER.scatter.toFixed(5)}) * smoothstep(0.0, 1.5, d);
-    l.color += sun * (dye * more + (white - dye) * max(more, 0.0) * 0.62 * exp(-d / 60.0)); // near the surface the brightest lines are nearly white
+    l.color += sun * (dye * more + (white - dye) * max(more, 0.0) * 0.62 * exp(-d / 60.0)); } } // near the surface the brightest lines are nearly white
   }`;
 
 // The shafts of light between the eye and something len metres away

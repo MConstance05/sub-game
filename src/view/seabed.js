@@ -20,7 +20,7 @@ const LIT_NEAR = '\nif (uNear > 0 && uUnder < 0.5) reflectedLight.directDiffuse 
 // Close to an explosion its light is hundreds of times that of the sun, and all became flat white: it stops at a few times the sun
 const BLAST = 'getPointLightInfo( pointLight, geometryPosition, directLight );', FEW = '\n\t\tdirectLight.color /= 1.0 + max( directLight.color.r, directLight.color.g ) / 14.0;';
 // The light of the sun, held back where something stands in its way, and under water bent, coloured and gathered by the waves (sealight.js)
-const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(BLAST, BLAST + FEW).replace(SUNLIT, SUNLIT + '\n\t\tseaSun( directLight, vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
+const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(/(pointLight = pointLights[\s\S]*?)RE_Direct\(/, '$1if ( directLight.visible ) RE_Direct(').replace(BLAST, BLAST + FEW).replace(SUNLIT, SUNLIT + '\n\t\tseaSun( directLight, vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
 
 // Tints anything below the waterline when it is seen from above, as if through water
 const HAZE = /* glsl */ `  #include <fog_fragment>
@@ -236,6 +236,8 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
       // From far off all nine are drawn as one. Closer by, those without land are still one
       const all = joined([...fine.map((o) => o.geometry), ...plain], mat), rest = plain.length ? joined(plain, mat) : null; all.userData.all = true; ground.add(all, ...fine); if (rest) ground.add(rest); sets.push({ all, fine, rest });
     }
+    // The ground comes after everything else that is solid. By itself it would be first, because three.js goes by the age of the materials before it goes by distance: then all of it was worked out, and hulls, ships and houses painted over it
+    for (const o of ground.children) o.renderOrder = 1;
     group.userData.far(null);
   };
   // How finely each of them is drawn: as coarsely as nobody can see. Where two meet, the finer one leaves out places along that edge, so there is never a gap

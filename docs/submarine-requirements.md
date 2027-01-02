@@ -44,8 +44,8 @@ First a complete playable demonstration of one compartment hit, flooded, isolate
 | 2.4 | Interrupted in every activity, above all by damage, and tested so | ● |
 | 2.5 | Nobody walks through anybody; passing and waiting in narrow ways | ● |
 | 2.6 | Doors, ladders, and changes between standing, sitting, walking, crouching, working | ◐ |
-| 2.7 | Hair edges, skin, cloth close up where still needed | – |
-| 2.8 | Balance as the boat moves: lean, step, brace, hold on; seated people in their seats; not everybody by the same angle | ◐ |
+| 2.7 | Hair edges, skin, cloth close up where still needed | ◐ beards and moustaches end in fine points over a full shade, without new files or memory; the hairline at the temples is still a little jagged from a hand's breadth |
+| 2.8 | Balance as the boat moves: lean, step, brace, hold on; seated people in their seats; not everybody by the same angle | ● in every room: who finds nothing to hold takes a step to it and goes back to work afterwards |
 | 2.9 | Hits cause reactions, interruption, emergency work | ◐ |
 | 2.10 | More variety on and off duty; real roles; different in battle, damage, flooding | ◐ |
 The crew walks by `src/dev/aboard/crew/` (limbs, figure, ways, mind, brace). `node tools/boat/crewaudit.mjs` measures it without drawing: joints, hands, feet, jumps, meetings, with `--alarm`, `--roll` and `--jolt`, and with `--walls` arms that go through tables and walls; `test/crew-moves.test.js` keeps what must never come back. Built so far is measured only, not yet looked at in pictures or played. Still open: elbows pressed to the trunk at door wheels, points for holding on only in the missile and torpedo rooms, duties in battle. Repair teams (`crew/teams.js`) go on foot where the rules have them, with gear from the locker, and compartments that take on water empty themselves.
@@ -69,7 +69,7 @@ Devices: torpedoes, cruise missiles, hypersonics, SLBMs, defensive missiles, min
 
 | | Requirement | State |
 | --- | --- | --- |
-| 4.1 | Another pass over every compartment, from references and at a player's eye | ● every compartment gone over and built again in its final light; an independent reviewer looked at all of them together: 4 blocking faults (a sleeper's hands through the blanket, a torn towel, signs in mid-air, foot lamps on loose things) and the worthwhile ones but three are corrected. Torpedoes and the emergency diesel rebuilt after photographs since. Left: moustaches close by |
+| 4.1 | Another pass over every compartment, from references and at a player's eye | ● every compartment gone over and built again in its final light; an independent reviewer looked at all of them together: 4 blocking faults (a sleeper's hands through the blanket, a torn towel, signs in mid-air, foot lamps on loose things) and the worthwhile ones but three are corrected. Torpedoes and the emergency diesel rebuilt after photographs since |
 | 4.2 | The hatch in the missile room that leads into black: a real place behind it, or plainly an equipment hatch | ✓ it is the ladder opening to the deck below, black while that room was still being fetched; now veiled in the light of the room, and the rooms ahead are fetched earlier |
 | 4.3 | E does what is looked at; clear prompts with several things near | ✓ `targets.js`: name, ring, and "or look at …" for what stands beside it; played in the browser |
 | 4.4 | Every hatch and ladder: real destination, safe on and off | ✓ all 7 ladders looked at from above and below; rooms still being fetched are veiled, which was the black hole |
@@ -152,7 +152,7 @@ These go before everything new; port and dry dock wait. Agreements between the t
 | 10.2 | Equipment, walls, cables and fittings around it are hurt as well, less and less with distance, not only at the hole | ● |
 | 10.3 | Water under pressure: turbulent jets, mist, splashing off equipment, running down what is near | ● |
 | 10.4 | Repairs that would hold: no timber through the missile tubes, and no opening left under the finished patch | ● |
-| 10.5 | The crew carries, grips, sets and fixes the repair gear with weight and effort | ◐ done; small faults of hands and heads are on the list for the final polish |
+| 10.5 | The crew carries, grips, sets and fixes the repair gear with weight and effort | ◐ done; parts lie within reach, heads stay out of bent metal and nobody stays stooped with empty hands. Left: a part may start a moment before the hand is on it |
 | 10.6 | Different damage by strength of the hit, place and weapon; not the same hole again and again | ● |
 | 10.7 | Crew movement is "much better"; go on with walking, ladders, arms and handling things | – |
 | 10.8 | Who sleeps wakes up in an emergency that threatens their compartment | – |
