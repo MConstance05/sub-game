@@ -2,7 +2,7 @@
 
 The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and commissioned the new submarine on 31 December 2026. It is built on the branch `feature/new-submarine`. **Today's submarine stays in the public game until the owner says otherwise**: everything here is loaded only in development builds, and only with the word `nextboat` in the address. The earlier grey prototype (`npm run walk`, `src/dev/walk`) is kept for comparison.
 
-**What comes next:** [submarine-requirements.md](submarine-requirements.md), everything the owner asked for on 2 January 2027 with its state, and [submarine-shared.md](submarine-shared.md), what all workstreams share and which files belong to whom. Read both before working on it.
+**What comes next:** [submarine-requirements.md](submarine-requirements.md), everything the owner asked for on 2 January 2027 with its state, and [submarine-shared.md](submarine-shared.md), what all workstreams share and which files belong to whom. Read both before working on it. Small leftovers for the last polish pass: [submarine-polish-backlog.md](submarine-polish-backlog.md).
 
 ## Try it
 
