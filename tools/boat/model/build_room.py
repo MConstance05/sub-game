@@ -49,10 +49,10 @@ def main(boat, out, name, rays):
     lamps = [q for l in m.lamps for q in lit(l)] + [dict(group='screen', p=s['p'], power=1.0) for s in m.screens if not s['id'].startswith('mirror.')]; lin = (C ** 2.2).mean(1)
     wn = np.concatenate([np.repeat(unit(np.cross(w[0][1] - w[0][0], w[0][3] - w[0][0]))[None], 4, 0) for w in W]); PP = np.concatenate([P, wp * .8 + np.repeat(wp.reshape(-1, 4, 3).mean(1), 4, 0) * .2 + wn * .002]); NN = np.concatenate([N, wn]) # lettering is lit for itself: the nearest point of what it is written on can be a hidden one
     shade = np.append(np.minimum(.8, lin * 1.15), np.zeros(len(wp))); 
-    # A lid that is opened (lid: by how much, radians) throws no shadow on what lies under it, and its inner side is lit as it looks when it stands open
+    # A lid that is opened (lid: by how much, radians) throws no shadow on what lies under it, and its inner side is lit as it looks when it stands open. most: how far what is lit so may look the other way; hub: the piece it goes round with
     lid = np.array([float(m.movers.get(n, {}).get('lid', 0)) for n in m.names]); body = lid[tag] == 0
     for t in np.nonzero(lid)[0]:
-        q = np.unique(F[tag == t]); o = m.movers[m.names[t]]; q = q[N[q] @ np.asarray(o['up']) < -.5]; c, k, v = np.asarray(o['pivot']), np.asarray(o['axis']), lid[t]; turn = lambda p: p * np.cos(v) + np.cross(k, p) * np.sin(v) + k * (p @ k)[:, None] * (1 - np.cos(v)); PP[q] = c + turn(PP[q] - c); NN[q] = turn(NN[q])
+        q = np.unique(F[tag == t]); o = m.movers[m.names[t]]; q = q[N[q] @ np.asarray(o['up']) < o.get('most', -.5)]; o = m.movers[o.get('hub', m.names[t])]; c, k, v = np.asarray(o['pivot']), np.asarray(o['axis']), lid[t]; turn = lambda p: p * np.cos(v) + np.cross(k, p) * np.sin(v) + k * (p @ k)[:, None] * (1 - np.cos(v)); PP[q] = c + turn(PP[q] - c); NN[q] = turn(NN[q])
     B = light.bake(PP, NN, shade, F[body], lamps, rays=rays)
     # Pieces that leave their place (loose: torpedoes) uncover what stood in the dark behind them: those of them are lit half as they lie together and half as if each lay alone
     loose = np.array([bool(m.movers.get(n, {}).get('loose')) for n in m.names]); aw = np.repeat([w[4] for w in W], 4); pt = np.zeros(len(P), int); pt[F.reshape(-1)] = np.repeat(tag, 3); on = np.append(loose[pt], loose[aw])

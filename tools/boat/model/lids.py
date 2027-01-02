@@ -41,7 +41,7 @@ def neck(m, r, y, down, steel=STEEL):
 # The lower hatch of a trunk. It opens down into the room and folds right back under the ceiling, so its hinge hangs outside the collar and below it. Like every pressure lid it lies against its seat from the
 # side it opens to: a ring with claws turns behind lugs on the collar and draws it up against the rubber. Local +z is the side it folds to, y the underside of the collar, r the clear radius.
 RIM, AXIS = .05, .20 # how far the lid reaches over the hole, and how far outside the hole its axis lies
-PAINT, YELLOW, BOLT = 0xc3c8bd, 0xb9a23a, 0x8b9497; LUGS = np.arange(10) * np.pi / 5; RODS = np.pi / 2 + np.pi / 5 + np.arange(5) * 2 * np.pi / 5; LOOSE = np.pi / 10 # lugs, rods, and how far the ring turns before the claws are free
+PAINT, YELLOW, BOLT, RING = 0xc3c8bd, 0xb9a23a, 0x8b9497, 0xa4aaa8; LUGS = np.arange(10) * np.pi / 5; RODS = np.pi / 2 + np.pi / 5 + np.arange(5) * 2 * np.pi / 5; LOOSE = np.pi / 10 # lugs, rods, and how far the ring turns before the claws are free
 def drop_seat(m, r, y):
     """What stays on the collar: the polished seat and the lugs"""
     m.turned([[r, y], [r + .064, y]], FACE, 'polished', 72); m.turned([[r + .0635, y + .0005], [r + .0675, y - .004], [r + .0735, y - .004], [r + .0775, y + .0005]], STEEL, 'steel', 72)
@@ -58,7 +58,7 @@ def drop_hinge(m, r, y, deep):
 def drop_under(m, r, y, deep):
     """The lid itself as it is seen from the room while it is shut"""
     Y = lambda h: y - .003 - h; R = r + RIM - .012
-    m.turned([[r * .30, Y(.103)], [r * .55, Y(.094)], [r * .80, Y(.074)], [r - .055, Y(.056)], [r - .035, Y(.046)], [r - .015, Y(.042)], [R - .006, Y(.042)], [R, Y(.036)], [R, Y(0)]], PAINT, 'paint', 72, sharp=40); m.turned([[0, Y(.105)], [r * .30, Y(.103)]], PAINT, 'paint', 40)
+    m.turned([[0, Y(.105)], [r * .30, Y(.103)], [r * .55, Y(.094)], [r * .80, Y(.074)], [r - .055, Y(.056)], [r - .035, Y(.046)], [r - .015, Y(.042)], [R - .006, Y(.042)], [R, Y(.036)], [R, Y(0)]], PAINT, 'paint', 72, sharp=40)
     for a in np.arange(20) * np.pi / 10 + .157: m.rod(.007, .007, BOLT, 'steel', 6, at=(np.cos(a) * (r - .018), Y(.045), np.sin(a) * (r - .018)))
     for s in (-1, 1): # the arms: from a pad on the lid out under the collar to the axis
         a, b, c = np.array([r - .15, Y(.100)]), np.array([r + .055, Y(.085)]), np.array([r + AXIS, y - deep])
@@ -73,18 +73,18 @@ def drop_dogs(m, r, y):
     Y = lambda h: y - .003 - h; R = r + RIM
     m.turned([[R - .012, Y(.047)], [R, Y(.045)], [R, Y(.004)], [R - .011, Y(.003)]], STEEL, 'steel', 72); m.turned([[R - .034, Y(.044)], [R - .032, Y(.047)], [R - .012, Y(.047)]], STEEL, 'steel', 72)
     for a in LUGS:
-        with m.push((0, 0, 0), ('y', np.pi / 2 - a)): m.box(.066, .024, .040, BRONZE, 'steel', r=.004, at=(0, Y(.026), R + .018))
+        with m.push((0, 0, 0), ('y', np.pi / 2 - a)): m.box(.066, .024, .040, STEEL, 'steel', r=.004, at=(0, Y(.026), R + .018))
     for a in RODS:
         with m.push((0, 0, 0), ('y', np.pi / 2 - a)):
-            m.pipe([[0, Y(.130), .05], [0, Y(.118), r * .5], [0, Y(.064), R - .024]], .010, FACE, 'polished', 10, step=1); m.box(.036, .024, .034, STEEL, 'steel', r=.004, at=(0, Y(.059), R - .024)); m.rod(.007, .030, FACE, 'steel', 8, at=(0, Y(.066), R - .024)); m.turned([[.016, -.014], [.016, .014]], BRONZE, 'steel', 12, at=(0, Y(.118), r * .5))
-    m.turned([[0, Y(.148)], [.056, Y(.148)], [.062, Y(.142)], [.066, Y(.108)], [.080, Y(.104)], [.083, Y(.094)]], 0x59636a, 'paint', 32); [m.rod(.007, .008, STEEL, 'steel', 6, at=(np.cos(a) * .046, Y(.151), np.sin(a) * .046)) for a in np.arange(6) * np.pi / 3]
+            m.pipe([[0, Y(.130), .05], [0, Y(.118), r * .5], [0, Y(.064), R - .024]], .010, FACE, 'polished', 10, step=1); m.box(.036, .024, .034, STEEL, 'steel', r=.004, at=(0, Y(.059), R - .024)); m.rod(.007, .030, FACE, 'steel', 8, at=(0, Y(.066), R - .024)); m.turned([[.010, -.014], [.016, -.014], [.016, .014], [.010, .014]], BRONZE, 'steel', 12, at=(0, Y(.118), r * .5))
+    m.turned([[0, Y(.148)], [.056, Y(.148)], [.062, Y(.142)], [.066, Y(.120)], [.080, Y(.116)], [.083, Y(.100)]], 0x59636a, 'paint', 32); [m.rod(.007, .008, STEEL, 'steel', 6, at=(np.cos(a) * .046, Y(.151), np.sin(a) * .046)) for a in np.arange(6) * np.pi / 3]
 def drop_wheel(m, r, y):
     Y = lambda h: y - .003 - h; W = .15; th = np.linspace(0, 2 * np.pi, 33)[:-1]; m.pipe([[np.cos(t) * W, Y(.185), np.sin(t) * W] for t in th], .0125, 0xa32418, 'paint', 10, closed=True, step=1)
     m.turned([[0, Y(.202)], [.026, Y(.202)], [.030, Y(.178)], [.015, Y(.172)], [.015, Y(.146)]], 0xa32418, 'paint', 18); m.rod(.009, .010, STEEL, 'steel', 6, at=(0, Y(.206), 0)); [m.pipe([[np.cos(a) * .02, Y(.185), np.sin(a) * .02], [np.cos(a) * W, Y(.185), np.sin(a) * W]], .009, 0xa32418, 'paint', 8, step=1, caps=False) for a in np.arange(5) * 2 * np.pi / 5]
 def drop_top(m, r, y, lift=0.0):
     """Its other side: seen from the trunk while it is shut, and from the room once it has folded back. Hollow, so that nothing hangs down then"""
     Y = lambda h: y - .003 - h + lift; R = r + RIM - .012
-    m.turned([[R, Y(0)], [r + .036, Y(0)]], FACE, 'polished', 72); m.turned([[r + .036, Y(.001)], [r + .032, Y(-.003)], [r + .018, Y(-.003)], [r + .014, Y(.001)]], 0x23272a, 'rubber', 72); m.turned([[r + .014, Y(0)], [r - .012, Y(0)]], FACE, 'polished', 72)
+    m.turned([[R, Y(0)], [r + .032, Y(0)]], RING, 'paint', 72); m.turned([[r + .032, Y(.001)], [r + .029, Y(-.003)], [r + .019, Y(-.003)], [r + .016, Y(.001)]], 0x565c5f, 'rubber', 72); m.turned([[r + .016, Y(0)], [r - .012, Y(0)]], RING, 'paint', 72) # bare steel would show the dark floor: machined, but dull
     m.turned([[r - .012, Y(0)], [r - .018, Y(.010)], [r - .045, Y(.024)], [r * .7, Y(.042)], [r * .4, Y(.052)], [0, Y(.054)]], PAINT, 'paint', 72, sharp=40)
     th = np.linspace(0, 2 * np.pi, 27)[:-1]; m.pipe([[np.cos(t) * .11, Y(.018), np.sin(t) * .11] for t in th], .010, 0xa32418, 'paint', 8, closed=True, step=1); m.turned([[.030, Y(.055)], [.026, Y(.012)], [.020, Y(.008)], [0, Y(.008)]], STEEL, 'steel', 18); [m.pipe([[np.cos(a) * .02, Y(.018), np.sin(a) * .02], [np.cos(a) * .11, Y(.018), np.sin(a) * .11]], .007, 0xa32418, 'paint', 7, step=1, caps=False) for a in np.arange(3) * 2 * np.pi / 3 + .5]
     m.pipe([[-.09, Y(.040), -r * .62], [-.09, Y(.008), -r * .62], [.09, Y(.008), -r * .62], [.09, Y(.040), -r * .62]], .009, YELLOW, 'paint', 8, bend=.018)
