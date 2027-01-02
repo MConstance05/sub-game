@@ -31,12 +31,15 @@ export const loadDeckCars = () => (coming ??= Promise.all([new GLTFLoader().setM
   const piece = {}; scene.traverse((o) => { if (o.isMesh) piece[o.name] = o.geometry; }); const plan = scene.userData.wheels ?? userData.wheels, wheels = JSON.parse(plan), shapes = {};
   const spot = ([, x, y, z, wide], g) => g.clone().applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), x < 0 ? FLIP : NONE, new THREE.Vector3(wide, 1, 1)));
   const add = (name, parts, on = []) => { // first what shows from afar, then the small things, so that the far shape is the beginning of the near one
-    const both = ['', '_fine'].map((s) => [...parts.map((n) => piece[n + s]), ...on.map((w) => piece[w[0] + s] && spot(w, piece[w[0] + s]))].filter(Boolean)), near = mergeGeometries(both.flat()), far = new THREE.BufferGeometry();
+    const both = ['', '_fine'].map((s) => [...parts.map((n) => piece[n + s]), ...on.map((w) => piece[w[0] + s] && spot(w, piece[w[0] + s]))].filter(Boolean)), near = slim(mergeGeometries(both.flat())), far = new THREE.BufferGeometry();
     for (const [n, a] of Object.entries(near.attributes)) far.setAttribute(n, a); far.setIndex(near.index); far.setDrawRange(0, both[0].reduce((n, g) => n + g.index.count, 0)); for (const g of [near, far]) { g.computeBoundingBox(); g.computeBoundingSphere(); } shapes[name] = { near, far };
   };
   for (const [name, parts] of Object.entries(MADE)) add(name, parts, wheels[parts[0]]); add('body', ['tug']); add('wheel', ['wheel_tug']); add('bar', ['towbar']); add('hook', ['hook']);
   return (cars = { shapes, wheels: wheels.tug, hook: JSON.parse(scene.userData.hook ?? userData.hook), pane: piece.crane_glass, pictures: [map, rough], skin: null });
 }));
+// Directions in 8 bits and places on the picture in 16: a third less memory, and nobody can see it
+const pressed = (a, T, most, n) => { const out = new T(a.count * n); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * n + k] = Math.round(clamp(a.getComponent(i, k), -1, 1) * most); return new THREE.BufferAttribute(out, n, true); };
+const slim = (g) => { const { normal, uv } = g.attributes; g.setAttribute('normal', pressed(normal, Int8Array, 127, 4)); g.setAttribute('uv', pressed(uv, Uint16Array, 65535, 2)); return g; };
 const NONE = new THREE.Quaternion(), FLIP = new THREE.Quaternion(0, 1, 0, 0), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), q1 = new THREE.Quaternion(), v1 = new THREE.Vector3();
 // Once, with the graphics card at hand if there is one: the picture is packed there
 export function paintDeckCars(renderer = null) {
