@@ -9,7 +9,7 @@ import { GROUND_GLSL, RELIEF_GLSL } from './groundshader.js';
 import { mapGround, createPatch, WIDE } from './ground.js';
 import { ROW } from './groundshader.js';
 import { createHomes } from './homes.js';
-import { wantLand } from './sunshade.js';
+import { wantLand } from './landshade.js';
 import { createPlants, woods } from './plants.js';
 import { BLOCK, PARTS, SIDE, PADS } from '../sim/isles.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';

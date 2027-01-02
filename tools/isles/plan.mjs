@@ -76,9 +76,10 @@ function village(isle, many, rnd, bay) {
   if (many >= 4) { const f = up('barn', 90, isle.ha > 30 ? 260 : 170); if (f) { for (let k = 0, n = 0; k < 40 && n < 3; k++) { const a = rnd() * TAU, r = 30 + rnd() * 34, x = f[0] + Math.cos(a) * r, z = f[1] + Math.sin(a) * r, w = 24 + R(rnd() * 16), d = 20 + R(rnd() * 12), q = Math.hypot(w, d) / 2; const [low, gap] = level(x, z, q); if (low < 3.5 || gap / (2 * q) > 0.26 || !free(x, z, q * 0.8) || roads.some((o) => { for (let i = 0; i < o.length; i += 2) if (Math.hypot(o[i] - x, o[i + 1] - z) < q * 0.9) return true; return false; })) continue; parts.push(['field', R(x), R(z), R(rnd() * 180), w, d]); busy.push([x, z, q * 0.8]); n++; } for (let k = 0; k < 20; k++) { const a = rnd() * TAU, x = f[0] + Math.cos(a) * 21, z = f[1] + Math.sin(a) * 21; if (fits('house', x, z)) { add('house', x, z, turn(x, z, ...f)); break; } } } }
   return { k: 'village', x: R(hub[0]), z: R(hub[1]), parts, roads, hub, busy };
 }
-function light(isle, rnd, home, alone) {
+const away = (x, z, r, others) => others.every((q) => q.parts.every((p) => Math.hypot(p[1] - x, p[2] - z) > r));
+function light(isle, rnd, home, alone, others = []) {
   const c = coast(isle).filter((q) => !home || Math.hypot(q.x - home.x, q.z - home.z) > 170); let best = null, most = -Infinity;
-  for (const q of c) for (const d of [16, 24, 34, 46]) { const x = q.x - q.sx * d, z = q.z - q.sz * d, [low, gap] = level(x, z, 9); if (low < 4 || gap > 6.5) continue; const s = q.sea * 60 + Math.min(low, 34) * 0.5 - gap * 2 - d * 0.1; if (s > most) { most = s; best = [x, z, q]; } }
+  for (const q of c) for (const d of [16, 24, 34, 46]) { const x = q.x - q.sx * d, z = q.z - q.sz * d, [low, gap] = level(x, z, 9); if (low < 4 || gap > 6.5 || !away(x, z, 60, others)) continue; const s = q.sea * 60 + Math.min(low, 34) * 0.5 - gap * 2 - d * 0.1; if (s > most) { most = s; best = [x, z, q]; } }
   if (!best) return null; const [x, z, q] = best, parts = [['light', R(x), R(z), deg(q.sx, q.sz), Math.floor(rnd() * 1000)]], roads = [], busy = [[x, z, 9]]; let house = null;
   for (let k = 0; k < 24 && !house; k++) { const a = rnd() * TAU, px = x + Math.cos(a) * 21, pz = z + Math.sin(a) * 21, [low, gap] = level(px, pz, 7); if (low > 3 && gap < 4.5) { house = [px, pz]; parts.push(['house', R(px), R(pz), turn(px, pz, x, z), 7]); busy.push([px, pz, 7]); } }
   for (let k = 0; k < 24; k++) { const a = rnd() * TAU, px = x + Math.cos(a) * 17, pz = z + Math.sin(a) * 17, [low, gap] = level(px, pz, 4); if (low > 3 && gap < 2.5 && (!house || Math.hypot(px - house[0], pz - house[1]) > 13)) { parts.push(['hut', R(px), R(pz), turn(px, pz, x, z), 3]); busy.push([px, pz, 4]); break; } }
@@ -87,8 +88,8 @@ function light(isle, rnd, home, alone) {
   else if (alone) { const land = coast(isle).filter((p) => reach(p) > 0 && slopeAt(p.x - p.sx * 14, p.z - p.sz * 14) < 0.3).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, 400); for (let k = 0; k < land.length; k += 7) { const way = lane(isle, [land[k].x - land[k].sx * 22, land[k].z - land[k].sz * 22], door, busy.map(([a, b, r]) => [a, b, r + 1.5])); if (way) { parts.push(landing(land[k])); roads.push([R(land[k].x - land[k].sx * 5), R(land[k].z - land[k].sz * 5), ...way]); break; } } }
   return { k: 'light', x: R(x), z: R(z), parts, roads, busy };
 }
-function mast(isle, rnd, home) {
-  const top = isle.at.map(([x, z]) => { const [low, gap] = level(x, z, 12); return [x, z, low - gap * 2.2]; }).filter(([x, z]) => !home || Math.hypot(x - home.x, z - home.z) > 110).sort((a, b) => b[2] - a[2]);
+function mast(isle, rnd, home, others = []) {
+  const top = isle.at.map(([x, z]) => { const [low, gap] = level(x, z, 12); return [x, z, low - gap * 2.2]; }).filter(([x, z]) => !home || Math.hypot(x - home.x, z - home.z) > 110).filter(([x, z]) => away(x, z, 45, others)).sort((a, b) => b[2] - a[2]);
   for (const [x, z] of top.slice(0, 60)) { const a = rnd() * TAU, hx = x + Math.cos(a) * 13, hz = z + Math.sin(a) * 13, parts = [['mast', x, z, R(rnd() * 120), Math.floor(rnd() * 1000)], ['hut', R(hx), R(hz), turn(hx, hz, x, z), 5]], way = home && lane(isle, home.hub, [x - 9, z - 9], home.busy.map(([p, q, r]) => [p, q, r + 2])); if (home && !way) continue; return { k: 'mast', x, z, parts, roads: way ? [way] : [], busy: [[x, z, 12]] }; } return null;
 }
 
@@ -105,7 +106,7 @@ for (const map of Object.keys(MAPS)) for (const layout of Object.keys(LAYOUTS)) 
     const many = bay || isle.ha > 40 ? 10 : isle.ha > 12 ? 7 : isle.ha > 5 ? 4 : 3; let home = null;
     if (bay || isle.ha > 10 || role !== 1) home = village(isle, many, rnd, bay) ?? (bay && village(isle, many, rnd));
     if (home) list.push(home); if (home && isle.ha > 45) { const second = (() => { const far = { ...isle, at: isle.at.filter(([x, z]) => Math.hypot(x - home.x, z - home.z) > 480) }; return far.at.length > 300 ? village(far, 5, rnd) : null; })(); if (second) { const way = lane(isle, home.hub, second.hub, [...home.busy, ...second.busy].map(([a, b, r]) => [a, b, r + 1.5])); if (way) second.roads.push(way); list.push(second); } }
-    if (isle.ha > 12 || role !== 2) { const l = light(isle, rnd, home, !home); if (l) list.push(l); } if (isle.ha > 40 || (isle.ha > 4 && role !== 1)) { const m = mast(isle, rnd, home); if (m) list.push(m); }
+    if (isle.ha > 12 || role !== 2) { const l = light(isle, rnd, home, !home, list); if (l) list.push(l); } if (isle.ha > 40 || (isle.ha > 4 && role !== 1)) { const m = mast(isle, rnd, home, list); if (m) list.push(m); }
   }
   saved[map + layout] = coves; for (const q of list) { delete q.hub; delete q.busy; } all[map + layout] = list; console.log(map, layout, list.map((q) => `${q.k} ${q.parts.length}/${q.roads.length}`).join(', '));
 }

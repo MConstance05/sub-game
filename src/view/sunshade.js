@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { shared, SUN } from './water.js';
 import { PIECES as COUNT } from './shipdamage.js';
+import { landWish } from './landshade.js';
 import { crewBook, crewShade, BEND_HEAD, BEND_BODY } from './crewbook.js';
 
 const BOX = [new THREE.Vector3(-46, -3, -172), new THREE.Vector3(46, 64, 172)], FAR = 2600, SIZE = { low: [2048, 512], medium: [4096, 1024], high: [4096, 1024] };
@@ -56,7 +57,7 @@ function draw(renderer, { o, torn }, guests) {
 let quality = 'high';
 // Once a frame, when everything stands where it will. `objects`: all that moves, of which those over the deck throw a shadow too
 export function settleShade(renderer, objects, under, q = 'high') {
-  const s = asked, l = onLand; asked = onLand = null; quality = q; shared.uShadeOn.value = 0; if (l && !under && (!s || l.near < s.far)) { last = null; landShade(renderer, l); return; } if (!s || under) { last = null; return; }
+  const s = asked, l = landWish.value; asked = landWish.value = null; quality = q; shared.uShadeOn.value = 0; if (l && !under && (!s || l.near < s.far)) { last = null; landShade(renderer, l); return; } if (!s || under) { last = null; return; }
   s.o.updateMatrixWorld(); age++;
   if (s.o !== last || age >= (s.far < 400 ? 1 : s.far < 1000 ? 2 : 6)) {
     age = 0; last = s.o; back.copy(s.o.matrixWorld).invert(); const guests = [];
@@ -65,10 +66,8 @@ export function settleShade(renderer, objects, under, q = 'high') {
   }
   shared.uShadeMap.value = target.depthTexture; shared.uShadeStep.value.set(1 / target.width, 1 / target.height); shared.uShade.value.multiplyMatrices(fit, back.copy(s.o.matrixWorld).invert()); shared.uShadeOn.value = Math.min(1, (FAR - s.far) / 500);
 }
-// Houses, trees and stones on the islands: those round the place in front of the camera. None of them moves, so the picture is made again only when the camera has gone a good way or the sun has
-// wantLand: near: how far the camera is from the closest of them, x, y, z: the middle of the place, list(): what throws a shadow there, state: anything that is another once other models are shown
-const WIDE = 190, sunWas = new THREE.Vector3(), fitLand = new THREE.Matrix4(); let onLand = null, landAt = '', land = null;
-export function wantLand(what) { onLand = what; }
+// Houses, trees and stones on the islands: those round the place in front of the camera. None of them moves, so the picture is made again only when the camera has gone a good way or the sun has (landshade.js)
+const WIDE = 190, sunWas = new THREE.Vector3(), fitLand = new THREE.Matrix4(); let landAt = '', land = null;
 function landShade(renderer, { near, x, y, z, list, state }) {
   if (near > 700) return; const n = quality === 'low' ? 1024 : 2048, key = `${x}|${z}|${state}|${n}`;
   if (land?.width !== n) { land?.depthTexture.dispose(); land?.dispose(); landAt = ''; const d = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; land = new THREE.WebGLRenderTarget(n, n, { depthTexture: d, generateMipmaps: false, format: THREE.RedFormat }); }

@@ -1,6 +1,6 @@
 // The islands. landform.js and terrain.js say where land lies and how high it is, on a net of places 20 m apart. That is too coarse for a shore, so here
 // everything that is land or near it is worked out again on a net of 5 m: smooth hills, beaches that run out gently, cliffs with a foot of rock, coves and
-// headlands. The rules use the same heights that are drawn. The sea is nowhere made shallower than it was, so every way through stays open.
+// headlands. The rules use the same heights that are drawn. Deep water next to a steep shore can lose some depth under the smoother slope; the channels between islands stay open (test/isles.test.js).
 // Only sums over fixed numbers, so every player's computer makes the same islands.
 import { clamp } from './constants.js';
 import { noise2 } from './noise.js';
@@ -83,7 +83,7 @@ export function shapeIsles(h, n, size, half, land, homes = [], works = [], coves
       y = mix(sand, rock, k); if (open > 0) y = mix(y, Math.min(sand, least(y, 5.5 + rise, 8)), open);
     } else {
       const a = -d, slope = mix(0.06 * a + 0.0012 * a * a, 8.5 * ease(0, 15, a) + 0.42 * a, k); y = -slope + Math.min(0, least(s + slope, 0, 5)) * ease(0, 26, a);
-      y = Math.min(y, mix(y, s, ease(70, 170, a))); // never shallower than it was
+      y = Math.min(y, mix(y, s, ease(70, 170, a))); // away from the shore never shallower than it was
     }
     return mix(y, was, ease(140, 200, -D0));
   };
@@ -109,6 +109,7 @@ export function shapeIsles(h, n, size, half, land, homes = [], works = [], coves
 export const PADS = { house: [7, 7], long: [10, 8], barn: [9, 8], shed: [4, 5], boathouse: [6, 5], chapel: [10, 8], light: [9, 9], mast: [12, 10], hut: [5, 5], tank: [5, 5] };
 export const ROAD = 1.7; // metres: half the width of a lane
 // Lanes are smoothed along their length and cut level across, buildings stand on level ground. works: [{ x, z, reach, at(x, z, h) }], for whoever has to change the ground altogether
+const SMALL = new Set(['hut', 'shed', 'tank']);
 function build(h, n, size, half, { index, tiles, m }, homes, works) {
   const jobs = [], step = size / PARTS, top = (x, z) => { const a = clamp((x + half) / size, 0, n - 1.001), b = clamp((z + half) / size, 0, n - 1.001), t = index[Math.floor(b / BLOCK) * m + Math.floor(a / BLOCK)]; if (t < 0) return h[Math.round(b) * n + Math.round(a)];
     const X = (a % BLOCK) * PARTS, Z = (b % BLOCK) * PARTS, i = Math.floor(X), j = Math.floor(Z), u = X - i, v = Z - j, k = t * SIDE * SIDE + j * SIDE + i; return (tiles[k] * (1 - u) + tiles[k + 1] * u) * (1 - v) + (tiles[k + SIDE] * (1 - u) + tiles[k + SIDE + 1] * u) * v; };
@@ -119,7 +120,17 @@ function build(h, n, size, half, { index, tiles, m }, homes, works) {
       const x0 = Math.min(...p.map((q) => q[0])), x1 = Math.max(...p.map((q) => q[0])), z0 = Math.min(...p.map((q) => q[1])), z1 = Math.max(...p.map((q) => q[1]));
       jobs.push({ x0: x0 - 12, x1: x1 + 12, z0: z0 - 12, z1: z1 + 12, at: (x, z, was) => { let best = 144, w = was; for (let i = 0; i < p.length - 1; i++) { const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1], t = clamp(((x - p[i][0]) * dx + (z - p[i][1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), ex = x - p[i][0] - dx * t, ez = z - p[i][1] - dz * t, d = ex * ex + ez * ez; if (d < best) { best = d; w = y[i] + (y[i + 1] - y[i]) * t; } } return best >= 144 ? was : mix(w, was, ease(3.2, 11, Math.sqrt(best))); } });
     }
-    for (const [kind, x, z] of home.parts) { const P = PADS[kind]; if (!P) continue; const y = top(x, z), R = P[0] + P[1]; jobs.push({ x0: x - R, x1: x + R, z0: z - R, z1: z + R, at: (a, b, was) => mix(y, was, ease(P[0], R, Math.hypot(a - x, b - z))) }); }
+  }
+  for (const home of homes) { // after all lanes, also those that lead past from another place
+    // Level ground for each building. Between two of them it goes from the one level to the other, and under each it keeps its own
+    const pads = []; for (const [kind, x, z] of home.parts) {
+      const P = PADS[kind]; if (!P) continue; const main = SMALL.has(kind) && home.parts.find((o) => PADS[o[0]] && !SMALL.has(o[0]) && Math.hypot(o[1] - x, o[2] - z) < PADS[o[0]][0] + P[0] + 7); // a hut beside a mast shares its level
+      pads.push({ x, z, y: main ? top(main[1], main[2]) : top(x, z), flat: P[0] + 2, R: P[0] + P[1] + 2 }); // 2 m more, because the net has a place only every 5 m
+    }
+    if (pads.length) jobs.push({
+      x0: Math.min(...pads.map((p) => p.x - p.R)), x1: Math.max(...pads.map((p) => p.x + p.R)), z0: Math.min(...pads.map((p) => p.z - p.R)), z1: Math.max(...pads.map((p) => p.z + p.R)),
+      at: (x, z, was) => { let most = 0, sum = 0, y = 0; for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d >= p.R) continue; const w = 1 - ease(p.flat, p.R, d), k = w / (1.0001 - w); most = Math.max(most, w); sum += k; y += k * p.y; } return sum > 0 ? mix(was, y / sum, most) : was; },
+    });
   }
   for (const w of works) jobs.push({ x0: w.x - w.reach, x1: w.x + w.reach, z0: w.z - w.reach, z1: w.z + w.reach, at: w.at });
   for (const q of jobs) {
