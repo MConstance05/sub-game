@@ -6,7 +6,7 @@ import { LAYOUTS } from './layouts.js';
 import { fbm, ridged } from './noise.js';
 import { shapeLand, settle } from './landform.js';
 import { homesOf, COVES } from './homes.js';
-import { shapeIsles, BLOCK, PARTS, SIDE } from './isles.js';
+import { shapeIsles, workGround, BLOCK, PARTS, SIDE } from './isles.js';
 
 function polylineDistance(line, x, z) {
   let best = Infinity;
@@ -48,7 +48,8 @@ function rawHeight(x, z, { islands, seamounts, canyons, shift: [sx, sz] }) {
   return clamp(h, -440, 260);
 }
 
-// Large works that change the ground of an island: (map, layout) => [{ x, z, reach, at(x, z, h) }], metres. Nobody has any in the game as it is. Set it before the first use() of a map
+// Large works that change the ground of an island: (map, layout) => [{ x, z, reach, at(x, z, h), sand(x, z, s), covers(x, z) }], metres; covers: where no village can stay. Nobody has any in the game as it is. Set it before the first use() of a map.
+// They are done last, on a finished floor, because floors that were worked out in the background (floors.js) know nothing of them
 let works = null;
 export const setWorks = (f) => { works = f; };
 
@@ -80,15 +81,16 @@ export function buildTerrain(map = USUAL) {
     has: (key, layout) => made.has(key + layout), keep(key, layout, floor) { made.set(key + layout, floor); if (made.size > MOST) made.delete(made.keys().next().value); },
     // Returns whether the ground is new
     use(name, kind = 'classic') {
-      const built = works?.(cleanMap(name), Object.hasOwn(LAYOUTS, kind) ? kind : 'classic') ?? [], homes = homesOf(cleanMap(name), Object.hasOwn(LAYOUTS, kind) ? kind : 'classic', built);
+      const built = works?.(cleanMap(name), Object.hasOwn(LAYOUTS, kind) ? kind : 'classic') ?? [];
       const key = cleanMap(name), layout = Object.hasOwn(LAYOUTS, kind) ? kind : 'classic', land = LAYOUTS[layout].land[key], { world } = MAPS[key]; Object.assign(WORLD, world);
       if (key === terrain.map && layout === terrain.layout) return false;
       n = world.cells + 1; half = world.half; size = (half * 2) / world.cells; last = world.cells - 0.001; let floor = made.get(key + layout); if (floor) made.delete(key + layout);
       else {
         if (land.trenches) data = shapeLand(land, n, size, half);
         else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
-        settle(data, n); floor = { data, fine: null, homes }; floor.fine = shapeIsles(data, n, size, half, land, homes, built, COVES[key + layout]);
+        const homes = homesOf(key, layout); settle(data, n); floor = { data, fine: null, homes }; floor.fine = shapeIsles(data, n, size, half, land, homes, COVES[key + layout]);
       }
+      if (built.length && !floor.built) { floor.built = true; workGround(floor.data, n, size, half, floor.fine, built); floor.homes = homesOf(key, layout, built); }
       terrain.keep(key, layout, floor); ({ data } = floor); ({ index, tiles, m: across } = floor.fine);
       Object.assign(terrain, { map: key, layout, data, fine: floor.fine, floor, homes: floor.homes, n, size }); return true;
     },

@@ -7,6 +7,8 @@ import { BLOCK, PARTS, SIDE, PADS, ROAD, natureAt } from '../sim/isles.js';
 import { shared } from './water.js';
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, seeded = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+// Where large works stand (terrain.js, setWorks) nothing grows: keepClear((x, z) => true there). Set it before the first map
+let taken = () => false; export const keepClear = (f) => { taken = f; };
 // How thick the woods are at a place, 0 to 1. Some islands have many, others hardly any (the ground under them is darker: seabed.js)
 export const woods = (x, z, y, slope, more = 0) => (y < 3.5 || y > 105 || slope > 1.05 ? 0 : smooth(-0.10, 0.34, noise2(x / 120, z / 120, 3) + noise2(x / 37, z / 37, 8) * 0.45 + noise2(x / 720, z / 720, 71) * 0.35 + more) * smooth(3.5, 7, y) * smooth(105, 50, y) * smooth(1.05, 0.75, slope));
 
@@ -17,7 +19,7 @@ function kept(homes) {
     for (const [kind, x, z, deg, v, w] of h.parts) { const fx = Math.sin((deg * Math.PI) / 180), fz = -Math.cos((deg * Math.PI) / 180); if (kind === 'field') for (let b = -w / 2; b <= w / 2; b += 5) for (let a = -v / 2; a <= v / 2; a += 5) add(x - fz * a + fx * b, z + fx * a + fz * b, 5); else if (kind === 'jetty') for (let d = -8; d < v; d += 5) add(x + fx * d, z + fz * d, 7); else { add(x, z, PADS[kind][0] + 1.5); add(x + fx * 9, z + fz * 9, 5); } }
     for (const r of h.roads) for (let i = 0; i + 3 < r.length; i += 2) { const n = Math.ceil(Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]) / 3); for (let k = 0; k <= n; k++) add(r[i] + ((r[i + 2] - r[i]) * k) / n, r[i + 1] + ((r[i + 3] - r[i + 1]) * k) / n, ROAD + 1); }
   }
-  return (x, z, r) => (map.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) ?? []).some(([a, b, q]) => Math.hypot(a - x, b - z) < q + r);
+  return (x, z, r) => taken(x, z) || (map.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) ?? []).some(([a, b, q]) => Math.hypot(a - x, b - z) < q + r);
 }
 // Every place on the fine ground, 5 m apart: f(x, z, height, slope, how much the ground rises within 15 m)
 function walk(terrain, f) {

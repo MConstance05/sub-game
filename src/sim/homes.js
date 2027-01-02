@@ -146,4 +146,8 @@ export const HOMES = {
 // end of the list
 
 // Those on the ground there is now. Whoever builds something large there instead (terrain.js, setWorks) has the place to itself
-export const homesOf = (map, layout, works = []) => (HOMES[map + layout] ?? []).filter((q) => !works.some((w) => Math.hypot(w.x - q.x, w.z - q.z) < w.reach));
+// What large works leave of it: no place of which a building would stand in them, and lanes only as far as their edge
+export function homesOf(map, layout, works = []) {
+  const all = HOMES[map + layout] ?? [], taken = (x, z) => works.some((w) => w.covers(x, z)); if (!works.length) return all;
+  return all.filter((q) => !q.parts.some((p) => taken(p[1], p[2]))).map((q) => ({ ...q, roads: q.roads.flatMap((r) => { const runs = [[]]; for (let i = 0; i + 1 < r.length; i += 2) if (taken(r[i], r[i + 1])) runs.push([]); else runs.at(-1).push(r[i], r[i + 1]); return runs.filter((l) => l.length > 3); }) }));
+}
