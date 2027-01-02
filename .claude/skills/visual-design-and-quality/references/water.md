@@ -2,7 +2,7 @@
 
 ## Surface
 - **The sea itself moves.** Waves, humps, hollows and blast waves are shapes of the surface, not things laid on it. Foam must follow the same height: `waveHeight` in `water.js`, with `lowWave` and its kin in `risingsea.js` for hollows that shaders make. Foam that stays at the old level shows as a flat sheet with a hard edge and a gap under it.
-- **Where hull meets sea there is never a line.** Lapping, a wet band that dries, thin broken foam, even when lying still; less when still, more when moving (`lapping.js`, `lapshader.js`).
+- **Where hull meets sea there is never a line.** Lapping, a wet band that dries, thin broken foam, even when lying still; less when still, more when moving (`lapping.js`, `lapshader.js`). Every sheet of foam is pulled a little nearer to the eye than the sea, so each one (lapping, bow wave, wake) has to thin out raggedly before the steel, or it ends on it in a straight pale line; look steeply down from the deck, where it shows most. To find the guilty layer, hide them one at a time and compare the colour of that strip.
 - **Wakes** open out with distance, in bands with ragged edges, break into threads and fade; propeller water in the middle, small waves in a V outside. Never a rectangle or a strip that ends. They stay where they were made when the ship turns or stops, and grow with speed.
 - **Bow wave**: clear water rises at the stem, whitens over the lip, breaks away from the hull and tears.
 - **Water running off** a hull goes down the real slope, in thin uneven trickles that mostly show by their gloss. No long white streaks, no visible card edges; sheets seen edge-on fade out.
