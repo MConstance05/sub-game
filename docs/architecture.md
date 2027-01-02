@@ -21,7 +21,7 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | `src/net` | Connections and messages | `session.js`, `host-worker.js`. Checks of what arrives: `check.js`. Large messages: `pieces.js`. Only what changed: `slim.js` |
 | `src/view` | Everything drawn in 3D | `stage.js` holds all of it. Shaders are built before play in `warm.js` |
 | `src/ui` | Instruments, menus, guide, sound, stored settings | `hud.js`, `lobby.js`, `guide.js`, `remember.js` |
-| `src/dev` | Model viewer and panel for developers. Never in the public build | `inspect.js` |
+| `src/dev` | Model viewer and panel for developers. Never in the public build | `inspect.js`. Grey model of a proposed submarine and a walk through it: `boats/`, `walk/`, `docs/submarine-prototype.md` |
 | `test`, `test/browser` | Tests in Node, and the built game in a browser | `test/helpers.js` |
 | `tools/perf`, `tools/assess` | Measuring speed and cost | `tools/perf/README.md` |
 

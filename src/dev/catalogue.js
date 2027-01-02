@@ -30,6 +30,7 @@ import * as ports from '../sim/ports.js';
 import * as plan from '../sim/carrierplan.js';
 import * as aim from '../sim/jetaim.js';
 import { WARSHIP } from '../sim/constants.js';
+import { blockout, figures } from './boats/blockout.js';
 
 export const CATS = [['submarines', 'Submarines'], ['ships', 'Ships'], ['aircraft', 'Aircraft'], ['weapons', 'Missiles, torpedoes and bombs'], ['defences', 'Guns and defences'], ['equipment', 'Equipment and deployables'], ['people', 'People'], ['sealife', 'Sea life'], ['world', 'Sea, land and sky'], ['other', 'Not sorted yet']];
 const SHOWN = showcase.SHOWN ?? globalThis.__shown ?? {}, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2;
@@ -83,7 +84,7 @@ const NAMED = {
 
 // ---- the ones the guide does not have --------------------------------------------------------------
 const still = (make, tick, more) => (ctx) => { const o = make(ctx); return o && { o, reach: more?.reach, middle: more?.middle, tick: tick ? (dt, t, opt, far) => tick(o, dt, t, opt, far, ctx) : null }; };
-const MADE = [];
+const MADE = [blockout, figures]; // the grey hull of the next submarine, from its description
 const add = (id, name, cat, kind, make, more = {}) => MADE.push({ id, name, cat, kind, states: [['']], opts: [], make, ...more });
 const from = (lib, name) => (typeof lib[name] === 'function' ? lib[name] : null);
 const made = (id, name, cat, kind, lib, fn, args = [], tick = null, more = {}) => { if (from(lib, fn)) add(id, name, cat, kind, still(() => lib[fn](...args), tick, more), more); };
