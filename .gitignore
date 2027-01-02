@@ -7,3 +7,5 @@ dist
 # Results downloaded from a run on GitHub
 /performance/
 /github-pages/
+__pycache__/
+*.whl

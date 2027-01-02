@@ -4,6 +4,7 @@ import { WORLD } from '../sim/constants.js';
 import { noise2 } from '../sim/noise.js';
 import { shared, MURK } from './water.js';
 import { NEAR_GLSL, CARRIED_GLSL, SHADE_GLSL } from './nearshader.js';
+import { built } from './docked.js';
 import { SEA_SUN_GLSL } from './sealightshader.js';
 import { GROUND_GLSL, RELIEF_GLSL } from './groundshader.js';
 import { mapGround, createPatch, WIDE } from './ground.js';
@@ -19,7 +20,7 @@ const LIT_NEAR = '\nif (uNear > 0 && uUnder < 0.5) reflectedLight.directDiffuse 
 // Close to an explosion its light is hundreds of times that of the sun, and all became flat white: it stops at a few times the sun
 const BLAST = 'getPointLightInfo( pointLight, geometryPosition, directLight );', FEW = '\n\t\tdirectLight.color /= 1.0 + max( directLight.color.r, directLight.color.g ) / 14.0;';
 // The light of the sun, held back where something stands in its way, and under water bent, coloured and gathered by the waves (sealight.js)
-const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(BLAST, BLAST + FEW).replace(SUNLIT, SUNLIT + '\n\t\tseaSun( directLight, vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
+const SUNLIT = 'getDirectionalLightInfo( directionalLight, directLight );', SHADED = THREE.ShaderChunk.lights_fragment_begin.replace(/(pointLight = pointLights[\s\S]*?)RE_Direct\(/, '$1if ( directLight.visible ) RE_Direct(').replace(BLAST, BLAST + FEW).replace(SUNLIT, SUNLIT + '\n\t\tseaSun( directLight, vSeaPos, transformDirectionByInverseViewMatrix( normal, viewMatrix ) );');
 
 // Tints anything below the waterline when it is seen from above, as if through water
 const HAZE = /* glsl */ `  #include <fog_fragment>
@@ -140,7 +141,7 @@ const LAND = /* glsl */ `
           float heath = smoothstep(0.50, 0.60, n1 * 0.25 + m2 * 0.35 + n3 * 0.4 + dryness * 0.08 - 0.03 + 0.10 * smoothstep(40.0, 110.0, wp.y)) * smoothstep(12.0, 34.0, wp.y); turf = mix(turf, mix(vec3(0.085, 0.070, 0.045), vec3(0.190, 0.135, 0.110), n5 * 0.6 + tuft * 0.4), heath * 0.8);
           turf = mix(turf, vec3(0.055, 0.060, 0.028) * (0.7 + 0.6 * n5), wood * 0.75); turf *= mix(0.72, 1.12, tuft);
           vec3 soil = mix(vec3(0.20, 0.165, 0.115), vec3(0.36, 0.31, 0.225), n5 * 0.6 + s1.r * 0.4); turf = mix(turf, soil, smoothstep(0.35, 0.75, trod * 0.9 + (n5 - 0.5) * 0.9 + (n3 - 0.5) * 0.4) * 0.75);
-          float scree = smoothstep(0.30, 0.62, vShore.y + (n3 - 0.5) * 0.7 + (n5 - 0.5) * 0.5 + (s2.r - 0.5) * 0.3); vec3 chips = mix(vec3(0.145, 0.130, 0.120), vec3(0.370, 0.335, 0.300), fract(s2.g * 9.1) * 0.6 + fract(s1.g * 7.3) * 0.4) * mix(0.6, 1.12, min(s2.r, s1.r) + 0.25);
+          float scree = smoothstep(0.30, 0.62, vShore.y + (n3 - 0.5) * 0.7 + (n5 - 0.5) * 0.5 + (s2.r - 0.5) * 0.3) * smoothstep(0.02, 0.16, vShore.y); vec3 chips = mix(vec3(0.145, 0.130, 0.120), vec3(0.370, 0.335, 0.300), fract(s2.g * 9.1) * 0.6 + fract(s1.g * 7.3) * 0.4) * mix(0.6, 1.12, min(s2.r, s1.r) + 0.25);
           // Rock. Ledges lie almost level through the whole island
           float beds = wp.y * 0.55 + (n2 - 0.5) * 7.0 + (wp.x + wp.z) * 0.035, ledge = mix(1.0, smoothstep(0.0, 0.22, fract(beds)) * smoothstep(1.0, 0.72, fract(beds)), smoothstep(0.38, 0.62, n3 * 0.5 + m2 * 0.5) * 0.85), layer = fract(sin(floor(beds) * 12.9898) * 43758.5453);
           vec3 stone = mix(vec3(0.135, 0.128, 0.118), vec3(0.405, 0.375, 0.325), clamp(r2.r * 0.75 + r1.r * 0.65 - 0.22 + (layer - 0.5) * 0.22 + (n4 - 0.5) * 0.3, 0.0, 1.0)); stone = mix(stone, stone * vec3(1.18, 0.92, 0.72), smoothstep(0.48, 0.70, m2) * 0.55);
@@ -151,7 +152,7 @@ const LAND = /* glsl */ `
           stone *= mix(1.0, 0.70 + 0.62 * texture2D(uNoise, vec2(along / 26.0, wp.y / 210.0)).r, face_); rockG += mix(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), side) * (pf - 0.5) * 1.1 * sharp;
           stone = mix(stone, mix(vec3(0.30, 0.285, 0.10), vec3(0.42, 0.42, 0.36), n5), smoothstep(0.60, 0.74, m5 * 0.5 + r1.r * 0.35 + n3 * 0.2) * smoothstep(3.0, 7.0, wp.y) * 0.45); // lichen
           float splash = wp.y + (n3 - 0.5) * 2.2; stone = mix(stone, stone * 0.5 + vec3(0.20, 0.135, 0.025), smoothstep(0.50, 0.66, n5 * 0.6 + r1.r * 0.4) * smoothstep(1.9, 2.7, splash) * smoothstep(5.6, 3.4, splash) * 0.55); stone *= mix(vec3(0.34, 0.35, 0.34), vec3(1.0), smoothstep(0.7, 2.6, splash)); stone = mix(stone, mix(vec3(0.035, 0.040, 0.018), vec3(0.085, 0.085, 0.030), m5), 0.8 * smoothstep(1.3, 0.1, splash)); // dark where spray reaches, and weed at the water
-          float beach = smoothstep(0.35, 0.65, vShore.x + (n3 - 0.5) * 0.5 + (n5 - 0.5) * 0.3), steepL = wn.y + rag * 0.42 + (rh - 0.52) * 0.14 - vShore.z * (0.10 + 0.55 * smoothstep(0.36, 0.56, n2 * 0.45 + n3 * 0.35 + n5 * 0.2)), rocky = smoothstep(0.775, 0.70, steepL), edge_ = wp.y + (n2 - 0.5) * 1.4 + (n3 - 0.5) * 1.4 + (n5 - 0.5) * 0.9 + (r1.r - 0.5) * 1.0, low = mix(smoothstep(1.9, 2.5, edge_), smoothstep(2.5, 3.5, edge_), beach);
+          float beach = smoothstep(0.35, 0.65, vShore.x + (n3 - 0.5) * 0.5 + (n5 - 0.5) * 0.3), steepL = wn.y + rag * 0.42 + (rh - 0.52) * 0.14 - vShore.z * (0.10 + 0.55 * smoothstep(0.36, 0.56, n2 * 0.45 + n3 * 0.35 + n5 * 0.2)), rocky = smoothstep(0.775, 0.70, steepL), even = smoothstep(2.5, 3.2, wp.y) * smoothstep(0.975, 0.995, wn.y), edge_ = wp.y + ((n2 - 0.5) * 1.4 + (n3 - 0.5) * 1.4 + (n5 - 0.5) * 0.9 + (r1.r - 0.5) * 1.0) * (1.0 - 0.8 * even) + 0.5 * even, low = mix(smoothstep(1.9, 2.5, edge_), smoothstep(2.5, 3.5, edge_), beach);
           rocky = max(rocky, smoothstep(0.66, 0.74, m2 * 0.5 + n1 * 0.2 + rh * 0.4) * smoothstep(6.0, 14.0, wp.y) * 0.9); // and bare places in the turf
           // Off the beaches the sea has laid the rock bare, with shingle thrown up in its hollows and turf down to the edge
           float shelf = (1.0 - beach) * (1.0 - low); rocky = max(rocky, shelf * (1.0 - 0.9 * smoothstep(0.52, 0.66, n3 * 0.45 + n2 * 0.25 + (1.0 - rh) * 0.35) * smoothstep(0.90, 0.97, wn.y) * smoothstep(0.5, 1.1, wp.y)));
@@ -235,6 +236,8 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
       // From far off all nine are drawn as one. Closer by, those without land are still one
       const all = joined([...fine.map((o) => o.geometry), ...plain], mat), rest = plain.length ? joined(plain, mat) : null; all.userData.all = true; ground.add(all, ...fine); if (rest) ground.add(rest); sets.push({ all, fine, rest });
     }
+    // The ground comes after everything else that is solid. By itself it would be first, because three.js goes by the age of the materials before it goes by distance: then all of it was worked out, and hulls, ships and houses painted over it
+    for (const o of ground.children) o.renderOrder = 1;
     group.userData.far(null);
   };
   // How finely each of them is drawn: as coarsely as nobody can see. Where two meet, the finer one leaves out places along that edge, so there is never a gap
@@ -349,11 +352,11 @@ function scatterRocks(terrain, mat) {
   group.userData.list = list;
   group.userData.fill = () => {
   const rnd = seeded(4242), more = seeded(977), all = large.map(() => []), bits = little.map(() => []), wide = WORLD.half * 2 - 1600, count = Math.round(2600 * (wide / 5600) ** 2); list.length = 0; // as close together on every map
-  const small = (x, z, s) => { const y = terrain.heightAt(x, z); if (y > -12) return; q.setFromEuler(e.set(more() * 6, more() * 6, more() * 6)); bits[Math.floor(more() * bits.length)].push([new THREE.Matrix4().compose(new THREE.Vector3(x, y + s * 0.12, z), q, new THREE.Vector3(s * (0.8 + more() * 0.5), s * (0.6 + more() * 0.5), s)), new THREE.Color().setScalar(0.6 + more() * 0.7)]); };
+  const small = (x, z, s) => { const y = terrain.heightAt(x, z); if (y > -12 || built(x, z)) return; q.setFromEuler(e.set(more() * 6, more() * 6, more() * 6)); bits[Math.floor(more() * bits.length)].push([new THREE.Matrix4().compose(new THREE.Vector3(x, y + s * 0.12, z), q, new THREE.Vector3(s * (0.8 + more() * 0.5), s * (0.6 + more() * 0.5), s)), new THREE.Color().setScalar(0.6 + more() * 0.7)]); };
   for (let i = 0; i < count; i++) {
     const x = (rnd() - 0.5) * wide, z = (rnd() - 0.5) * wide, s = 1.5 + rnd() ** 5 * 15;
     const y = terrain.heightAt(x, z);
-    if (y > -12) continue;
+    if (y > -12 || built(x, z)) continue;
     q.setFromEuler(e.set(rnd() * 6, rnd() * 6, rnd() * 6));
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s * (0.6 + rnd() * 0.5), s));
     if (s > 2.5) list.push([x, y, z, s]);

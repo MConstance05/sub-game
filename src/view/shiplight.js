@@ -24,6 +24,7 @@ const outward = ([x, , z]) => { const gaps = [x - I.x[0], I.x[1] - x, z - I.z[0]
 const flood = (o, n) => { const a = hash(n), b = hash(n * 3.3) - 0.5, out = 0.55 + 1.1 * a; return { reach: 46, k: 1.1 + 0.5 * a, aim: unit([o[0] * out + o[2] * b * 1.5, -0.75, o[2] * out + o[0] * b * 1.5]), tight: 4, soft: 3 }; }; // each points at a place of its own
 const unit = (v) => { const l = Math.hypot(...v); return v.map((a) => a / l); };
 
+// `blind(x, y, z)`: whether something stands between it and a place, for whoever isn't a carrier.
 // Each: at, c (its colour), reach in metres, k (how strong), aim (left out: it shines all round), tight (how narrow), inside (in the hangar), isle (on the island, which cannot stand in its own light)
 export function sourcesOf({ lamps, glass }, points) {
   const list = [];
@@ -55,7 +56,7 @@ function pour(sum, s, sign, a = 0, b = NZ) {
   const { at, reach: r, aim, k, c, tight = 1, soft = 9 } = s, [lo, hi] = roomOf(s);
   for (let n = Math.max(a, lo[2]); n <= Math.min(b - 1, hi[2]); n++) for (let j = lo[1]; j <= hi[1]; j++) for (let i = lo[0]; i <= hi[0]; i++) {
     const x = ROOM.x + (i + 0.5) * ROOM.cell, y = ROOM.y + (j + 0.5) * ROOM.cell, z = ROOM.z + (n + 0.5) * ROOM.cell, dx = at[0] - x, dy = at[1] - y, dz = at[2] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > r * r) continue;
-    const d = Math.sqrt(d2) + 0.01, face = aim ? -(dx * aim[0] + dy * aim[1] + dz * aim[2]) / d : 1; if (face <= 0) continue; if (hidden(s, x, y, z)) continue;
+    const d = Math.sqrt(d2) + 0.01, face = aim ? -(dx * aim[0] + dy * aim[1] + dz * aim[2]) / d : 1; if (face <= 0) continue; if (s.blind ? s.blind(x, y, z) : hidden(s, x, y, z)) continue;
     const q = d2 / (r * r), w = (sign * k * (1 - q) ** 2 * (aim ? face ** tight : 1)) / (1 + soft * q), o = (n * NY * NX + j * NX + i) * 7, lum = w * (c[0] + c[1] + c[2]); sum[o] += w * c[0]; sum[o + 1] += w * c[1]; sum[o + 2] += w * c[2]; sum[o + 3] += (lum * dx) / d; sum[o + 4] += (lum * dy) / d; sum[o + 5] += (lum * dz) / d; sum[o + 6] += lum;
   }
 }
@@ -137,6 +138,8 @@ export function shipLights(base, points) {
     dispose() { own?.tex?.dispose(); own = null; },
   };
 }
+// Something else that has such a picture of its lamps, in the same room (a harbour): for this frame. o: where it stands, zones: how well its four parts burn
+export function lendLight(o, tex, zones, far) { if (dark() > 0.02 && far < 3000) aboard.push({ o, tex, zones, far }); }
 // Once a frame, when every ship has been drawn: the nearest are the ones whose lamps light what is on them
 export function settleCarried() {
   const u = shared, night = dark(), lift = night / Math.max(0.25, shared.uDusk.value.g); aboard.sort((a, b) => a.far - b.far); const n = Math.min(CARRIED, aboard.length); u.uCarried.value = n;

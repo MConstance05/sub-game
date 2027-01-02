@@ -3,6 +3,7 @@
 //
 // By hand there is a panel. A program uses window.inspect, which is what look.mjs in the visual-design-and-quality skill does:
 //   await inspect.ready; inspect.apply({ model: 'destroyer', view: 'stern' }); inspect.capture({ width: 1600, height: 900 })
+import { loadOuter } from './aboard/outer.js';
 import './inspect.css';
 import { createRig } from './rig.js';
 import { createPanel } from './panel.js';
@@ -17,6 +18,7 @@ let tell; export const ready = new Promise((ok) => { tell = ok; });
 export async function start(game) {
   game.pauseLoop(); document.body.classList.add('inspecting'); document.body.classList.remove('guiding'); const { stage } = game, first = read(location.hash); if (first.wrong.length) console.warn(first.wrong.join('. '));
   await ground.bakeGround?.(stage.renderer); // the sea floor is painted while the game loads, which is skipped here
+  await loadOuter();
   await loadCrewmanClose().catch((e) => console.warn('No crew member', e)); // the finest shape at once: the game only fetches it when somebody is close by
   const rig = createRig(game), canvas = Object.assign(document.createElement('canvas'), { className: 'insp insp-over' }), side = Object.assign(document.createElement('div'), { className: 'insp insp-ref' }); document.body.append(canvas); let panel = null, dirty = true, auto = false;
   const now = { image: null, how: 'beside', alpha: 0.5, size: 1, x: 0, y: 0, turn: 0, flip: false }, url = () => `${location.origin}${location.pathname}#${write(rig.p)}`; let timer = 0;

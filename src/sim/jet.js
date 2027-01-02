@@ -1,6 +1,7 @@
 // The fighter jet. A submarine calls it over the radio like the other aircraft (air.js), with a loadout chosen for the job. The
 // computer flies it round a place on the map and attacks what it finds there, or the player flies it for as long as the link holds.
 // Subs, destroyers, helicopters and other jets can all shoot at it, and it has flares, a jammer and a missile warning.
+import { sheltered } from './boatrules.js';
 import { WINGCRAFT, JET, SAM, SUB, WORLD, ANTI, PRACTICE, HELI, clamp, wrapAngle, bearingTo } from './constants.js';
 import { enginePower, KINDS, ARMS, BOMBS, isBomb, dropAt, lead, offNose, fallTime } from './jetaim.js';
 import { linked, transmit, down, fromAir, over, withEnded, ends } from './air.js';
@@ -130,11 +131,11 @@ const seesBoat = (g, q, s) => s.alive && flat(s, q) < (-s.y <= J.ship.awash ? J.
 const reachOf = (q) => (q.w === 'bomb' || q.w === 'nuke' ? J[q.w].deep : J.ship.awash);
 const givenAway = (g, q, s) => flat(s, q) < J.sees && (s.flare > 0 || s.exposed > 0 || (g.contact(q.owner, s.id)?.level === 2 && inTouch(g, q)));
 function prey(g, q) {
-  const deep = reachOf(q), list = [...g.subs.values()].filter((s) => s.alive && s.id !== q.owner && !g.sameSide(s.id, q.owner) && -s.y <= deep), old = q.after;
+  const deep = reachOf(q), list = [...g.subs.values()].filter((s) => s.alive && s.id !== q.owner && !g.sameSide(s.id, q.owner) && !sheltered(g, s) && -s.y <= deep), old = q.after;
   const told = list.filter((s) => givenAway(g, q, s)); if (told.length) q.after = { at: told, until: g.time + J.hunts };
   return list.filter((s) => seesBoat(g, q, s) || told.includes(s) || (old && g.time < old.until && old.at.includes(s)));
 }
-const boatFoes = (g, q) => [...g.subs.values()].filter((s) => s.id !== q.owner && !g.sameSide(s.id, q.owner) && seesBoat(g, q, s));
+const boatFoes = (g, q) => [...g.subs.values()].filter((s) => s.id !== q.owner && !g.sameSide(s.id, q.owner) && !sheltered(g, s) && seesBoat(g, q, s));
 const shipFoes = (g, q) => g.traffic.filter((o) => o.kind === 'ship' && !o.lost && o.y > -5 && (o.war ? !g.sameSide(o.cid, q.owner) : o === q.mark) && flat(o, q) < J.sees && clearView(g, q, o, 14));
 
 // ---- flying by itself -------------------------------------------------------------

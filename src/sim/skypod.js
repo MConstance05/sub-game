@@ -1,5 +1,6 @@
 // What the launcher in the deck does with its other loads: missiles against aircraft, missiles against missiles, or a close-in gun. Raised, each stays up for as
 // long as the boat is on the surface, looks round, turns to whatever of its kind comes in, and fires by itself, at several targets one after the other.
+import { sheltered } from './boatrules.js';
 import { SKYPOD, PODS, ROCKETS, ANTI, HYPER, JET, clamp, wrapAngle, bearingTo } from './constants.js';
 import { AIRAT, CELLAT, MOUNTS } from './ports.js';
 import { room } from './losses.js';
@@ -44,7 +45,7 @@ function flying(g, s, K, from) {
   return out;
 }
 function boats(g, s, K) {
-  const out = []; for (const o of g.subs.values()) if (o !== s && o.alive && !g.sameSide(o.id, s.id) && -o.y <= ROCKETS.awash && g.contact(s.id, o.id).level === 2) { const d = gap(o, s); if (d < K.sub && clearTo(g, s, { x: o.x, y: 4, z: o.z })) out.push({ o, d, boat: true }); }
+  const out = []; for (const o of g.subs.values()) if (o !== s && o.alive && !sheltered(g, o) && !g.sameSide(o.id, s.id) && -o.y <= ROCKETS.awash && g.contact(s.id, o.id).level === 2) { const d = gap(o, s); if (d < K.sub && clearTo(g, s, { x: o.x, y: 4, z: o.z })) out.push({ o, d, boat: true }); }
   return out;
 }
 const byNear = (a, b) => a.d - b.d;

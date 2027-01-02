@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { shared, waveHeight, greatAt, rolling, SURFACE_GLSL, SEEN, SKY } from './water.js';
 import { lowWave } from './risingsea.js';
+import { STEEL } from './lapshader.js';
 import { NEAR_GLSL, NEAR_MOST } from './nearshader.js';
 
 // A ship's waterline, here the destroyer's: metres from its middle to the stem and stern, half its width `s` metres behind the stem, how deep it sits,
@@ -50,7 +51,7 @@ const SEA = `${SURFACE_GLSL} ${NEARER} uniform vec2 uFrom; vec3 lying(vec2 p) { 
 const mid = { value: new THREE.Vector2() };
 
 const trackMaterial = () => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...shared, uFrom: mid },
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, defines: STEEL.soft ? { LAPSOFTER: 1 } : {}, uniforms: { ...shared, uFrom: mid },
   vertexShader: /* glsl */ `
     attribute vec4 aWake, aMore, aShip; varying vec3 vW; varying vec2 vP; varying vec4 vWake, vMore, vShip; uniform sampler2D uNoise; ${SEA}
     void main() {
@@ -68,7 +69,7 @@ const trackMaterial = () => new THREE.ShaderMaterial({
       float n1 = texture2D(uNoise, p / 97.0 + uTime * 0.0012).r - 0.5, n2 = texture2D(uNoise, TURN * p / 41.0 - uTime * 0.002).r - 0.5, n3 = texture2D(uNoise, TURN2 * p / 17.0 + n2 * 0.2 + uTime * 0.004).r - 0.5, grain = mix(0.5, texture2D(uNoise, p / 6.1 + n3 * 0.15).b, far), fine = mix(0.55, texture2D(uNoise, TURN * p / 13.0 + n3 * 0.2 - uTime * 0.005).g, 0.35 + 0.65 * far);
 
       // Astern: what the screws and the hull have churned up. It widens quickly at first, then slowly, and its rim bulges out in clouds
-      // A round hull without a flat stern (screws less than 0: a submarine) drags a broad band of foam along both its sides, which closes behind it into a long, narrow track
+      // A round hull without a flat stern (screws less than 0: a submarine; less than -0.015: one whose bow has water of its own, so the foam along it stays broken) drags a broad band of foam along both its sides, which closes behind it into a long, narrow track
       float slim = step(vShip.x, -0.001), small = slim * smoothstep(0.5, 0.15, S), W = mix(half_ * 0.98 + 0.95 * sqrt(aft) + 0.052 * aft, half_ * 0.98 + 9.5 * exp(-aft / 50.0) + 0.75 * sqrt(aft) + mix(0.034, 0.052, small) * aft, slim), grow = 0.3 + 0.7 * smoothstep(0.0, 70.0, a), lean = vShip.w * clamp(vWake.x / W * 1.6, -1.0, 1.0), r = L / W + (n1 * 0.80 + n2 * 0.55 + n3 * 0.25 + slim * (n3 * 0.45 + (grain - 0.5) * 0.7)) * grow, lone = step(abs(vShip.x), 0.0001), here = smoothstep(mix(-1.5, -9.0, slim), mix(2.0, 1.0, slim) + 3.0 * lone, a + slim * n3 * 8.0 + lone * (n1 * 1.4 + n2) * 9.0) * mix(1.0, smoothstep(0.0, 6.0, a), lone); // behind a hull that ends in a sharp edge the track begins softly
       float body = here * (1.0 - smoothstep(mix(0.74, 0.40, slim), mix(1.04, 1.12, slim), r)), band = bell((L / W - vShip.x) / 0.30), lanes = mix(0.55 + 0.6 * band, 0.8 + 0.25 * band, smoothstep(0.0, 260.0, a) * 0.6) * (1.0 + 0.35 * lean);
       float white = body * lanes * power * (0.80 * exp(-age / 8.0) + 0.58 * exp(-age / 26.0) + 0.24 * exp(-age / 60.0));
@@ -85,11 +86,14 @@ const trackMaterial = () => new THREE.ShaderMaterial({
       float thrown = vMore.x * (S < 0.9 ? smoothstep(-4.0, 16.0, d + n1 * 14.0) : smoothstep(1.0, 20.0, d + (n1 + n2) * 12.0) * (1.0 - smoothstep(0.35, 0.92, (L - half_ + (n1 + n2) * 7.0) / (9.0 + 0.13 * max(d, 0.0))))) * (1.0 - smoothstep(15.0, 30.0, L + (n1 + n2) * 14.0)) * exp(-age / 14.0), more = max(max(seam, side), thrown), low2 = 0.76 - 0.66 * min(more, 1.0), pat2 = fine * 0.46 + grain * 0.26 + (n3 + 0.5) * 0.28, froth2 = smoothstep(low2, low2 + 0.16, pat2) * smoothstep(0.02, 0.12, more);
       thrown *= mix(1.0, smoothstep(0.03, 0.45, vMore.x + n1 * 0.7 + n2 * 0.5), slim); float lace = 0.0, blue = 0.0; if (slim > 0.5 && a < 3.0) {
         float wideB = (2.0 + 9.5 * smoothstep(2.0, 30.0, d) - 3.0 * smoothstep(45.0, 100.0, d)), u = max(o, 0.0) / wideB + smoothstep(16.0, 21.0, o) + (n1 * 0.75 + n2 * 0.75 + n3 * 0.40) * smoothstep(0.0, 0.35, max(o, 0.0) / wideB), on = smoothstep(1.0, 9.0, d) * smoothstep(3.0, -1.0, a) * max(wet, smoothstep(-9.0, -3.0, a)) * power;
-        float thick = max(on * (1.0 - smoothstep(0.12, 1.0, u)), min(thrown * (1.15 + 1.2 * n1), 1.0)), cut = 0.80 - 0.78 * thick, pat3 = fine * 0.40 + grain * 0.32 + (n3 + 0.5) * 0.28; froth2 = max(froth2 * 0.5, smoothstep(cut, cut + 0.24, pat3) * smoothstep(0.02, 0.2, thick));
+        float thick = max(on * (1.0 - smoothstep(0.12, 1.0, u)) * mix(1.0, 0.60, step(vShip.x, -0.015)), min(thrown * (1.15 + 1.2 * n1), 1.0)), cut = 0.80 - 0.78 * thick, pat3 = fine * 0.40 + grain * 0.32 + (n3 + 0.5) * 0.28; froth2 = max(froth2 * 0.5, smoothstep(cut, cut + 0.24, pat3) * smoothstep(0.02, 0.2, thick));
         lace = on * smoothstep(1.75, 0.7, u) * max(web(p, 8.0, 0.085), 0.85 * web(p + 17.0, 4.0, 0.11)) * smoothstep(0.34, 0.62, fine * 0.6 + 0.25 + n2); blue = max(on * (1.0 - smoothstep(0.45, 1.5, u)), min(thrown * 1.6, 1.0)) * (0.80 + 0.6 * n1 + 0.5 * n2); lace = max(lace, min(thrown * 2.0, 1.0) * max(web(p, 8.0, 0.085), web(p + 17.0, 4.0, 0.10)));
       }
       if (a < 0.0 && vMore.x < 0.05) { // under the hull there is none, until the deck itself goes under. A hull that fills hangs askew and bares that place, so there it ends raggedly
         float rag = n1 + n2 * 0.8 + n3 * 0.6, open = max(smoothstep(-1.3, -0.5, o + boil * (rag * 7.0 - 1.0)), smoothstep(0.88, 1.10, boil + rag * 0.4)); if (open < 0.01) discard; left *= open; }
+      #ifdef LAPSOFTER
+      if (slim > 0.5 && a < 0.0) left *= mix(1.0, smoothstep(0.05, 1.5, o + n1 * 1.6 + n2 * 1.1 + n3 * 0.5), 1.0 - min(boil, 1.0)); // this sheet lies a hand's breadth nearer to the eye than the sea and would end on the steel in a straight, pale line: it thins out before, and the water beside the steel belongs to lapping.js
+      #endif
 
       float foam = clamp(max(max(froth, max(threads, lace) * 0.75), froth2) * left, 0.0, 1.0), milk = clamp(max(max(pale, blue * 0.74), more * 0.42) * left, 0.0, 0.86);
       vec3 v = normalize(cameraPosition - vW); float up = texture2D(uNoise, p / 8.0).r * 0.6 + texture2D(uNoise, p / 27.0).r * 0.9, lit = up - texture2D(uNoise, (p + uSun.xz * 1.7) / 8.0).r * 0.6 - texture2D(uNoise, (p + uSun.xz * 4.0) / 27.0).r * 0.9, light = clamp(0.72 + lit * 1.7 + (grain - 0.5) * 0.45, 0.0, 1.0), sky = 0.55 * pow(1.0 - max(v.y, 0.0), 5.0);

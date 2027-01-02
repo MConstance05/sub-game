@@ -5,6 +5,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { rigFrom } from '../src/view/crewrig.js';
 import * as modules from 'node:module';
+import { byPiece, stretch } from '../src/view/crewpieces.js';
 import { personAt, SHARE, FACES, SURNAMES } from '../src/view/crewcast.js';
 import { mannerOf, createBody, createActor, formedRig } from '../src/view/crewmotion.js';
 
@@ -72,6 +73,8 @@ test('the shapes of other people fit the points of every level', async () => {
   assert.deepEqual(J.shapes.filter((s) => s.kind === 'face').map((s) => s.name).sort(), [...Object.keys(FACES).filter((f) => f !== 'first'), 'aged', 'full'].sort());
   if (!modules.registerHooks) return; urls(); const { readShapes } = await import('../src/view/crewshape.js'); // Node 22.15 or newer
   const K = readShapes(raw, MeshoptDecoder), F = J.far.faces + J.near.faces; for (let i = 0; i < F; i += 11) { const a = K.data[i * 2], b = K.data[i * 2 + 1]; for (const n of [a & 4095, (a >>> 12) & 4095, b & 4095]) assert.ok(n < J.nodes, 'follows a node that is not there'); } for (const s of K.shapes) if (s.kind === 'face') assert.ok(s.way.some((v) => Math.abs(v) > 1e-3), `${s.name}: an empty shape`);
+  // What no body moves (hair, eyes, lenses) has no place in the lists, and everything else says what the file says
+  let none = 0; for (const b of J.blocks) if (b.what === 'build') { const was = new Uint32Array(b.count * 2), part = J[b.part]; MeshoptDecoder.decodeVertexBuffer(new Uint8Array(was.buffer), b.count, 8, new Uint8Array(raw, 4 + n + b.at, b.size)); for (const [k, [, , from, many]] of Object.entries(part.geos)) { const to = K.geos[k][2]; if (to < 0) { none++; assert.ok(/hair|eye|lens/.test(k), k); } const at = to < 0 ? 0 : (K.shapes[b.shape].start + to - 1) * 2, still = [2048 | (2048 << 12) | (128 << 24), 2048 | (128 << 12) | (128 << 20)].map((v) => v >>> 0); let bad = 0; for (let i = 0; i < many * 2; i++) if (was[from * 2 + i] !== (to < 0 ? still[i % 2] : K.data[at + i])) bad++; assert.equal(bad, 0, `${b.what} ${k}`); } } assert.ok(none >= 16, `${none} without a place`); assert.ok(K.data.byteLength < 6.3e6, `${K.data.byteLength} bytes on the graphics card`);
 });
 
 test('tall and small people move as soundly as the modelled man', () => {
@@ -133,4 +136,13 @@ test('whoever has a walk of their own still does not slide, and keeps the feet w
 test('the pictures of the crew have sizes that can be packed on the graphics card', () => {
   const at = new URL('../src/assets/people/', import.meta.url), size = (b) => { const kind = b.toString('ascii', 12, 16); if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1]; const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1]; };
   const all = fs.readdirSync(at).filter((n) => n.endsWith('.webp')); assert.ok(all.length > 10); for (const n of all) for (const v of size(fs.readFileSync(new URL(n, at)))) assert.ok(v >= 4 && (v & (v - 1)) === 0, `${n}: ${v} points is no power of two`);
+});
+
+test('the triangles stand piece by piece, and the stretch for a few people has everything they wear', () => {
+  const names = far.parser.json.extras.parts, wears = [['face', 'hair_low', 'overall', 'names', 'slacks', 'belt', 'boots', 'hands'], ['face', 'hair_low', 'hair_part', 'overall', 'names', 'slacks', 'belt', 'boots', 'hands', 'rolled', 'arms', 'beard']];
+  for (const m of [...meshes(far), ...meshes(near)]) {
+    const from = m.geometry.index.array, part = m.geometry.attributes._part, piece = (i) => part.getX(i), to = byPiece(from, piece, names), count = (l, a = 0, b = l.length) => { const c = new Map(); for (let i = a; i < b; i += 3) c.set(piece(l[i]), (c.get(piece(l[i])) ?? 0) + 1); return c; };
+    assert.equal(to.length, from.length); assert.deepEqual([...count(to)].sort(), [...count(from)].sort()); const spans = []; for (let i = 0; i < to.length; i += 3) { const p = piece(to[i]); if (spans.at(-1)?.[0] !== p) spans.push([p, i, i]); spans.at(-1)[2] = i + 3; } assert.equal(new Set(spans.map((s) => s[0])).size, spans.length, 'a piece is in two places');
+    for (const w of wears) { const uses = new Uint8Array(names.length); for (const n of w) uses[names.indexOf(n)] = 1; const [a, n] = stretch(spans, uses), all = count(from), drawn = n ? count(to, a, a + n) : new Map(); for (const k of w) assert.equal(drawn.get(names.indexOf(k)) ?? 0, all.get(names.indexOf(k)) ?? 0, k); }
+  }
 });

@@ -1,5 +1,6 @@
 // The sonar mine: a slim canister a metre tall that hangs in the water with six ribs spread round its head
 // like an umbrella. Built in the units of its design, then scaled to size.
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { glows } from './glow.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -13,7 +14,7 @@ function wear() { // paint rubbed and stained by the sea
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   g.fillStyle = '#b4b4b4'; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 900; i++) { const s = Math.abs(Math.sin(i * 12.7)); g.fillStyle = `rgba(${i % 3 ? '60,64,66' : '255,255,255'},${0.03 + 0.1 * s})`; g.fillRect((i * 331.7) % 256, (i * 67.3) % 256, 1 + (i % 5), 4 + ((i * 43) % 46)); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
 let kit;

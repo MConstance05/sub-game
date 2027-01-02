@@ -6,11 +6,11 @@ import { USUAL } from '../boats/index.js';
 const along = (from, step, n) => Array.from({ length: n }, (_, i) => from + step * i), P = USUAL.places;
 export const PLACES = P; // by the letter that names them
 export const CRUISE = P.c, AIRDEFENCE = P.s, SILOS = P.n, COUNTERS = P.a, TUBES = P.t, DECOYS = P.d, MINEPORTS = P.m, BUOYHATCH = P.b[0];
-export const LEAN = USUAL.lean, SPLAY = USUAL.splay;
+export const LEAN = USUAL.lean, SPLAY = USUAL.splay, LIES = USUAL.lies, SIZES = USUAL.sizes ?? null, ARRAYPORT = USUAL.array;
 
 // The canister launcher: 24 tubes in three rows, on a lift behind the silos. Two volleys of twelve share them,
 // taking every other tube. LAUNCHER measures from the middle of the boat; the tubes from the pin the box tilts on
-export const LAUNCHER = { z: P.r[0][2], back: 0.35, down: 3.83, up: 7.43, reach: 2.15 };
+export const LAUNCHER = { z: P.r[0][2], back: 0.35, down: P.r[0][1] - 2.1, up: P.r[0][1] + 1.5, reach: 2.15 };
 export const TUBEAT = (() => {
   const across = (c) => 1.173 - 0.335 * c, rows = [0.46, 0.8, 1.14], volley = (odd) => along(0, 1, 8).flatMap((c) => (c % 2 === odd ? [1] : [2, 0]).map((r) => [across(c), rows[r]]));
   return [...volley(0), ...volley(1)];
@@ -46,7 +46,19 @@ export function rises(o, s, dt, rate, long, lean = 0) { // true while some of it
   if (o.push) { const p = o.push, k = Math.exp(-dt * 1.6); o.x += p.x * dt; o.z += p.z * dt; p.x *= k; p.z *= k; }
   return false;
 }
+// Out of a slanted tube with a lining of its own (a boat that says so with `tubes`): it keeps to the middle of the tube, whatever the boat does, until its tail is outside. True while some of it is inside
+export const LANE = USUAL.tubes ? { long: USUAL.lies.tube + 5.6, mine: 2.2 } : null; // and a mine, from where it lies
+export const MINEDIP = 0.0557; // how much a mine tube leads down towards the sea
+export const laneAt = ([x, y, z], out) => [x + Math.sign(x) * out, y + MINEDIP * (P.m[0][0] - Math.abs(x) - out), z]; // along the middle of its tube
+export function slides(o, s, dt, rate) {
+  if (!LANE || !o.at || o.out >= LANE.long || !s?.alive) return false; const out = (o.out = Math.min(LANE.long, (o.out ?? 0) + rate * dt)), [x, y, z] = o.at, a = o.turned;
+  Object.assign(o, outAt(s, [x + Math.sin(a) * out, y, z - Math.cos(a) * out])); o.hdg = s.hdg + a; o.pitch = s.pitch; return true;
+}
 export const portsOf = (s) => (s.ports?.size ? { pt: [...s.ports.keys()] } : {}); // the ones standing open, for drawing
+
+// Where something is, for a message: to 10 cm, or to 1 cm close to whoever it is told where it has to pass through a narrow tube
+const to = (k) => (o) => ({ x: Math.round(o.x * k) / k, y: Math.round(o.y * k) / k, z: Math.round(o.z * k) / k }), coarse = to(10), fine = to(100);
+export const spotOf = (o, me) => (LANE && me && Math.hypot(o.x - me.x, o.y - me.y, o.z - me.z) < 150 ? fine : coarse)(o);
 
 // A place on the boat, out in the sea
 export function outAt(s, [x, y, z]) {

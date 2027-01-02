@@ -7,6 +7,10 @@ import { createMissile, createCapsule, createBooster, createDart, createRound, R
 import { createCanister } from './boat.js';
 import { createHellfire } from './hellfire.js';
 
+import { SIZES } from '../sim/ports.js';
+
+// A boat whose weapons keep one size from the tube to the target (`sizes` in its description). Otherwise they grow to a little over life size once they are out, so that they can be seen from afar
+const FULL = 1.25, sizeOf = (m) => (SIZES ? (m.k ? SIZES.tomahawk : SIZES.cruise) : FULL);
 const SALVO = WARSHIP.salvo, j = (k) => (Math.random() - 0.5) * k, rand = (a, b) => a + Math.random() * (b - a);
 const heading = (m) => { const c = Math.cos(m.p); return [Math.sin(m.h) * c, Math.sin(m.p), -Math.cos(m.h) * c]; };
 // The last smoke of a motor that has just burnt out: full strength while it burns, then gone in a third of a second
@@ -42,27 +46,27 @@ export function wake(stage, u, m, d, gap, back, one) {
 // The cruise missile and the Tomahawk. m.f: 0 rising under water, 1 clear of the sea, 2 booster burning, 3 cruising, 4 warhead sinking, and for
 // a Tomahawk 5 booster burning under water, 6 second stage burning
 export function flyMissile(stage, m, dt, seen) {
-  const shell = m.k && m.f === 0, fx = stage.effects, d = heading(m), [dx, dy, dz] = d; // shell: a Tomahawk still in its capsule
+  const shell = m.k && m.f === 0, fx = stage.effects, k = sizeOf(m) / FULL, d = heading(m), [dx, dy, dz] = d, ax = dx * k, ay = dy * k, az = dz * k; // ax, ay, az: a metre along it, as large as it is drawn. shell: a Tomahawk still in its capsule
   const o = stage.place((shell ? 'k' : 'm') + m.i, shell ? createCapsule : () => createMissile(m.k ? 'tomahawk' : 'cruise'), m, seen), u = o.userData;
   if (u.stage === undefined) {
     u.stage = m.f; u.last = { x: m.x, y: m.y, z: m.z };
     if (m.k && m.f === 5) {
       fx.burst('bubble', 150, m.x - dx * 5, m.y - dy * 5, m.z - dz * 5, 12, 1.5, 3, { up: 6, alpha: 0.8, spread: 2 }); fx.burst('cloud', 16, m.x - dx * 6, m.y - dy * 6, m.z - dz * 6, 9, 3, 2, { growth: 1.7, up: 4, alpha: 0.4, spread: 2 }); fx.flash(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8, 1500, 0.5, 0xffd2a0); stage.onIgnite?.(m);
-      for (const [part, up, out] of [['cap', 5, 7], ['tube', -2, -1.5]]) stage.debris.push({ o: stage.scene.add(createCapsule(part)).children.at(-1), x: m.x, y: m.y, z: m.z, vx: Math.cos(m.h) * out + dx * 9, vy: up + dy * 6, vz: Math.sin(m.h) * out + dz * 9, h: m.h, p: m.p, t: 0, cold: true, wet: true }); // the capsule falls open: the cap is knocked aside, the empty tube drops away behind
+      for (const [part, up, out] of [['cap', 5, 7], ['tube', -2, -1.5]]) stage.debris.push({ o: stage.scene.add(createCapsule(part)).children.at(-1), x: m.x, y: m.y, z: m.z, vx: Math.cos(m.h) * out + dx * 9, vy: up + dy * 6, vz: Math.sin(m.h) * out + dz * 9, h: m.h, p: m.p, t: 0, cold: true, wet: true, size: FULL * k }); // the capsule falls open: the cap is knocked aside, the empty tube drops away behind
     }
     if (m.f === 0 && !m.k) fx.eject(m.x, m.y, m.z);
   }
   if (m.f !== u.stage) {
-    if (m.f === 2) { if (u.stage !== 5) { lights(stage, m.x - dx * 8, m.y - dy * 8, m.z - dz * 8, d); stage.onIgnite?.(m); } else lights(stage, m.x - dx * 8, Math.max(1, m.y - dy * 8), m.z - dz * 8, d, 0.7); }
+    if (m.f === 2) { if (u.stage !== 5) { lights(stage, m.x - ax * 8, m.y - ay * 8, m.z - az * 8, d); stage.onIgnite?.(m); } else lights(stage, m.x - dx * 8, Math.max(1, m.y - dy * 8), m.z - dz * 8, d, 0.7); }
     if (m.f === 6) { for (let i = 0; i < 16; i++) { const v = rand(4, 30); fx.emit('mist', m.x - dx * 6, m.y - dy * 6, m.z - dz * 6, -dx * v + j(8), -dy * v + j(8), -dz * v + j(8), rand(0.9, 2), rand(1.2, 2.6), 2.4, 0.4); } fx.flash(m.x - dx * 8, m.y - dy * 8, m.z - dz * 8, 1800, 0.3, 0xffc27a); stage.onIgnite?.(m); }
-    if ((m.f === 3 || m.f === 6) && u.stage === 2) stage.debris.push({ o: stage.scene.add(createBooster()).children.at(-1), x: m.x - dx * 5, y: m.y - dy * 5, z: m.z - dz * 5, vx: dx * (m.k ? 48 : 95), vy: m.k ? dy * 48 : 12, vz: dz * (m.k ? 48 : 95), h: m.h, p: m.p, t: 0, smokes: true });
+    if ((m.f === 3 || m.f === 6) && u.stage === 2) stage.debris.push({ o: stage.scene.add(createBooster()).children.at(-1), x: m.x - ax * 5, y: m.y - ay * 5, z: m.z - az * 5, size: FULL * k, vx: dx * (m.k ? 48 : 95), vy: m.k ? dy * 48 : 12, vz: dz * (m.k ? 48 : 95), h: m.h, p: m.p, t: 0, smokes: true });
     if (m.f === 4) stage.plumes.stop(o); u.was = u.stage; u.stage = m.f;
   }
   u.animate?.(dt, m.f, stage.camera);
-  if (!m.k) { u.size ??= m.f === 0 ? 0.8 : 1.25; if (m.f > 0 || u.size > 0.8 || m.y > u.last.y) u.size = Math.min(1.25, u.size + dt * 0.4); o.scale.setScalar(u.size); } // it fits its tube, and grows a little over life size on the way up
+  if (SIZES) o.scale.setScalar(FULL * k); else if (!m.k) { u.size ??= m.f === 0 ? 0.8 : 1.25; if (m.f > 0 || u.size > 0.8 || m.y > u.last.y) u.size = Math.min(1.25, u.size + dt * 0.4); o.scale.setScalar(u.size); } // it fits its tube, and grows a little over life size on the way up
   const burning = m.f === 2 || m.f === 5 || m.f === 6, smoke = fades(u, m.f === 2, dt), second = m.f === 6 ? 1 : 0;
-  if (smoke > 0 && m.f !== 6 && m.f !== 4) { if (m.y - dy * 11 > 0) stage.plumes.lay(o, m.x - dx * 11, m.y - dy * 11, m.z - dz * 11, dx, dy, dz, 'booster', smoke); } else if (second) stage.plumes.lay(o, m.x - dx * 6.5, m.y - dy * 6.5, m.z - dz * 6.5, dx, dy, dz, 'second');
-  else if (m.f === 3) stage.plumes.lay(o, m.x - dx * 5, m.y - dy * 5, m.z - dz * 5, dx, dy, dz, 'turbine'); // the jet engine leaves only haze
+  if (smoke > 0 && m.f !== 6 && m.f !== 4) { if (m.y - ay * 11 > 0) stage.plumes.lay(o, m.x - ax * 11, m.y - ay * 11, m.z - az * 11, dx, dy, dz, 'booster', smoke); } else if (second) stage.plumes.lay(o, m.x - ax * 6.5, m.y - ay * 6.5, m.z - az * 6.5, dx, dy, dz, 'second');
+  else if (m.f === 3) stage.plumes.lay(o, m.x - ax * 5, m.y - ay * 5, m.z - az * 5, dx, dy, dz, 'turbine'); // the jet engine leaves only haze
   if (m.f === 5 && m.y < 0) for (let n = dt * 260; Math.random() < n; n--) { const b = rand(8, 13); fx.emit(Math.random() < 0.4 ? 'cloud' : 'bubble', m.x - dx * b + j(1.6), Math.min(-0.6, m.y - dy * b + j(1.6)), m.z - dz * b + j(1.6), dx * 26 + j(9), dy * 26 + j(9), dz * 26 + j(9), rand(0.7, 1.9), rand(0.35, 0.8), 2.4, 0.55); } // steam boiling round the flame
   if (m.f === 5) wake(stage, u, m, d, 0.09, 4, (f, x, y, z) => { if (y < 0) f.emit(Math.random() < 0.16 ? 'cloud' : 'bubble', x - dx * 5 + j(2.6), y - dy * 5 + j(2.6), z - dz * 5 + j(2.6), j(5) - dx * 9, 2 + j(5) - dy * 9, j(5) - dz * 9, 0.7 + Math.random() * 1.8, 3.2, 1.8, 0.6); }); // a roaring column of gas and steam under water
   else if (m.f === 0 || m.f === 4) {
@@ -80,7 +84,7 @@ export function flyMissile(stage, m, dt, seen) {
 export function flyRocket(stage, m, dt, seen) {
   const o = stage.place('r' + m.i, m.w ? createSeaRocket : createCanister, m, seen), u = o.userData, d = heading(m), [dx, dy, dz] = d; u.last ??= { x: m.x, y: m.y, z: m.z };
   if (m.w) { u.animate(dt, m.rf, stage.camera); const k = fades(u, m.rf === 0, dt); if (k > 0 && m.rf < 2) stage.plumes.lay(o, m.x - dx * 8, m.y - dy * 8, m.z - dz * 8, dx, dy, dz, 'asroc', k); if (m.rf === 0) light(stage, m, d, 12, 0.3); }
-  else { u.size = Math.min(2.4, (u.size ?? 1) + dt * 1.1); o.scale.setScalar(u.size); } // it has no motor, so it leaves nothing behind
+  else { u.size = SIZES ? SIZES.canister : Math.min(2.4, (u.size ?? 1) + dt * 1.1); o.scale.setScalar(u.size); } // it has no motor, so it leaves nothing behind
   if (m.rf === 2) wake(stage, u, m, d, 0.14, m.w ? 6 : 3, (f, x, y, z, i) => { if (y < -0.5) f.emit(i % 14 ? 'bubble' : 'cloud', x + j(1), y + j(1), z + j(1), j(2), 2 + j(2), j(2), i % 14 ? 0.35 + Math.random() * 0.8 : 1.4, 2.4 + Math.random() * 1.6, 0.7, i % 14 ? 0.65 : 0.25); });
   Object.assign(u.last, { x: m.x, y: m.y, z: m.z });
 }
@@ -89,7 +93,7 @@ export function flyRocket(stage, m, dt, seen) {
 export function flyDart(stage, m, dt, seen, kind, size) {
   const o = stage.place('a' + m.i, () => createDart(kind), m, seen), u = o.userData, fx = stage.effects, d = heading(m), [dx, dy, dz] = d;
   if (!u.last) { u.last = { x: m.x, y: m.y, z: m.z }; if (m.w) { fx.burst('cloud', 14, m.x, m.y, m.z, 7, 3, 2, { growth: 1.7, up: 8, alpha: 0.35, spread: 1 }); fx.burst('bubble', 90, m.x, m.y, m.z, 9, 1, 3, { up: 12, alpha: 0.8, spread: 1.5 }); } }
-  if (u.wet && !m.w) lights(stage, m.x - dx * 3, m.y - dy * 3, m.z - dz * 3, d, 0.3); u.wet = !!m.w; u.animate(!m.w, dt, size, stage.camera);
+  if (u.wet && !m.w) lights(stage, m.x - dx * 3, m.y - dy * 3, m.z - dz * 3, d, 0.3); u.wet = !!m.w; u.animate(!m.w, dt, size, stage.camera); if (SIZES && (kind === 'anti' || kind === 'sam')) o.scale.setScalar(SIZES.dart); else if (SIZES && kind === 'slim') o.scale.setScalar(0.7); /* as it lies in its cell */
   if (m.w) wake(stage, u, m, d, 0.35, 3, (f, x, y, z) => f.emit('bubble', x + j(1.2), y + j(1.5), z + j(1.2), j(2.5), 2, j(2.5), 0.35 + Math.random() * 0.6, 2.2, 0.6, 0.7));
   else { const b = 2.1 * o.scale.x + (kind === 'shield' ? 7 : 2.5), deck = m.pa || m.rm; if (deck && !u.dry) { u.dry = 9; } if (m.y - dy * b > 0) stage.plumes.lay(o, m.x - dx * b, m.y - dy * b, m.z - dz * b, dx, dy, dz, kind === 'shield' || kind === 'slim' ? kind : 'dart'); u.dry = (u.dry ?? 0) + dt; if (kind !== 'shield' && u.dry < 0.35) streams(stage, m, d, dt, 4, 0.6); light(stage, m, d, 9, 0.12); }
   Object.assign(u.last, { x: m.x, y: m.y, z: m.z });
@@ -107,7 +111,7 @@ export function flyRound(stage, m, dt, seen) {
     const v = m.x === undefined ? [q.d.x, q.d.y, q.d.z] : [mix(q.d.x, h[0]), mix(q.d.y, h[1]), mix(q.d.z, h[2])]; at.h = Math.atan2(v[0], -v[2]); at.p = Math.atan2(v[1], Math.hypot(v[0], v[2])); along = Math.hypot(at.x - q.p.x, at.y - q.p.y, at.z - q.p.z) * (s < 0 ? 0 : 1);
     out = soft(2, 11, s); tail = s > 2.2; burning = 0.35 + 0.65 * soft(0, 0.12, q.t); if (q.t > 6) stage.rounds.delete(m.i);
   }
-  const o = stage.place('a' + m.i, createRound, at, seen), u = o.userData, d = heading(at), size = 1 + 1.4 * soft(30, 260, along), b = ROUND.long * size * 0.5 + 2.4 * size; u.fly(out, size, burning, stage.camera);
+  const o = stage.place('a' + m.i, createRound, at, seen), u = o.userData, d = heading(at), size = SIZES ? SIZES.round : 1 + 1.4 * soft(30, 260, along), b = ROUND.long * size * 0.5 + 2.4 * size; u.fly(out, size, burning, stage.camera);
   if (tail && at.y - d[1] * b > 0) stage.plumes.lay(o, at.x - d[0] * b, at.y - d[1] * b, at.z - d[2] * b, ...d, 'dart'); light(stage, at, d, 4 + 3 * size, 0.12);
 }
 // White smoke: it bursts out behind while the motor burns in the cell, follows the tail out in front, and then drifts from both ends of the empty cell for a while

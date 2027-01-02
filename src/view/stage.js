@@ -1,4 +1,5 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
+import { inDock } from './docked.js';
 import * as THREE from 'three';
 import { onlyShown } from './places.js';
 import { coarseness } from './coarse.js';
@@ -7,13 +8,13 @@ import { ORBITAL, SUB, ROCKETS, HELI, WARSHIP, TOMAHAWK, MISSILE, NUKETORP, clam
 import { daytime } from './day.js';
 import { createTracers, GUNS } from './tracers.js';
 import { strafed } from './strafed.js';
-import { daylight, shared, SUN, waveHeight, createSky, createOcean, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT } from './water.js';
+import { daylight, shared, SUN, waveHeight, createSky, createOcean, greatAt, rolling, waves, crestOf, wayOf, landfalls, startTide, useTerrain, moveWaves, drawWaves, GREAT, filterNoise } from './water.js';
 import { createSeabed } from './seabed.js';
 import { createSnow, createDrift } from './drift.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
-import { SILOS, BUOYHATCH, DECOYS } from '../sim/ports.js';
+import { SILOS, BUOYHATCH, DECOYS, SIZES, LANE, MINEDIP } from '../sim/ports.js';
 import { createTorpedo, createScrap, createScrapHeap } from './submarine.js';
 import { STAGE_AT, createIcbm, createStage, cutFree } from './ballistic.js';
 import { createPlumes } from './plumes.js';
@@ -84,11 +85,14 @@ const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1
 const SALVO = WARSHIP.salvo;
 const STILL = { h: 0, x: 0, y: 0, z: 0 };
 const TRIMMED = /^[qA]/; // ships and aircraft, whose smallest parts are left out when they cannot be seen (small.js)
+// A tail that has just come out of a hull with lanes: the air and water that threw it out burst from the mouth with it. Comes back: how far behind the middle bubbles may appear yet, or they would come out of the steel beside the mouth
+const mouth = (fx, u, dt, t, dx, dy, dz, tail) => { const was = u.since ?? 0; u.since = was + dt; if (!LANE) return 99; if (was < CLEAR && u.since >= CLEAR && u.since < CLEAR + 0.5) fx.burst('bubble', 90, t.x - dx * tail, t.y - dy * tail, t.z - dz * tail, 3.5, 0.3, 1.7, { up: 2.2, alpha: 0.75, spread: 0.55 }); return u.since < CLEAR ? 0 : tail + (u.since - CLEAR) * 12; };
+const CLEAR = 1.05; // seconds after the order until the tail of a torpedo is out of its tube (HOLD.tube and slides in src/sim/ports.js)
 export class Stage {
   constructor(canvas, terrain) {
     this.terrain = terrain; useTerrain(terrain);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || import.meta.env.VITE_DEBUG); // asking makes the game wait for the graphics card
+    this.renderer.debug.checkShaderErrors = !!(import.meta.env.DEV || (import.meta.env.VITE_DEBUG && !import.meta.env.VITE_TRIAL)); // asking makes the game wait for the graphics card
     readyToPack(this.renderer);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -158,7 +162,7 @@ export class Stage {
   }
 
   setQuality(q) {
-    this.quality = coarseness.quality = q; this.coarse = coarseness;
+    this.quality = coarseness.quality = q; this.coarse = coarseness; filterNoise(q);
     this.survey.detail = { low: 0.4, medium: 0.7, high: 1 }[q] ?? 1;
     this.sonar.detail = { low: 0.6, medium: 0.8, high: 1 }[q] ?? 1;
     this.scale = { low: 0.65, medium: 1, high: 2 }[q] ?? 1;
@@ -211,15 +215,15 @@ export class Stage {
     const o = this.place(key, createSubmarine, e, seen);
     if (o.userData.hits !== undefined && e.sc?.length > o.userData.hits) this.scrapsFrom(o, e.sc.at(-1));
     o.userData.hits = e.sc?.length ?? 0;
-    o.userData.hurt(e.sc, e.dt, e.xp); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt, e.pd ? this.camera.position.distanceTo(o.position) : 0);
-    for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
+    o.userData.hurt(e.sc, e.dt, e.xp); o.userData.pressed?.(e.dv ?? e.dm); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt, e.pd ? this.camera.position.distanceTo(o.position) : 0);
+    for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts, and only threads of it before that
       const [x, , z] = SILOS[bay[0]], p = (this.tmp7 ??= new THREE.Vector3());
-      for (let i = dt * 130 * (1.1 - bay[1]); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, 6 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
+      for (let i = dt * (LANE ? 12 + 240 * bay[1] * (1 - bay[1]) : 130 * (1.1 - bay[1])); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, SILOS[bay[0]][1] + 0.05 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
     }
     this.leak(o, e, dt);
     const depth = -e.y;
     const great = this.greatLift(e.x, e.y, e.z); o.position.y += great.y; o.position.x += great.x; o.position.z += great.z;
-    if (depth < 14) { // ride the swell near the surface
+    if (depth < 14 && !inDock(e.x, e.z)) { // ride the swell near the surface; a dock has none, and may be dry
       const k = clamp(1 - Math.abs(depth) / 14, 0, 1), s = Math.sin(e.h) * 35, c = -Math.cos(e.h) * 35;
       const bow = waveHeight(e.x + s, e.z + c, this.time), stern = waveHeight(e.x - s, e.z - c, this.time);
       o.position.y += ((bow + stern) / 2 - great.h) * 0.55 * k;
@@ -546,13 +550,14 @@ export class Stage {
   }
   crushStep(w, dt) {
     const e = w.e, fx = this.effects, before = w.t;
+    const at0 = e.fz ?? -4; if (!w.o && e.fz !== undefined) e.cut = Math.min(38, Math.max(-38, e.fz));
     const BUCKLE = 0.55, FOLD = 0.32, at = (t) => before < t && w.t + dt >= t;
     w.t += dt;
-    if (!w.o) { w.o = createSubmarine(); w.o.userData.hurt(e.sc, e.dt, e.xp); this.scene.add(w.o); }
+    if (!w.o) { w.o = createSubmarine(); w.o.userData.hurt(e.sc, e.dt, e.xp); this.scene.add(w.o); for (const s of [1, -1]) w.o.userData.askEnd?.(e.cut ?? -5, s); }
     const k = Math.min(1, Math.max(0, (w.t - BUCKLE) / FOLD));
     w.o.position.set(e.x + (k ? 0 : (Math.random() - 0.5) * 0.35), e.y + (k ? 0 : (Math.random() - 0.5) * 0.35), e.z);
     w.o.rotation.set(e.p, -e.h, -e.r);
-    w.o.userData.crush(0.1 * Math.min(1, w.t / BUCKLE) + 0.9 * k ** 2.2);
+    w.o.userData.fold?.(at0, 55); w.o.userData.crush(0.1 * Math.min(1, w.t / BUCKLE) + 0.9 * k ** 2.2);
     const dx = Math.sin(e.h) * Math.cos(e.p), dy = Math.sin(e.p), dz = -Math.cos(e.h) * Math.cos(e.p);
     const line = (n, fn) => { for (let i = 0; i < n; i++) { const s = (Math.random() - 0.5) * 96; fn(e.x + dx * s, e.y + dy * s, e.z + dz * s); } };
     const ball = () => { const a = Math.random() * 6.28, b = Math.acos(Math.random() * 2 - 1); return [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; };
@@ -564,7 +569,7 @@ export class Stage {
       this.scatter(e, 34, 3.4, null, 46);
       const stern = createSubmarine();
       stern.userData.hurt(e.sc, e.dt, e.xp);
-      for (const [o, from, to] of [[w.o, -99, -5], [stern, -5, 99]]) { o.userData.crush(1); o.userData.slice(from, to); }
+      for (const [o, from, to] of [[w.o, -99, e.cut ?? -5], [stern, e.cut ?? -5, 99]]) { o.userData.fold?.(at0, 55); o.userData.crush(1); o.userData.slice(from, to); }
       this.scene.add(stern);
       this.wrecks.push({ o: stern, e: { ...e, sink: 9, spin: 0.16, drift: -9 }, t: 0.01 });
       Object.assign(e, { sink: 11, spin: -0.2, drift: 7 });
@@ -633,11 +638,11 @@ export class Stage {
   // nd: 1 before its rocket lights, 2 running in its bubble
   drawNeedle(t, dt, seen) {
     const o = this.place('t' + t.i, createNeedle, t, seen), u = o.userData, fx = this.effects, lit = t.nd === 2, cp = Math.cos(t.p), dx = Math.sin(t.h) * cp, dy = Math.sin(t.p), dz = -Math.cos(t.h) * cp;
-    u.animate(dt, lit);
+    u.animate(dt, lit); if (SIZES) o.scale.setScalar(SIZES.needle);
     const q = (u.last ??= { x: t.x, y: t.y, z: t.z }), len = Math.min(60, Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
-    u.trail += len * (lit ? 5 : 1.2); const n = Math.min(160, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
+    const free = mouth(fx, u, dt, t, dx, dy, dz, 3.1); if (!free) { Object.assign(q, { x: t.x, y: t.y, z: t.z }); return; } u.trail += len * (lit ? 5 : 1.2); const n = Math.min(160, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
     for (let i = 0; i < n; i++) { // a white column of gas that hangs in the water and slowly rises
-      const k = (i + Math.random()) / n, back = lit ? 1.5 : 5, x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back, w = lit ? 1.5 : 0.5;
+      const k = (i + Math.random()) / n, back = lit ? 1.5 : Math.min(free, 5), x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back, w = lit ? 1.5 : 0.5;
       if (y > -0.5) continue;
       if (lit && i % 9 === 0) fx.emit('cloud', x + j(0.8), y + j(0.8), z + j(0.8), j(2) + dx * 6, j(2) + dy * 6, j(2) + dz * 6, 1.4, 2.6, 1.5, 0.3);
       else fx.emit('bubble', x + j(w), y + j(w), z + j(w), j(3) + dx * (lit ? 14 : 0), j(3) + dy * (lit ? 14 : 0), j(3) + dz * (lit ? 14 : 0), 0.4 + Math.random() * 0.9, 1.6 + Math.random() * 1.6, 0.8, 0.65);
@@ -649,8 +654,9 @@ export class Stage {
   // nk: 1 while its warhead is asleep, 2 awake. A slow, heavy thing: a pale rope of warm water hangs where it has been, with bubbles wound round it by its screw
   drawNukeTorp(t, dt, seen) {
     const o = this.place('t' + t.i, createNukeTorp, t, seen), u = o.userData, fx = this.effects, cp = Math.cos(t.p), sin = Math.sin(t.h), cos = Math.cos(t.h), dx = sin * cp, dy = Math.sin(t.p), dz = -cos * cp;
-    u.animate(dt, t.nk === 2);
+    u.animate(dt, t.nk === 2); if (SIZES) o.scale.setScalar(SIZES.nuketorp);
     const q = (u.last ??= { x: t.x, y: t.y, z: t.z, turn: 0, far: 0 }), len = Math.min(40, Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z)), j = (k) => (Math.random() - 0.5) * k, ux = -sin * dy, uy = cp, uz = cos * dy; // u: up across its body, (cos, 0, sin): to its right
+    const free = mouth(fx, u, dt, t, dx, dy, dz, 3.1); if (!free) { Object.assign(q, { x: t.x, y: t.y, z: t.z }); return; } // still in its tube: what it stirs up there stays there
     u.trail += len * 13; const n = Math.min(260, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
     for (let i = 0; i < n; i++) {
       const k = (i + Math.random()) / n, core = i % 3 === 0, a = q.turn + k * len * 1.5, arm = core ? Math.random() * 6.283 : (i & 1 ? 0 : Math.PI) + a + j(0.5), c = Math.cos(arm), s = Math.sin(arm), r = core ? 0.4 * Math.random() : 0.42, back = 5.6, x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back; if (y > -0.6) continue;
@@ -660,7 +666,7 @@ export class Stage {
     q.turn += len * 1.5; q.far += len;
     for (; q.far > 0.45; q.far -= 0.45) if (t.y < -3) { const b = 5.4 + q.far; fx.emit('cloud', t.x - dx * b + j(0.4), t.y - dy * b + j(0.4), t.z - dz * b + j(0.4), j(0.5), 0.15, j(0.5), 0.7 + Math.random() * 0.5, 3 + Math.random() * 3, 0.7, 0.07); }
     for (let i = Math.min(40, dt * 420) + Math.random(); i >= 1; i--) { const a = Math.random() * 6.283, r = 0.5 * Math.random() ** 0.5, b = 4.9 + Math.random() * 0.9, w = 9 + Math.random() * 9, c = Math.cos(a) * r, s = Math.sin(a) * r; if (t.y < -1) fx.emit('bubble', t.x - dx * b + cos * c + ux * s, t.y - dy * b + uy * s, t.z - dz * b + sin * c + uz * s, dx * w + j(1.2), dy * w + j(1.2), dz * w + j(1.2), 0.09 + Math.random() * 0.2, 0.35 + Math.random() * 0.75, 0.9, 0.6); } // the white wash right behind its duct: lasts a moment, and joins it to the long trail
-    if (u.age < 1.5) for (let i = dt * 260 * (1.5 - u.age); Math.random() < i; i--) { const b = 5 * Math.random() ** 0.5 - (u.age > 0.3 ? 0 : 4), a = Math.random() * 6.283, r = 0.55 + Math.random() * 0.35; fx.emit('bubble', t.x - dx * b + cos * Math.cos(a) * r, t.y - dy * b + Math.sin(a) * r, t.z - dz * b + sin * Math.cos(a) * r, dx * 5 + j(3), 1 + j(2), dz * 5 + j(3), 0.25 + Math.random() * 0.8, 1.8 + Math.random() * 2, 0.9, 0.65); } // the air and water that threw it out of its tube come off it
+    if (u.age < 1.5) for (let i = dt * 260 * (LANE ? 1.2 : 1) * (1.5 - u.age); Math.random() < i; i--) { const b = Math.min(free, 5 * Math.random() ** 0.5 - (u.age > 0.3 ? 0 : 4)), a = Math.random() * 6.283, r = 0.55 + Math.random() * 0.35; fx.emit('bubble', t.x - dx * b + cos * Math.cos(a) * r, t.y - dy * b + Math.sin(a) * r, t.z - dz * b + sin * Math.cos(a) * r, dx * 5 + j(3), 1 + j(2), dz * 5 + j(3), 0.25 + Math.random() * 0.8, 1.8 + Math.random() * 2, 0.9, 0.65); } // the air and water that threw it out of its tube come off it
     if (u.shed) { u.shed = false; fx.burst('bubble', 70, t.x + dx * 5, t.y + dy * 5, t.z + dz * 5, 5, 0.3, 2, { up: 2, alpha: 0.7, spread: 0.8 }); } // the cap comes off its nose
     Object.assign(q, { x: t.x, y: t.y, z: t.z });
   }
@@ -695,8 +701,8 @@ export class Stage {
   // A torpedo on its way down from a helicopter
   drawChute(c, dt, seen) { const o = this.place('p' + c.i, createLightTorpedo, c, seen), u = o.userData; u.open = c.op ? Math.min(1, (u.open ?? 0) + dt * 1.8) : 0; u.animate(dt, u.open); o.scale.setScalar(1.5); }
   drawBuoy(q, dt, seen) {
-    const o = this.place('B' + q.i, createBuoy, q, seen); o.userData.animate(this.time, !!q.up, q.y > -1);
-    if (q.y > -1) { o.position.y = waveHeight(q.x, q.z, this.time) * 0.9; o.rotation.set(Math.sin(this.time * 1.1 + q.i) * 0.16, 0, Math.sin(this.time * 0.9 + q.i * 2) * 0.18); } else if (Math.random() < dt * 40) this.effects.emit('bubble', q.x, q.y - 1.5, q.z, 0, 1, 0, 0.3 + Math.random() * 0.4, 3, 0.6, 0.6);
+    const o = this.place('B' + q.i, createBuoy, q, seen); o.userData.animate(this.time, !!q.up, q.y > -1); if (SIZES) o.scale.setScalar(SIZES.buoy);
+    if (q.y > -1) { o.position.y = waveHeight(q.x, q.z, this.time) * 0.9; o.rotation.set(Math.sin(this.time * 1.1 + q.i) * 0.16, 0, Math.sin(this.time * 0.9 + q.i * 2) * 0.18); } else if (Math.random() < dt * 40 && (!SIZES || q.y > (o.userData.born ??= q.y) + 2.6)) this.effects.emit('bubble', q.x, q.y - (SIZES ? 0.9 : 1.5), q.z, 0, 1, 0, 0.3 + Math.random() * 0.4, 3, 0.6, 0.6);
     // Dragged along, it lies over the way it is pulled and leaves a little wake
     const u = o.userData; u.drag = (u.drag ?? 0) + ((q.dg && q.y > -1 ? 1 : 0) - (u.drag ?? 0)) * Math.min(1, dt * 1.5); const vx = q.x - (u.wasX ?? q.x), vz = q.z - (u.wasZ ?? q.z), go = Math.hypot(vx, vz); u.wasX = q.x; u.wasZ = q.z;
     if (go > 1e-4) { const k = Math.min(1, dt * 2); u.dx = (u.dx ?? 0) + (vx / go - (u.dx ?? 0)) * k; u.dz = (u.dz ?? 0) + (vz / go - (u.dz ?? 0)) * k; }
@@ -708,7 +714,7 @@ export class Stage {
   // The cable from the hatch behind your boat's sail to the buoy
   drawTether(q, me, dt, seen) {
     if (!me?.alive) return; const o = this.place('T' + q.i, createTether, { x: me.x, y: me.y, z: me.z }, seen), c = Math.cos(me.p ?? 0), b = (this.tmp15 ??= {}); Object.assign(b, { x: q.x, y: q.y > -1 ? waveHeight(q.x, q.z, this.time) * 0.9 - 1.2 : q.y - 1, z: q.z });
-    o.userData.haul({ x: me.x - Math.sin(me.h) * c * BUOYHATCH[2], y: me.y + 5.8 - Math.sin(me.p ?? 0) * BUOYHATCH[2], z: me.z + Math.cos(me.h) * c * BUOYHATCH[2] }, b, q.ta ? 1 : 0, dt);
+    o.userData.haul({ x: me.x - Math.sin(me.h) * c * BUOYHATCH[2], y: me.y + BUOYHATCH[1] - 0.15 - Math.sin(me.p ?? 0) * BUOYHATCH[2], z: me.z + Math.cos(me.h) * c * BUOYHATCH[2] }, b, q.ta ? 1 : 0, dt);
   }
   // One helicopter's door gun on another: bursts of tracer
   doorGun(e) { this.bursts.push({ i: e.i, j: e.j, t: 0, hold: {} }); }
@@ -797,7 +803,7 @@ export class Stage {
     if (far > 160 && m.age > 6) return; // a metre tall: nothing to see from here
     const o = this.place('n' + m.i, createMine, m, seen), open = clamp((m.age - 1.6) / 1.9, 0, 1), sway = this.time * 0.7 + m.i, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
     if (o.userData.open !== open) { o.userData.open = open; o.userData.pose(open); }
-    o.position.y += Math.sin(sway) * 0.03; o.rotation.x = Math.sin(sway * 0.8) * 0.025 + Math.max(0, 1 - m.age / 2.5) * 0.9; o.rotation.z = Math.cos(sway * 0.63) * 0.025;
+    o.position.y += Math.sin(sway) * 0.03; o.rotation.x = Math.sin(sway * 0.8) * 0.025 + Math.max(0, 1 - m.age / 2.5) * 0.9; o.rotation.z = Math.cos(sway * 0.63) * 0.025; if (LANE && m.age < 2) { const k = clamp((m.age - 0.45) / 1.4, 0, 1); o.position.y -= Math.sin(sway) * 0.03 * (1 - k); o.rotation.z = o.rotation.z * k + (Math.PI / 2 - MINEDIP) * (1 - k * k * (3 - 2 * k)); o.rotation.x *= k; } // it leaves lying along its tube, and then stands up
     const rate = m.age < 1 ? 1.6 : m.age < 4 ? 0.7 : 0.03; // air shaken off as it leaves and as the ribs unfold
     for (let n = rate * dt * 60; Math.random() < n; n--) fx.emit('bubble', m.x + j(0.7), m.y + j(0.9), m.z + j(0.7), j(0.3), 0.5, j(0.3), 0.012 + Math.random() * 0.035, 1.5 + Math.random() * 1.5, 0.4, 0.7);
   }
@@ -814,11 +820,11 @@ export class Stage {
 
   drawDrone(d, dt, seen) {
     const o = this.place('q' + d.i, createDrone, d, seen), u = o.userData, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
-    u.animate(dt, clamp((d.age - 2) / 0.7, 0, 1));
+    u.animate(dt, clamp((d.age - 2) / 0.7, 0, 1)); if (SIZES) o.scale.setScalar(SIZES.drone);
     const sin = Math.sin(d.h), cos = Math.cos(d.h), out = d.f < 1, turn = Math.max(-1, Math.min(1, wrapAngle(d.h - (u.was ?? d.h)) / Math.max(dt, 0.001))); u.was = d.h;
     u.bank = (u.bank ?? 0) + (turn * 0.5 - (u.bank ?? 0)) * Math.min(1, dt * 3); o.rotation.z = -u.bank;
     u.haze.visible = !out || d.age > 1.4;
-    for (let n = dt * (out ? (d.age > 0.4 ? 190 : 60) : 16); Math.random() < n; n--) { // air shaken out of the tube, then a thin wake
+    for (let n = LANE && d.age < 2 ? 0 : dt * (out ? (d.age > 0.4 ? 190 : 60) : 16); Math.random() < n; n--) { // air shaken out of the tube, then a thin wake
       const b = out ? 4 + Math.random() * 5 : 4.4;
       fx.emit('bubble', d.x - sin * b + j(out ? 2.4 : 0.6), d.y + j(out ? 2 : 0.6), d.z + cos * b + j(out ? 2.4 : 0.6), j(2.4), 0.6, j(2.4), out ? 0.12 + Math.random() * 0.4 : 0.1 + Math.random() * 0.16, out ? 2.2 + Math.random() * 2 : 1.2, 0.6, 0.6);
     }
@@ -860,18 +866,18 @@ export class Stage {
     const seen = new Set(), fx = this.effects;
     if (state) {
       crews.match = state.who ?? 0; if (state.me) this.drawSub('me', state.me, seen, dt);
-      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); this.closing.done(); this.subsea.done(dt);
+      for (const c of state.c) if (c.l === 2 && c.alive) this.drawSub('s' + c.k, c, seen, dt); for (const h of state.hk ?? []) this.drawSub('hk' + h.i, h, seen, dt); this.closing.done(); this.subsea.done(dt);
       this.aloft = state.ac; for (const q of state.tr ?? []) this.drawTraffic(q, seen, dt);
       this.wakes.update(this.time, this.camera.position);
       for (const t of state.tp) {
         if (t.nd) { this.drawNeedle(t, dt, seen); continue; }
         if (t.nk) { this.drawNukeTorp(t, dt, seen); continue; }
-        const o = this.place('t' + t.i, t.lt ? createLightTorpedo : createTorpedo, t, seen); if (t.lt) o.scale.setScalar(1.5);
+        const o = this.place('t' + t.i, t.lt ? createLightTorpedo : createTorpedo, t, seen); if (t.lt) o.scale.setScalar(1.5); else if (SIZES) o.scale.setScalar(SIZES.torpedo);
         o.userData.animate(dt);
-        o.userData.trail += dt * 85;
+        const u = o.userData, free = t.lt ? 99 : mouth(fx, u, dt, t, Math.sin(t.h), 0, -Math.cos(t.h), 3.3); if (!free) continue; u.trail += dt * 85;
         while (o.userData.trail >= 1) {
           o.userData.trail -= 1;
-          const b = 4 + Math.random() * 3;
+          const b = Math.min(free, 4 + Math.random() * 3);
           fx.emit('bubble', t.x - Math.sin(t.h) * b, t.y + (Math.random() - 0.5), t.z + Math.cos(t.h) * b, (Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2, 0.35 + Math.random() * 0.7, 2 + Math.random() * 2, 0.8, 0.6);
         }
       }
@@ -897,7 +903,7 @@ export class Stage {
       }
     }
     this.shocks.update(this, dt);
-    for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
+    for (const [k, o] of this.objects) if (!seen.has(k)) { this.objects.delete(k); if (o.userData.follow && o.userData.out > 0.15) this.adrift.push({ o, left: 14 }); else this.discard(o); }
     this.adrift = this.adrift.filter((a) => { if ((a.left -= dt) <= 0) this.discard(a.o); else a.o.userData.follow(null, null, a.o.userData.out, 0, dt, this.floorAt); return a.left > 0; });
 
     this.drift(dt); this.float(dt); watchSkies(this, state, state ? [...state.ml, ...(state.hf ?? []), ...(state.jm ?? []), ...(state.jb ?? [])] : [], dt); this.drawFire(dt, state && [...state.ml, ...(state.hf ?? []), ...(state.ac ?? []).filter((q) => q.ak === 2), ...(state.jm ?? []), ...(state.jb ?? [])]);
@@ -944,7 +950,7 @@ export class Stage {
     this.echoes.update(this.objects, state?.pr);
     const mine = state?.sd?.find((d) => d.o), lit = mine ?? state?.sd?.[0], L = shared.uLamp.value;
     this.survey.update(mine);
-    if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, Math.min(1, lit.age * 0.6)); shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
+    if (lit) { const a = lit.p - 0.42; L.set(lit.x + Math.sin(lit.h) * 5, lit.y, lit.z - Math.cos(lit.h) * 5, LANE ? clamp((lit.age - 1.55) / 0.5, 0, 1) : Math.min(1, lit.age * 0.6)); /* in a tube of its own it lights the tube, not the hull around it */ shared.uLampDir.value.set(Math.sin(lit.h) * Math.cos(a), Math.sin(a), -Math.cos(lit.h) * Math.cos(a)); } else L.w = 0;
     this.under = this.camera.position.y < waveHeight(this.camera.position.x, this.camera.position.z, this.time);
     this.waterline.update(dt, this.camera, this.time, (up) => this.crossed(up));
     this.fish.update(dt); this.light(); this.deepNuke.update(dt, this.camera, this.under, this.onDeep); this.catchUp(state?.nb, state?.now);

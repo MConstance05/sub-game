@@ -1,10 +1,11 @@
 // Help from above. A radio buoy floats up from the boat and links it with aircraft: a radar plane that circles over the
 // place for a while, and a helicopter that hunts with a sonar on a cable, drops torpedoes and fires missiles. Whoever they are looking for can
 // destroy the buoy, which cuts the link, or shoot the aircraft down with surface-to-air missiles.
+import { sheltered } from './boatrules.js';
 import { WINGCRAFT, BUOY, AWACS, HELI, JET, SAM, WARSHIP, WORLD, ICBM, PRACTICE, SUB, ANTI, QUIET, clamp, wrapAngle, bearingTo } from './constants.js';
 import { factsOf, noBuoy, noSam } from './orders.js';
 import { inTurn, room } from './losses.js';
-import { outAt, HOLD, openPort, waits, rises, AIRDEFENCE, LEAN, BUOYHATCH } from './ports.js';
+import { outAt, HOLD, openPort, waits, rises, AIRDEFENCE, LEAN, LIES, BUOYHATCH, spotOf } from './ports.js';
 import { identify } from './traffic.js';
 import { drop, padOf, padHit } from './warship.js';
 import { hitShip } from './shipwreck.js';
@@ -33,7 +34,7 @@ export function dropBuoy(g, s) {
   if (noBuoy(factsOf(g, s))) return false;
   if (g.buoys.some((b) => b.owner === s.id && !b.dead)) return false; // one at a time
   s.buoys--; s.buoyCd = BUOY.cooldown;
-  const at = [0, BUOYHATCH[1] - 1.6, BUOYHATCH[2]], { x, y, z } = outAt(s, at); openPort(s, 'b0', HOLD.buoy);
+  const at = [0, BUOYHATCH[1] - LIES.buoy, BUOYHATCH[2]], { x, y, z } = outAt(s, at); openPort(s, 'b0', HOLD.buoy);
   g.buoys.push({ id: g.nextId++, owner: s.id, at, hold: HOLD.buoy, x, y, z, up: 0, strain: 0, left: BUOY.life, known: new Set(), dead: false });
   g.emit({ e: 'buoy' }, [s.id]);
   return true;
@@ -234,7 +235,7 @@ function strikeSurface(g, q, dt) {
   const F = HELI.hellfire; if ((q.dartIn = Math.max(0, q.dartIn - dt)) > 0 || q.darts <= 0) return;
   const can = (o, h) => { const d = Math.hypot(o.x - q.x, o.z - q.z); return d < F.range && d > F.near && !g.terrain.lineBlocked(q.x, q.y, q.z, o.x, h, o.z) ? d : null; };
   let best = null, low = Infinity;
-  for (const o of g.subs.values()) if (o.alive && !g.sameSide(o.id, q.owner) && o.id !== q.owner && -o.y <= F.awash) { const d = can(o, 5); if (d !== null && d < low) { best = o; low = d; } }
+  for (const o of g.subs.values()) if (o.alive && !g.sameSide(o.id, q.owner) && o.id !== q.owner && !sheltered(g, o) && -o.y <= F.awash) { const d = can(o, 5); if (d !== null && d < low) { best = o; low = d; } }
   if (!best) for (const o of g.traffic) if (o.kind === 'ship' && !o.lost && o.y > -5 && (o.war ? !g.sameSide(o.cid, q.owner) && !(q.home && !q.home.group) : o === q.mark)) { const d = can(o, 12); if (d !== null && d < low) { best = o; low = d; } }
   if (!best) return;
   const off = wrapAngle(bearingTo(q.x, q.z, best.x, best.z) - q.hdg); // it has to face it
@@ -290,7 +291,7 @@ export function fireSam(g, s, m = {}, auto = false) {
   const list = g.aircraft.filter((q) => q.state !== 'fall' && !g.sameSide(q.owner, s.id) && seesAir(g, s, q) && Math.hypot(q.x - s.x, q.y - s.y, q.z - s.z) < M.range && !(auto && g.sams.some((o) => o.owner === s.id && !o.dead && o.target === q)));
   const q = list.find((o) => `a${o.id}` === m.lock) ?? list.sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
   if (!q) { if (!auto) g.emit({ e: 'samNo' }, [s.id]); return false; }
-  const port = inTurn(s, 's', 'sam'), at = AIRDEFENCE[port].map((v, i) => v - [Math.sign(v) * Math.sin(LEAN), Math.cos(LEAN), 0][i] * 2.15), { x, y, z } = outAt(s, at), turned = (port % 2 ? 1 : -1) * Math.PI / 2, hdg = s.hdg + turned; // it leans out over the side as it leaves
+  const port = inTurn(s, 's', 'sam'), at = AIRDEFENCE[port].map((v, i) => v - [Math.sign(v) * Math.sin(LEAN), Math.cos(LEAN), 0][i] * LIES.sam), { x, y, z } = outAt(s, at), turned = (port % 2 ? 1 : -1) * Math.PI / 2, hdg = s.hdg + turned; // it leans out over the side as it leaves
   openPort(s, 's' + port, HOLD.sam); s.sams--; s.used.sam++; s.samCd = M.cooldown; s.transient = Math.max(s.transient, 0.4); s.flare = Math.max(s.flare, ANTI.exposed);
   if (g.practice && s.sams === 0) s.samRestock = M.restock;
   g.sams.push({ id: g.nextId++, owner: s.id, target: q, at, hold: HOLD.sam, turned, x, y, z, hdg, pitch: Math.PI / 2 - LEAN, v: M.rise, t: 0, air: false });
@@ -413,10 +414,10 @@ export function airSeen(g, id, all) {
   const own = me && flownBy(g, id);
   return {
     me: me && { ...(own && { fy: own.id, ...pilotSeen(own), ...doorHeat(own) }), bn: me.buoys, bcl: r1(me.buoyCd), bw: b ? (b.up >= BUOY.start ? 2 : 1) : 0, lk: linked(g, id) ? 1 : 0, aw: me.awacs, awl: plane ? Math.ceil(plane.left) : 0, hc: g.aircraft.some((q) => q.owner === id && q.kind === 'heli') || me.heliCd > 0 ? 0 : 1, hcd: Math.ceil(me.heliCd), sm: me.sams === Infinity ? -1 : me.sams, smc: r1(me.samCd), ...jetMe(g, me) }, ...jetArms(g, id, all, me),
-    by: g.buoys.filter((q) => !(q.hold > 0)).filter((q) => all || q.owner === id || q.known.has(id) || radarSees(g, id, q)).map((q) => ({ i: q.id, ...whose(q), x: r1(q.x), y: r1(q.y), z: r1(q.z), up: q.up >= BUOY.start ? 1 : 0, ...(q.drawn && { dg: 1 }), ...(q.owner === id && me ? { left: Math.ceil(q.left), cl: Math.max(1, Math.ceil(cableOf(q, me) / 10) * 10), ...(q.strain > 0.3 ? { st: 1 } : {}), ...(q.taut && { ta: 1 }) } : {}) })),
+    by: g.buoys.filter((q) => !(q.hold > 0)).filter((q) => all || q.owner === id || q.known.has(id) || radarSees(g, id, q)).map((q) => ({ i: q.id, ...whose(q), ...spotOf(q, me), up: q.up >= BUOY.start ? 1 : 0, ...(q.drawn && { dg: 1 }), ...(q.owner === id && me ? { left: Math.ceil(q.left), cl: Math.max(1, Math.ceil(cableOf(q, me) / 10) * 10), ...(q.strain > 0.3 ? { st: 1 } : {}), ...(q.taut && { ta: 1 }) } : {}) })),
     ac: g.aircraft.filter((q) => all || seesAir(g, me, q)).map((q) => ({ i: q.id, ak: q.kind === 'heli' ? 1 : q.kind === 'jet' ? 2 : 0, ...whose(q), x: r2(q.x), y: r2(q.y), z: r2(q.z), h: r3(q.hdg), p: r3(q.pitch), r: r3(q.roll), v: r1(q.v), ...(q.cable > 0 ? { cb: r3(q.cable) } : {}), ...((q.power ?? 1) < 1 ? { rp: r3(q.power) } : {}), ...(q.state === 'fall' ? { fa: 1 } : {}), ...(q.ht && { ht: r3(q.ht) }), ...(q.hp < 60 ? { hu: q.hp < 30 ? 2 : 1 } : {}), ...(q.owner === id && q.kind === 'plane' ? { cx: r0(q.cx), cz: r0(q.cz), on: q.state === 'on' ? 1 : 0 } : {}), ...(q.kind === 'jet' ? jetSeen(g, q, q.owner === id) : {}), ...(q.kind === 'heli' ? { tl: q.fish, hl: q.darts, ...doorSeen(g, q), ...(q.owner === id && { fl: q.flares, cx: r0(q.cx), cz: r0(q.cz), sp: 1 }) } : {}), ...(q.owner === id ? { left: q.state === 'go' ? 0 : Math.max(1, Math.ceil(q.left)) } : {}) })),
     ch: g.chutes.map((c) => ({ i: c.id, ...whose(c), x: r1(c.x), y: r1(c.y), z: r1(c.z), h: r3(c.hdg), p: r3(-Math.min(1.35, c.t * 1.1)), op: c.t > 0.5 ? 1 : 0 })),
     hf: withEnded(g, 'fires').map((m) => ({ i: m.id, ...ends(m), ...whose(m), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) })),
-    sa: withEnded(g, 'sams').filter((m) => !(m.hold > 0)).filter((m) => all || m.owner === id || g.mastUp(me) || Math.hypot(m.x - me.x, m.z - me.z) < ANTI.heard || fromAir(g, id, m, ANTI.heard)).map((m) => ({ i: m.id, ...whose(m), w: m.air ? 0 : 1, ...ends(m), ...(m.pod && { pa: 1 }), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) })).concat(all || !me || g.mastUp(me) ? g.shields.map((m) => ({ i: m.id, ...whose(m), ...(m.pod ? { rm: 1 } : !m.cvn && { big: 1 }), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) })) : []),
+    sa: withEnded(g, 'sams').filter((m) => !(m.hold > 0)).filter((m) => all || m.owner === id || g.mastUp(me) || Math.hypot(m.x - me.x, m.z - me.z) < ANTI.heard || fromAir(g, id, m, ANTI.heard)).map((m) => ({ i: m.id, ...whose(m), w: m.air ? 0 : 1, ...ends(m), ...(m.pod && { pa: 1 }), ...spotOf(m, me), h: r3(m.hdg), p: r3(m.pitch) })).concat(all || !me || g.mastUp(me) ? g.shields.map((m) => ({ i: m.id, ...whose(m), ...(m.pod ? { rm: 1 } : !m.cvn && { big: 1 }), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) })) : []),
   };
 }

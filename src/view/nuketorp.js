@@ -1,6 +1,7 @@
 // The nuclear torpedo: longer than the others, with a blunt sonar nose, a banded warhead, a cooling jacket round its engine and a screw that turns
 // inside a long duct. It leaves its tube with a cap over its nose and its fins folded. Once it is clear the cap splits and falls away, the fins
 // swing out, and a ring of lamps round it glows amber until the warhead wakes, then beats red.
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
@@ -36,7 +37,7 @@ function skin() {
     g.restore();
   }
   for (let i = 0; i < 46; i++) { const y = rnd() * H, z = 2.62 + rnd() * 1.6; g.fillStyle = `rgba(${rnd() < 0.5 ? '96,70,34' : '30,28,26'},${0.08 + 0.12 * rnd()})`; g.fillRect(X(z), y, 40 + rnd() * 200, 2 + rnd() * 7); } // heat and exhaust on the tail
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+  const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
 function build() {

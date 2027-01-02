@@ -4,7 +4,8 @@
 // Everything is in the hull's own coordinates and wears its paint, so it needs no material of its own.
 import * as THREE from 'three';
 import { refined } from './refine.js';
-import { CRUISE, AIRDEFENCE, SILOS, COUNTERS, BUOYHATCH, LEAN } from '../sim/ports.js';
+import { CRUISE, AIRDEFENCE, SILOS, COUNTERS, BUOYHATCH, LEAN, PLACES } from '../sim/ports.js';
+import { USUAL } from '../boats/index.js';
 
 const TAU = Math.PI * 2, INSIDE = 6; // the paint's number for the inside of a tube: grime, its own lamps, and no tint of sea water
 const PAINT = [0.40, 0.42, 0.38], STEEL = [0.30, 0.31, 0.32], DARK = [0.075, 0.08, 0.085], RUBBER = [0.028, 0.028, 0.030], BRASS = [0.34, 0.25, 0.11], RED = [0.42, 0.055, 0.035], YELLOW = [0.52, 0.36, 0.04], COVER = [0.40, 0.385, 0.335], BULB = [1, 0.90, 0.72];
@@ -16,6 +17,15 @@ const KIND = {
   a: { at: COUNTERS, r: 0.258, top: -0.36, deep: 4.2, lid: [0.29, -0.35], lamps: [[-1.0, 0.8]], pads: 8, rows: [-0.75, -2.1, -3.1], seg: 20 },
   b: { at: [BUOYHATCH], r: 0.715, top: -0.5, deep: 5.0, lid: [0.76, -0.33], lamps: [[-1.8, 0.8]], pads: 12, rows: [-2.6, -3.8], seg: 32 },
 };
+// A boat whose openings are made with linings of their own measures says so (`tubes`), and where the middle of every tube leads (its parts with `for`). Then the slanted tubes for torpedoes, mines, decoys and the SeaScan have linings too
+const LINES = {};
+if (USUAL.tubes) {
+  const MORE = { t: { lamps: [], pads: 6, rows: [-1.1, -2.6, -4.1, -5.6, -7.1], seg: 32, wet: true }, p: { lamps: [[-3.6, 1.57]], pads: 6, rows: [-2.3, -4.1, -5.9, -7.7, -9.0], seg: 32, wet: true }, m: { lamps: [], pads: 4, rows: [-0.7, -1.4], seg: 24, wet: true }, d: { lamps: [], pads: 4, rows: [], seg: 16, wet: true } };
+  for (const [k, t] of Object.entries(USUAL.tubes)) { const was = KIND[k] ?? { at: PLACES[k], ...MORE[k] }; KIND[k] = { ...was, ...t, deep: t.deep, ...(was.lid ? { lid: [t.r + 0.09, t.top + 0.16] } : {}), rows: was.rows.filter((h) => h > -t.deep + 0.5) }; }
+  for (const p of USUAL.parts) if (p.for && p.tube) { // from the end that lies deeper to the one at the skin
+    const [x, y, z] = PLACES[p.for[0]][+p.for.slice(1)], far = (q) => Math.hypot(q[0] - x, q[1] - y, q[2] - z), [q, o] = far(p.tube[0]) > far(p.tube[1]) ? p.tube : [p.tube[1], p.tube[0]], w = [o[0] - q[0], o[1] - q[1], o[2] - q[2]], l = Math.hypot(...w); LINES[p.for] = w.map((v) => v / l);
+  }
+}
 
 function builder() {
   const pos = [], nor = [], col = [], paint = [], idx = [], glow = [];
@@ -51,23 +61,23 @@ const PLAIN = [0.62, 0.15], METAL = [0.38, 0.75], SOFT = [0.9, 0], GLASS = [0.3,
 
 // One tube, standing at the origin with its mouth at height 0
 function buildTube(kind) {
-  const { r, top, deep, lamps, pads, rows, seg } = KIND[kind], b = builder(), big = kind === 'n', S = big ? 1 : Math.max(0.3, r / 0.995), floor = -deep, turn = (n, i, o = 0) => ((i + o) / n) * TAU;
+  const { r, top, deep, lamps, pads, rows, seg } = KIND[kind], b = builder(), big = kind === 'n', S = big ? 1 : Math.max(0.3, r / 0.995), floor = -deep, flat = LINES[kind + '0'] && 'tpb'.includes(kind) ? 0.35 : 1, /* in the narrow tubes of a boat with linings of their own what rubs is thin: fins pass within 2 cm */ turn = (n, i, o = 0) => ((i + o) / n) * TAU;
   const steps = Math.round((deep + top) / (big ? 0.42 : 0.5)), wall = []; for (let i = 0; i <= steps; i++) wall.push([r, top + ((floor - top) * i) / steps]);
-  b.lathe(wall.reverse(), seg, PAINT, PLAIN);
+  b.lathe(wall.reverse(), seg, LINES[kind + '0'] && 'tpmd'.includes(kind) ? PAINT.map((v) => v * 0.42) : PAINT, PLAIN); // where the sea stands between two shots, and daylight comes in at a slant, the lining is dark
   b.lathe([[r, top - 0.10 * S], [r - 0.035 * S, top - 0.07 * S], [r - 0.035 * S, top - 0.01], [r + 0.02, top]], seg, STEEL, METAL); // the lip of the lining
   // Welded rings between the lengths of the lining, each with its bolts
   const joints = big ? [-2.9, -5.65, -8.45] : [top - (deep + top) * 0.36, top - (deep + top) * 0.70];
   for (const h of joints) { b.lathe([[r, h - 0.075 * S], [r - 0.030 * S, h - 0.055 * S], [r - 0.030 * S, h + 0.055 * S], [r, h + 0.075 * S]], seg, STEEL, METAL); if (big) for (let i = 0; i < 24; i++) b.block(turn(24, i, 0.5), r - 0.028, h, 0.045, 0.045, 0.018, DARK, METAL); }
   // Rubber pads that hold the missile, on steel backs
-  for (const h of rows) for (let i = 0; i < pads; i++) { const a = turn(pads, i, 0.5), w = ((TAU * r) / pads) * 0.70; if (big) b.block(a, r, h, w * 1.08, 0.60, 0.022, STEEL, METAL); b.block(a, r - (big ? 0.02 : 0), h, w, (big ? 0.52 : 0.30 * S + 0.1), 0.048 * S, RUBBER, SOFT, { slope: 0.88 }); }
+  for (const h of rows) for (let i = 0; i < pads; i++) { const a = turn(pads, i, 0.5), w = ((TAU * r) / pads) * 0.70; if (big) b.block(a, r, h, w * 1.08, 0.60, 0.022, STEEL, METAL); b.block(a, r - (big ? 0.02 : 0), h, w, (big ? 0.52 : 0.30 * S + 0.1), 0.048 * S * flat, RUBBER, SOFT, { slope: 0.88 }); }
   // Rails the whole way down, pipes and cable trays between them
   const long = floor - top + 0.25;
-  for (let i = 0; i < 4; i++) { const a = turn(4, i, 0.5 / pads * 4), w = 0.075 * S; b.block(a, r, top + long / 2 - 0.12, w, -long, 0.060 * S, STEEL, METAL); b.block(a, r - 0.055 * S, top + long / 2 - 0.12, w * 0.4, -long, 0.010, BRASS, METAL); }
+  for (let i = 0; i < 4; i++) { const a = turn(4, i, 0.5 / pads * 4), w = 0.075 * S; b.block(a, r, top + long / 2 - 0.12, w, -long, 0.060 * S * flat, STEEL, METAL); b.block(a, r - 0.055 * S * flat, top + long / 2 - 0.12, w * 0.4, -long, 0.010 * flat, BRASS, METAL); }
   for (const [a, q, c] of big ? [[0.98, 0.030, STEEL], [1.06, 0.018, BRASS], [2.55, 0.026, RED], [4.12, 0.030, STEEL], [4.20, 0.018, DARK], [5.62, 0.022, YELLOW]] : [[0.98, 0.022, STEEL], [4.12, 0.018, BRASS]]) {
     const x = Math.cos(a) * (r - q * S - 0.004), z = Math.sin(a) * (r - q * S - 0.004); b.post(x, z, floor, top - 0.12 * S, q * S, big ? 7 : 5, c, METAL);
     if (big) for (let h = top - 0.5; h > floor; h -= 1.15) b.block(a, r, h, q * 3.4, 0.05, q * 2 + 0.012, DARK, METAL);
   }
-  if (big) { b.lathe([[1.0, -1.66], [0.882, -1.63], [0.882, -1.36], [0.90, -1.34]], seg, RUBBER, SOFT); b.lathe([[0.90, -1.34], [0.884, -1.30], [0.884, -0.99], [0.945, -0.78]], seg, STEEL, METAL); } // a round face on the model's seat, which has few corners
+  if (big) { const wide = (l) => l.map(([q, h]) => [(q * r) / 0.995, h]); b.lathe(wide([[1.0, -1.66], [0.882, -1.63], [0.882, -1.36], [0.90, -1.34]]), seg, RUBBER, SOFT); b.lathe(wide([[0.90, -1.34], [0.884, -1.30], [0.884, -0.99], [0.945, -0.78]]), seg, STEEL, METAL); } // a round face on the model's seat, which has few corners
   if (big) { // sockets for the missile's plugs, with their hoses, and a valve
     for (const [a, h] of [[2.05, -2.35], [5.18, -2.35], [2.05, -6.75]]) { b.block(a, r, h, 0.20, 0.30, 0.075, PAINT, PLAIN); b.block(a, r - 0.07, h + 0.04, 0.12, 0.12, 0.030, DARK, METAL); b.block(a, r - 0.07, h - 0.085, 0.13, 0.035, 0.012, YELLOW, PLAIN); b.post(Math.cos(a) * (r - 0.03), Math.sin(a) * (r - 0.03), h - 1.0, h - 0.15, 0.022, 6, RUBBER, SOFT); }
     b.block(2.55, r - 0.02, -4.0, 0.13, 0.13, 0.07, RED, PLAIN);
@@ -88,7 +98,7 @@ function buildTube(kind) {
 }
 
 // The cover over a loaded silo: a thin dome in eight leaves that the missile breaks through, held down by a ring of clamps
-function buildCover() {
+function buildCover(plan) { // plan: for a tube of another width
   const b = builder(), edge = 0.905, h0 = -0.70, up = 0.21, seg = 6, y = (q) => h0 + up * Math.sqrt(Math.max(0, 1 - (q / 0.93) ** 2));
   for (let i = 0; i < 8; i++) { // the leaves, a little apart, over a dark seam
     const a0 = (i / 8) * TAU + 0.006, a1 = ((i + 1) / 8) * TAU - 0.006, R = [0.165, 0.32, 0.48, 0.64, 0.78, edge], base = b.pos.length / 3;
@@ -102,6 +112,7 @@ function buildCover() {
   b.lathe([[edge - 0.03, h0 + 0.02], [edge - 0.03, h0 + 0.075], [1.03, h0 + 0.075]].reverse(), 48, STEEL, METAL);
   for (let i = 0; i < 24; i++) { const a = ((i + 0.5) / 24) * TAU; b.post(Math.cos(a) * 0.945, Math.sin(a) * 0.945, h0 + 0.07, h0 + 0.11, 0.021, 6, DARK, METAL); }
   for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; b.block(a, 1.02, h0 + 0.105, 0.11, 0.07, 0.15, DARK, METAL); }
+  if (plan) { const k = plan.r / 0.995, at = plan.top - 0.08; for (let i = 0; i < b.pos.length; i += 3) { b.pos[i] *= k; b.pos[i + 1] = at + (b.pos[i + 1] - h0) * k; b.pos[i + 2] *= k; } }
   shade(b, null, false);
   return b;
 }
@@ -129,18 +140,19 @@ function geometry(b) {
 // The same shape in tube `n`. Only the places are its own, the rest is shared
 function placed(name, kind, n, make) {
   return once(`${name}${n}`, () => {
-    const from = once(name, () => geometry(make())), { at, lean = 0 } = KIND[kind], [x, y, z] = at[n], side = -Math.sign(x) * lean, turn = new THREE.Matrix4().makeRotationZ(side), tilt = turn.clone().setPosition(x, y, z);
+    const from = once(name, () => geometry(make())), { at, lean = 0 } = KIND[kind], [x, y, z] = at[n], way = LINES[`${kind}${n}`], side = way ? way.join(' ') : -Math.sign(x) * lean, turn = way ? new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...way))) : new THREE.Matrix4().makeRotationZ(side), tilt = turn.clone().setPosition(x, y, z);
     const put = (all) => {
       const g = new THREE.BufferGeometry(); g.setIndex(all.index); for (const k of ['color', '_paint']) g.setAttribute(k, all.attributes[k]);
-      g.setAttribute('position', all.attributes.position.clone().applyMatrix4(tilt)); g.setAttribute('normal', lean ? all.attributes.normal.clone().applyMatrix4(turn) : all.attributes.normal); return g;
+      g.setAttribute('position', all.attributes.position.clone().applyMatrix4(tilt)); g.setAttribute('normal', lean || way ? all.attributes.normal.clone().applyMatrix4(turn) : all.attributes.normal); return g;
     };
     // The same with enough corners to bend. Tubes of a kind that stand equally high are cut up alike, so that is worked out once for all of them: it takes milliseconds, and moving the result to its place hardly any
-    const g = put(from), v = new THREE.Vector3(); g.userData.supple = (most) => put(once(`${name}${y} ${side} supple`, () => refined(from, (a, b, c) => { v.set(a, b, c).applyMatrix4(tilt); return most(v.x, v.y, v.z); }))); return g;
+    const g = put(from), v = new THREE.Vector3(); g.userData.supple = (most) => put(once(`${name}${way ? n : y} ${side} supple`, () => refined(from, (a, b, c) => { v.set(a, b, c).applyMatrix4(tilt); return most(v.x, v.y, v.z); }))); return g;
   });
 }
 const buildLid = (kind) => () => { const [r, h] = KIND[kind].lid, b = builder(); b.lathe([[0.001, h], [r, h]], 32, DARK, SOFT); return b; };
 
 export const hasTube = (kind) => kind in KIND;
 export const tubeShape = (kind, n) => placed(`tube ${kind} `, kind, n, () => buildTube(kind));
-export const coverShape = (n) => placed('cover ', 'n', n, buildCover);
+export const coverShape = (n, kind = 'n') => placed(`cover ${kind === 'n' ? '' : kind}`, kind, n, () => buildCover(USUAL.tubes && KIND[kind]));
+export const hasLid = (kind) => !!KIND[kind]?.lid;
 export const lidShape = (kind, n) => placed(`lid ${kind} `, kind, n, buildLid(kind));

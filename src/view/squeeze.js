@@ -55,7 +55,7 @@ export const canPack = (renderer) => { const gl = renderer.getContext(); return 
 export function packed(renderer) { const gl = renderer.getContext(), t = programs.get(gl); if (t) { gl.deleteProgram(t.bc7); gl.deleteProgram(t.bc5); gl.deleteVertexArray(t.empty); } programs.delete(gl); }
 
 export function pack(renderer, texture, what, { kind = null } = {}) {
-  const gl = renderer.getContext(), t = tools(gl), { width: w, height: h } = texture.image ?? {}; if (!t || !w || w % 4 || h % 4 || w & (w - 1) || h & (h - 1)) return null;
+  const gl = renderer.getContext(), t = tools(gl), { width: w, height: h } = texture.image ?? {}; if (!t || !w || w % 4 || h % 4) return null;
   renderer.initTexture(texture); if (kind) renderer.initTexture(kind); const raw = (x) => renderer.properties.get(x).__webglTexture; if (!raw(texture)) return null;
   const curve = texture.colorSpace === THREE.SRGBColorSpace, format = what === 'slope' ? t.five.COMPRESSED_RED_GREEN_RGTC2_EXT : curve ? t.seven.COMPRESSED_SRGB_ALPHA_BPTC_UNORM_EXT : t.seven.COMPRESSED_RGBA_BPTC_UNORM_EXT, p = what === 'slope' ? t.bc5 : t.bc7, levels = Math.floor(Math.log2(Math.max(w, h))) + 1;
   const blocks = gl.createTexture(), frame = gl.createFramebuffer(), shelf = gl.createBuffer(), out = gl.createTexture(), bw = w / 4, bh = h / 4, U = (n) => gl.getUniformLocation(p, n);
@@ -84,4 +84,17 @@ export function packAll(renderer, was, what = 'data') {
 export function packSkin(renderer, paint) {
   const { map, normalMap, roughnessMap, metalnessMap } = paint, flat = [map, roughnessMap].filter(Boolean), now = packAll(renderer, flat); if (now === flat) return; paint.map = now[0]; if (roughnessMap) paint.roughnessMap = now[1]; if (metalnessMap) { if (metalnessMap !== roughnessMap) throw new Error('shine and metal share one picture'); paint.metalnessMap = now[1]; }
   const one = [normalMap], [slopes] = packAll(renderer, one, 'slope'); if (slopes !== normalMap) { slopes.format = THREE.RED_GREEN_RGTC2_Format; paint.normalMap = slopes; }
+}
+
+// Paint that is drawn while the game loads (missiles, torpedoes, mines, aircraft) and never changes after that. `painted` notes such a picture; once everything is there all of them are packed in place: every
+// material keeps the picture it has, and only what lies on the card is a quarter as large. What is drawn later, and all of it after the card was taken away for a moment, is packed by the next call, or stays as it is
+const paints = new Set();
+export const painted = (texture) => { paints.add(texture); texture.addEventListener('dispose', () => paints.delete(texture)); return texture; };
+export async function packPaints(renderer, rest = () => {}) { // rest: waited for after every few of them, so that the page goes on answering
+  if (!canPack(renderer)) return 0; let n = 0;
+  for (const t of paints) {
+    const mine = renderer.properties.get(t); if (mine.packed && mine.packed === mine.__webglTexture) continue; const small = pack(renderer, t, 'color'); if (!small) continue;
+    renderer.getContext().deleteTexture(mine.__webglTexture); mine.packed = mine.__webglTexture = small.sourceTexture; if (++n % 4 === 0) await rest();
+  }
+  packed(renderer); return n;
 }

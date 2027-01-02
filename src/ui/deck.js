@@ -2,6 +2,7 @@
 // that closes at launch, red has gone. While the cursor is free the silos can be clicked. All places are in the drawing's own units
 import { symbol } from './icons.js';
 import { loadedIn } from '../sim/losses.js';
+import { USUAL } from '../boats/index.js';
 import { CRUISE, AIRDEFENCE, SILOS, COUNTERS } from '../sim/ports.js';
 
 const W = 158, H = 530, C = 79;
@@ -18,7 +19,7 @@ const HULL = `<g transform="translate(4 0)"><path class="hull" d="M75 14C93 16 1
 export class Deck {
   constructor(root) {
     this.root = root; this.last = new Map(); this.hover = null;
-    root.innerHTML = `<svg class="whole" viewBox="0 0 ${W} ${H}">${HULL}<g class="x" data-hide="1"><rect x="130" y="0" width="28" height="28" fill="transparent"/><path d="M140 9L148 17M148 9L140 17"/></g>${PORTS.map((p) => `<g class="p" data-p="${p.k}${p.i}"></g>`).join('')}<text x="${C}" y="517" text-anchor="middle"><tspan></tspan><tspan dx="4"></tspan></text></svg><div class="shut" data-hide="1"><svg viewBox="8 1 14 27"><path class="hull" d="M15 4C18 6 19 9 19 12V20L17 25H13L11 20V12C11 9 12 6 15 4Z"/></svg><kbd>O</kbd>Show submarine</div>`;
+    root.innerHTML = `<svg class="whole" viewBox="0 0 ${W} ${H}">${USUAL.above ?? HULL}<g class="x" data-hide="1"><rect x="130" y="0" width="28" height="28" fill="transparent"/><path d="M140 9L148 17M148 9L140 17"/></g>${PORTS.map((p) => `<g class="p" data-p="${p.k}${p.i}"></g>`).join('')}<text x="${C}" y="517" text-anchor="middle"><tspan></tspan><tspan dx="4"></tspan></text></svg><div class="shut" data-hide="1"><svg viewBox="8 1 14 27"><path class="hull" d="M15 4C18 6 19 9 19 12V20L17 25H13L11 20V12C11 9 12 6 15 4Z"/></svg><kbd>O</kbd>Show submarine</div>`;
     this.at = PORTS.map((p) => root.querySelector(`[data-p=${p.k}${p.i}]`)); this.words = [...root.querySelectorAll('tspan')];
     root.addEventListener('mouseover', (e) => { this.hover = e.target.closest('[data-p]')?.dataset.p ?? null; });
     root.addEventListener('mouseleave', () => { this.hover = null; });

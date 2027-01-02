@@ -57,6 +57,10 @@ function round(level) { // stands in the lee, 9 m high, its crown reaching almos
   const balls = [[0, 3.9, 0, 2.7, 2.5], [0.5, 6.4, 0.3, 1.9, 1.9], [-1.6, 3.1, 1.0, 1.7, 1.6], [1.7, 3.3, -0.9, 1.8, 1.7], [-0.7, 5.3, -1.2, 1.7, 1.6], [0.3, 8.0, 0, 1.0, 1.1]]; (level === 2 ? [[0.1, 4.6, 0, 2.7, 3.5]] : level ? balls.slice(0, 2) : balls).forEach((b, i) => ball(s, b, [3, 1, 1][level], i * 5.3 + 1, low, high)); return s.done();
 }
 function bush(level) { const s = sheet(); [[0, 0.5, 0, 1.15, 0.8], [0.9, 0.35, 0.5, 0.8, 0.6], [-0.6, 0.3, 0.7, 0.75, 0.5]].slice(0, level ? 1 : 3).forEach((b, i) => ball(s, b, level ? 1 : 3, i * 5.1 + 2, [0.040, 0.052, 0.020], [0.155, 0.175, 0.052])); return s.done(); }
+function clipped(level) { // a piece of a clipped hedge, 1.5 m long, 1 m high and wide
+  const s = sheet(), n = [7, 2][level], g = new THREE.BoxGeometry(1.5, 1, 1, n * 2, n, n).toNonIndexed(), P = g.attributes.position, M = g.attributes.normal, all = []; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), e = (v) => 1 - 0.09 * Math.max(0, Math.abs(v) * 2 - 0.6) ** 2, k = 1 + 0.07 * noise2(x * 3.1 + z * 2.3, y * 3.7 - z * 1.9, 5) + 0.04 * noise2(x * 8 + y * 5, z * 8, 9), u = y + 0.5; all.push([[x * (1 + 0.02 * k), 0.5 + y * k * e(z), z * k * e(y)], [M.getX(i) * 0.7 + x * 0.3, M.getY(i) * 0.8 + 0.3 + y * 0.5, M.getZ(i) + z * 0.5], [0.040 + 0.10 * u, 0.060 + 0.125 * u, 0.024 + 0.038 * u, 0.4]]); }
+  for (let i = 0; i < all.length; i += 3) s.tri(all[i][0], all[i + 1][0], all[i + 2][0], all[i][1], all[i + 1][1], all[i + 2][1], all[i][2], all[i + 1][2], all[i + 2][2]); return s.done();
+}
 function tuft() { const s = sheet(), rnd = seeded(17); for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = rnd() * 0.32, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.45 + rnd() * 0.5, o = 0.18 + rnd() * 0.3, w = 0.022, c = Math.cos(a), d = Math.sin(a), low = [0.10, 0.105, 0.045, 0], mid = [0.24, 0.23, 0.11, 0], top = [0.44, 0.39, 0.22, 0], n = [c * 0.4, 1, d * 0.4], A = [x - d * w, -0.05, z + c * w], B = [x + d * w, -0.05, z - c * w], M = [x + c * o * 0.4 - d * w * 0.7, h * 0.65, z + d * o * 0.4 + c * w * 0.7], N = [x + c * o * 0.4 + d * w * 0.7, h * 0.65, z + d * o * 0.4 - c * w * 0.7], T = [x + c * o, h, z + d * o]; s.tri(A, B, M, n, n, n, low, low, mid); s.tri(B, N, M, n, n, n, low, mid, mid); s.tri(M, N, T, n, n, n, mid, mid, top); } return s.done(); }
 
 // Pillars of old lava, as they stand out of a cliff: six-sided, packed close, each broken off at a height of its own. The top is at 0, the front looks to -z
@@ -137,5 +141,7 @@ export function createPlants(terrain, { throughWater, boulder, rockMaterial }) {
     if (!under) choose(group.userData, camera, reach, false); choose(stones.userData, camera, under ? 1 : reach, under);
   };
   const closest = (sets, c, least) => { for (let i = 0; i < sets.length; i++) { const q = sets[i], d = gap(q.c, c) - q.r; if (d < least) least = d; } return least; }, near = (c) => closest(stones.userData.sets, c, closest(group.userData.sets, c, Infinity)), casters = (x, z, r) => [group, stones].flatMap((g) => g.userData.sets.filter((q) => !q.flat && (q.until[0] !== 170 || q.all.length > 1)).filter((q) => Math.hypot(q.c.x - x, q.c.z - z) < q.r + r).map((q) => q.all[Math.min(1, q.all.length - 1)])); // the simpler shapes will do for a shadow
-  return { group, stones, fill, show, near, casters };
+  /** What others plant themselves, in beds and along streets, of the same leaves: shapes close by and further away, and their material */
+  let set = null; const garden = () => (set ??= { mat, tree: O, leaning: B, bush: C, hedge: [0, 1].map(clipped) });
+  return { group, stones, fill, show, near, casters, garden };
 }

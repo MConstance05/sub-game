@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { shared, waveHeight } from './water.js';
 
-const LENS = 2.4, RUN_OFF = 2.6; // metres to the glass; seconds for it to clear
+const GLASS = 2.4, APART = 0.5, RUN_OFF = 2.6; // metres to the glass; how far from the surface each half of a split picture is taken; seconds for the glass to clear
 
 export function createWaterline(renderer) {
   const u = { uAir: { value: null }, uLine: { value: new THREE.Vector4() }, uWave: { value: new THREE.Vector3() }, uSplit: { value: 0 }, uWet: { value: 0 }, uAdapt: { value: 0 }, uAspect: { value: 1 }, uTime: shared.uTime, uNormals: shared.uNormals, uDaylight: shared.uAir };
@@ -63,9 +63,11 @@ export function createWaterline(renderer) {
   }
 
   return {
+    // Whose eyes these are. null: a camera in its big glass. { lens, aside }: somebody on foot, whose eyes get wet only where they are. { dry: true }: somebody inside a boat who looks out, with no sea at their eyes however high it stands outside
+    eyes: null,
     // onCross(up) is called once each time the lens goes through the surface
     update(dt, camera, time, onCross) {
-      const c = camera.position, under = c.y < waveHeight(c.x, c.z, time);
+      const c = camera.position, under = !this.eyes?.dry && c.y < waveHeight(c.x, c.z, time);
       const cut = !last || Math.hypot(c.x - last.x, c.y - last.y, c.z - last.z) > 25; // a jump to another view is not a crossing
       wet = Math.max(0, wet - dt / RUN_OFF); adapt *= Math.exp(-dt * 2.2);
       if (cut || under) wet = 0;
@@ -77,8 +79,8 @@ export function createWaterline(renderer) {
     warm: () => renderer.compileAsync(scene, flat),
     // light(under) sets the scene up for air or water
     render(world, camera, time, light) {
-      camera.updateMatrixWorld();
-      const e = camera.matrixWorld.elements, c = camera.position, t = Math.tan((camera.fov * Math.PI) / 360) * LENS, w = t * camera.aspect;
+      camera.updateMatrixWorld(); if (this.eyes?.dry) { light(false); renderer.render(world, camera); return; }
+      const LENS = this.eyes?.lens ?? GLASS, ASIDE = this.eyes?.aside ?? APART, e = camera.matrixWorld.elements, c = camera.position, t = Math.tan((camera.fov * Math.PI) / 360) * LENS, w = t * camera.aspect;
       r.set(e[0], e[1], e[2]); up.set(e[4], e[5], e[6]); f.set(-e[8], -e[9], -e[10]);
       const at = (s) => waveHeight(c.x + f.x * LENS + r.x * w * s, c.z + f.z * LENS + r.z * w * s, time);
       u.uLine.value.set(c.y + f.y * LENS, r.y * w, up.y * t, 0); u.uWave.value.set(at(-1), at(0), at(1)); u.uAspect.value = camera.aspect;
@@ -93,9 +95,9 @@ export function createWaterline(renderer) {
         seat.copy(c);
         const line = band();
         if (line) only(line[0] - BENT, 1);
-        c.y = Math.max(seat.y, sea + 0.5); light(false); renderer.render(world, camera); grab();
+        c.y = Math.max(seat.y, sea + ASIDE); light(false); renderer.render(world, camera); grab();
         if (line) only(0, line[1] + (shared.uDeeps.value > 0 ? SEEN_BENT : 0.01));
-        c.y = Math.min(seat.y, sea - 0.5); light(true); renderer.render(world, camera); renderer.setScissorTest(false);
+        c.y = Math.min(seat.y, sea - ASIDE); light(true); renderer.render(world, camera); renderer.setScissorTest(false);
         c.copy(seat); camera.updateMatrixWorld();
       }
       u.uSplit.value = split ? 1 : 0; u.uWet.value = wet; u.uAdapt.value = adapt;

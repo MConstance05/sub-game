@@ -31,9 +31,12 @@ export function createBreakup(stage) {
     w.pieces.push(p);
     return p;
   }
+  // What the water that was already in it does to a piece that reaches from a to b: a full one goes down faster than one with air in it, and by its heavier end. e.wa: [from, to, how full], only boats with rooms that fill send it
+  function laden(w, p, a, b) { let all = 0, full = 0, lean = 0; for (const [from, to, share] of w.e.wa ?? []) { const l = Math.min(to, b) - Math.max(from, a); if (l > 0) { full += l * share; lean += l * share * ((Math.min(to, b) + Math.max(from, a)) / 2 - (a + b) / 2); } } all = Math.max(1, b - a); p.sink *= 0.85 + 0.6 * Math.min(1, full / all); p.w.x += Math.max(-0.12, Math.min(0.12, (lean / (all * all)) * 0.9)); }
   // The pieces are made one a frame while the hull still bends, because all at once would hold up the picture
   function prepare(w, cuts) {
-    for (const z of cuts) { w.ahead.push(() => w.spare.push(boat(w))); for (const s of [1, -1]) if (Math.abs(z) < 50) w.ahead.push(() => w.loose.set(looseKey(z, s), looseEnds(z, s))); }
+    w.fine = !!w.o?.userData.readyEnd; /* its strips are still there, so what flies off is small */ for (const z of cuts) for (const s of [1, -1]) if (Math.abs(z) < 50) w.o?.userData.askEnd?.(z, s); // made beside the page, where that is possible
+    for (const z of cuts) { w.ahead.push(() => w.spare.push(boat(w))); for (const s of [1, -1]) if (Math.abs(z) < 50) w.ahead.push(function end() { const u = w.o?.userData; if (u?.askEnd?.(z, s)) w.ahead.push(end); else if (u?.readyEnd) u.readyEnd(z, s); else w.loose.set(looseKey(z, s), looseEnds(z, s)); }); }
   }
   function split(w, cuts, motions, sailToo = true) {
     scene.remove(w.o);
@@ -42,7 +45,7 @@ export function createBreakup(stage) {
     for (let i = 0; i < edges.length - 1; i++) {
       const o = i ? w.spare.shift() ?? boat(w) : w.o, from = edges[i], to = edges[i + 1];
       o.userData.bend(0, 0); o.userData.slice(from, to, sailToo, w.loose);
-      piece(w, o, (Math.max(from, -52) + Math.min(to, 52)) / 2, { lift: bendAt((Math.max(from, -52) + Math.min(to, 52)) / 2, z0, amount), tilt: i === 0 ? -amount : i === edges.length - 2 ? amount : 0, size: (Math.min(to, 52) - Math.max(from, -52)) / 2, ...motions[i] }, [from, to].filter((z) => Math.abs(z) < 90));
+      const p = piece(w, o, (Math.max(from, -52) + Math.min(to, 52)) / 2, { lift: bendAt((Math.max(from, -52) + Math.min(to, 52)) / 2, z0, amount), tilt: i === 0 ? -amount : i === edges.length - 2 ? amount : 0, size: (Math.min(to, 52) - Math.max(from, -52)) / 2, ...motions[i] }, [from, to].filter((z) => Math.abs(z) < 90)); if (w.e.wa) laden(w, p, Math.max(from, -52), Math.min(to, 52));
     }
     w.o = null; w.ahead = []; for (const o of w.spare) o.userData.dispose(); w.spare = [];
   }
@@ -55,7 +58,7 @@ export function createBreakup(stage) {
       f.burst('cloud', 46 * size, p.x, p.y, p.z, 20, 10, 5, { growth: 1.9, up: 4, alpha: 0.3, spread: 5 });
     } else f.burst('smoke', 60 * size, p.x, p.y + 4, p.z, 15, 8, 5, { growth: 2.4, up: 9, alpha: 0.6, spread: 5 });
     if (p.y < -2) f.emit('glow', p.x, p.y, p.z, 0, 0, 0, 22 * size, 0.14, 0.6, 0.9); else f.burst('fire', 24 * size, p.x, p.y, p.z, 13, 8, 0.6, { growth: 1.3, spread: 4 });
-    stage.scatter(p, Math.round(22 * size), 2.7, null, 26);
+    stage.scatter(p, Math.round(22 * size), w.fine ? 1.1 : 2.7, null, 26);
   }
 
   // Each plan is a list of [seconds, what happens]
@@ -192,6 +195,7 @@ export function createBreakup(stage) {
       });
     },
     clear() { wrecks.forEach(remove); wrecks = []; },
+    pieces() { return wrecks.flatMap((w) => w.pieces.map((p) => ({ o: p.o, age: w.t, squash: p.squash ?? 0 }))); }, // for whoever shows what is inside of them
     middle(w, out) { // where a camera should look
       if (!w.pieces.length) return out.copy(w.at);
       out.set(0, 0, 0); let n = 0;

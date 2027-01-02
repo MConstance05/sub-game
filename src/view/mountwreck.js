@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { lumpy } from './tornplate.js';
 import { wreckMat } from './deckwreck.js';
+import { slim, welded } from './lean.js';
 
 const chance = (seed) => { let a = seed | 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
@@ -40,7 +41,7 @@ function shape(pos, col, hole) {
   const n = pos.length / 3, N = new Float32Array(pos.length), F = new Float32Array(n), near = new Map(), key = (i) => Math.round(pos[i] * 200) * 73856093 ^ Math.round(pos[i + 1] * 200) * 19349663 ^ Math.round(pos[i + 2] * 200) * 83492791;
   for (let t = 0; t < n; t += 3) { const i = t * 3, ax = pos[i + 3] - pos[i], ay = pos[i + 4] - pos[i + 1], az = pos[i + 5] - pos[i + 2], bx = pos[i + 6] - pos[i], by = pos[i + 7] - pos[i + 1], bz = pos[i + 8] - pos[i + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z) || 1; F[t] = x / l; F[t + 1] = y / l; F[t + 2] = z / l; for (let k = 0; k < 3; k++) { const h = key(i + k * 3); let a = near.get(h); if (!a) near.set(h, (a = [])); a.push(t); } }
   for (let t = 0; t < n; t += 3) for (let k = 0; k < 3; k++) { const i = (t + k) * 3; let x = 0, y = 0, z = 0; for (const s of near.get(key(i))) if (F[s] * F[t] + F[s + 1] * F[t + 1] + F[s + 2] * F[t + 2] > 0.6) { x += F[s]; y += F[s + 1]; z += F[s + 2]; } const l = Math.hypot(x, y, z) || 1; N[i] = x / l; N[i + 1] = y / l; N[i + 2] = z / l; }
-  const g = new THREE.BufferGeometry(); for (const [name, a, w] of [['position', new Float32Array(pos), 3], ['normal', N, 3], ['color', new Float32Array(col), 3], ['aHole', new Float32Array(hole), 1]]) g.setAttribute(name, new THREE.BufferAttribute(a, w)); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+  const g = new THREE.BufferGeometry(); for (const [name, a, w] of [['position', new Float32Array(pos), 3], ['normal', N, 3], ['color', new Float32Array(col), 3], ['aHole', new Float32Array(hole), 1]]) g.setAttribute(name, new THREE.BufferAttribute(a, w)); const s = slim(welded(g)); s.computeBoundingBox(); s.computeBoundingSphere(); return s;
 }
 const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1);
 // `o`: the whole one, standing up. `kind`: one of HOW. `way`: how it breaks. Returns { stay, off }: the wreck, and the pieces that fly, each { geo, mid }, all in its own directions

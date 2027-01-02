@@ -1,5 +1,6 @@
 // Bubbles, spray, smoke, blasts and sonar rings. One pool of points holds every particle, and the
 // graphics card moves them, so thousands cost almost nothing.
+import { dock, inDock } from './docked.js';
 import * as THREE from 'three';
 import { WAVE_SPEED } from './sonar.js';
 import { shared, SEEN, startTide, clearWaves, SWELL_GLSL } from './water.js';
@@ -82,7 +83,7 @@ export function createEffects(scene, terrain) {
         vec4 mv = viewMatrix * vec4(p, 1.0); vD = -mv.z;
         gl_Position = vA > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
         if (vA > 0.0 && vFlat > 0.99) { // drawn a little in front of itself, so a hull does not slice it in a hard line
-          float wide = aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t), z = mv.z + min(min(wide * 0.45, 2.2), vD * 0.4);
+          float wide = aInfo.z * (vK < 0.5 ? 2.7 : 1.0) * (1.0 + aShape.x * t), z = mv.z + min(vK > 4.5 && vK < 5.5 ? min(wide * 0.75, 7.0) : min(wide * 0.45, 2.2), vD * 0.4); // (a cloud of fine bubbles grows wide right beside the hull it came from)
           vec4 q = projectionMatrix * vec4(mv.xy, z, 1.0); gl_Position.z = q.z / q.w * gl_Position.w;
         }
         vOver = 9.0; if (vSoot < -0.5 && uUnder < 0.5) { float wide = aInfo.z * (1.0 + aShape.x * t); vOver = (p.y - (uWaves > 0 ? swell(p.xz).x : 0.0)) / wide + 9.0 * (1.0 - smoothstep(5.0, 14.0, wide)); } // mist: how far its middle is above the sea, for its own width. Small puffs, such as splashes of shells, stay as they are
@@ -162,6 +163,7 @@ export function createEffects(scene, terrain) {
 
   let next = 0, first = -1, count = 0, whole = false;
   function emit(kind, x, y, z, vx, vy, vz, size, life, growth = 0, alpha = 1) {
+    if (dock.on && kind === 'bubble' && y > dock.size[2] && inDock(x, z)) return; // no bubbles in a drained dock
     const i = next;
     next = (next + 1) % MAX;
     pos.setXYZ(i, x, y, z); vel.setXYZ(i, vx, vy, vz);
@@ -203,6 +205,7 @@ export function createEffects(scene, terrain) {
     m.frustumCulled = false;
     scene.add(m);
     live.push({ t: 0, time, step: (t) => { m.scale.setScalar(Math.max(0.01, start + (radius - start) * t ** ease)); m.material.uniforms.uA.value = strength * (1 - t) ** 1.4; }, end: () => { scene.remove(m); m.material.dispose(); } });
+    return m;
   }
   // A fixed set of lights, because adding lights later makes every material recompile
   const lamps = Array.from({ length: 2 }, () => { const l = new THREE.PointLight(0xffd9a0, 0, 500, 1.2); scene.add(l); return l; });
@@ -300,9 +303,9 @@ export function createEffects(scene, terrain) {
       if (y > -75) column(x, z, k * (1 - -y / 110));
     },
     // The gas charge that throws a decoy's canister out: a jet of churned water and bubbles along the way it leaves (`d`), which the
-    // sea soon stops, two pockets of air that wobble up, and small bubbles that dribble from the mouth. vx, vz: the boat's own speed
+    // sea soon stops, and small bubbles that dribble from the mouth. vx, vz: the boat's own speed
     podOut(x, y, z, d, vx, vz, first) {
-      if (first) flash(x + d.x * 5, y + d.y * 5, z + d.z * 5, 620, 0.5, 0x7fdcff);
+      if (first) flash(x + d.x * 5, y + d.y * 5, z + d.z * 5, 190, 0.5, 0x7fdcff);
       const jet = (kind, n, from, to, wide, size, life, growth, alpha, keep = 0.6) => {
         for (let i = 0; i < n; i++) {
           const v = rand(from, to), s = Math.random() * 0.9, w = wide * (0.3 + v / to);
@@ -311,8 +314,7 @@ export function createEffects(scene, terrain) {
       };
       jet('cloud', 7, 2, 13, 0.9, 0.55, 1.1, 2.4, 0.3);
       jet('bubble', 34, 3, 26, 1.5, 0.2, 1.5, 0.9, 0.75);
-      jet('pocket', 1, 3, 9, 1.2, 0.75, 1.8, 0.5, 0.8);
-      jet('bubble', 9, 0.2, 2.2, 0.5, 0.11, 2.8, 0.4, 0.6, 0.9);
+      jet('bubble', 16, 0.2, 2.2, 0.5, 0.11, 2.8, 0.4, 0.6, 0.9);
     },
     implosion(x, y, z, line, ball) {
       flash(x, y, z, 5200, 0.3, 0xd8efff); flash(x, y + 6, z, 2600, 0.9, 0x86d4ff);
@@ -336,7 +338,7 @@ export function createEffects(scene, terrain) {
       for (let i = 0; i < 20; i++) { const v = rand(1, 15); emit('mist', p.x + d.x * rand(0, 1), p.y + d.y * rand(0, 1), p.z + d.z * rand(0, 1), d.x * v + wide(1.8), d.y * v + rand(-0.4, 1.8), d.z * v + wide(1.8), rand(0.35, 0.9), rand(1, 2.6), 2.4, 0.34); }
     },
     // A missile leaves its tube in a ball of gas
-    eject(x, y, z) { burst('cloud', 46, x, y, z, 11, 6, 2.6, { growth: 1.7, up: 12, alpha: 0.4, spread: 3 }); burst('bubble', 260, x, y, z, 15, 1.7, 4, { up: 14, alpha: 0.8, spread: 4 }); },
+    eject(x, y, z) { burst('cloud', 64, x, y + 1, z, 11, 4.2, 2.6, { growth: 1.5, up: 12, alpha: 0.4, spread: 3 }); burst('bubble', 260, x, y, z, 15, 1.7, 4, { up: 14, alpha: 0.8, spread: 4 }); },
     // A nuclear missile is pushed out of its silo by steam: a skirt of gas spreads from the mouth and the missile stands clear of it
     silo(x, y, z) {
       flash(x, y + 1, z, 1400, 0.3, 0xcfeaff);
@@ -372,7 +374,7 @@ export function createEffects(scene, terrain) {
       flash(x, y, z, 14000, 0.12, 0xffd9a0); emit('glow', x + dx * 2, y, z + dz * 2, 0, 0, 0, 7, 0.07, 0.4, 1);
       for (let i = 0; i < 34; i++) { const k = Math.random(); emit('fire', x + dx * k * 7, y + k * 0.8, z + dz * k * 7, dx * 34 * k + rand(-3, 3), rand(-2, 4), dz * 34 * k + rand(-3, 3), rand(1.6, 3.4) * (1.1 - k * 0.6), rand(0.1, 0.26), 1.2, 1); }
     },
-    ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }); },
+    ping(x, y, z, own, reach = 1300) { shell(x, y, z, own === 'whale' ? 0x9fe8d8 : own ? 0x8fd0ff : 0xff6a4a, { radius: reach, time: reach / WAVE_SPEED, start: 8, power: 4, strength: own ? 0.24 : 0.42 }).name = 'ping'; },
     update(dt, height, fov, under, steps, eye, few = 1) {
       cloud.update(dt, under, steps, eye); embers.visible = evening();
       shared.uScale.value = height / (2 * Math.tan((fov * Math.PI) / 360));

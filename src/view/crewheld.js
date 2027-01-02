@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { throughWater } from './seabed.js';
 import { lampDark } from './lamps.js';
 import { packAll } from './squeeze.js';
-import { BEND_HEAD, BOOKWIDE as WIDE, bookData, crewBook, places, letGo } from './crewbook.js';
+import { BEND_HEAD, BOOKWIDE as WIDE, bookData, crewBook, places, wroteAll, letGo } from './crewbook.js';
 import shapeFile from '../assets/people/held.bin?url';
 import colorFile from '../assets/people/held-color.webp?url';
 import foldFile from '../assets/people/held-folds.webp?url';
@@ -60,6 +60,6 @@ export function createHeld(count) {
     const row = (rows[k] ??= own.take()); if (row < 0) return; const data = bookData(), at = row * WIDE * 4; if (kit.acts[act]) thingAt(kit, act, t, data, at);
     for (const n in bones) { const e = bones[n].elements, o = at + BONE[n] * 12; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[o + r * 4 + c] = e[c * 4 + r]; } m.setMatrixAt(k, place); w.setXY(k, row, parts);
   };
-  m.userData.done = (k) => { m.count = k; m.visible = k > 0; if (k) { w.needsUpdate = m.instanceMatrix.needsUpdate = crewBook.value.needsUpdate = true; } while (rows.length > k) { const r = rows.pop(); if (r >= 0) own.give(r); } };
+  m.userData.done = (k) => { m.count = k; m.visible = k > 0; if (k) { w.needsUpdate = m.instanceMatrix.needsUpdate = true; wroteAll(); } while (rows.length > k) { const r = rows.pop(); if (r >= 0) own.give(r); } };
   m.userData.dispose = () => { m.userData.done(0); own.room(-count); m.dispose(); letGo(geo); }; return m;
 }

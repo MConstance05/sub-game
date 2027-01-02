@@ -2,6 +2,7 @@
 // at one end, a stack of ribbed sound rings behind it that make the noise, slots that let the sea into its battery, and a small propeller
 // in a ring at the other end. A caged blue lamp on the nose and one on either side give it its light. Close by you see the
 // capsule itself, from further off a bright blue point of light. Close by, the light stands behind the capsule as a soft glow and never covers it.
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { glows } from './glow.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -23,7 +24,7 @@ function skin() {
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(214,218,206,0.82)';
   for (const y of [H * 0.25, H * 0.75]) { g.font = '700 25px Arial, sans-serif'; g.fillText('DECOY', X(0.095), y - 26); g.font = '600 15px Arial, sans-serif'; g.fillText('ACOUSTIC', X(0.095), y - 3); g.fillText('EXPENDABLE', X(0.095), y + 15); g.fillText('LOT 07-114', X(0.095), y + 34); }
   g.fillStyle = 'rgba(20,22,22,0.8)'; g.font = '600 14px Arial, sans-serif'; g.fillText('THIS END OUT', X(-0.12), H * 0.5);
-  const texture = (from) => { const t = new THREE.CanvasTexture(from); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  const texture = (from) => { const t = painted(new THREE.CanvasTexture(from)); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   // The same skin as its own lamps show it: dim all over, and bright blue right beside each lamp
   const e = document.createElement('canvas'); e.width = W; e.height = H; const q = e.getContext('2d'); q.drawImage(c, 0, 0); q.globalCompositeOperation = 'multiply'; q.fillStyle = 'rgb(122,156,168)'; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'lighter';
   const shine = (x, y, wide, tall) => { q.save(); q.translate(x, y); q.scale(wide, tall); const s = q.createRadialGradient(0, 0, 0, 0, 0, 1); s.addColorStop(0, 'rgba(60,190,255,0.95)'); s.addColorStop(0.35, 'rgba(20,120,220,0.42)'); s.addColorStop(1, 'rgba(0,60,160,0)'); q.fillStyle = s; q.fillRect(-1, -1, 2, 2); q.restore(); };
@@ -73,7 +74,7 @@ function build() { // along Z, nose first (towards -Z). A closed skin all round,
           if (vLamp > 0.5) { float near = 1.0 - smoothstep(10.0, 26.0, d); gl_PointSize = min(-aSize * uScale / d, 300.0); vGlow = aGlow * near; mv.z += 0.04; gl_Position = near > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); return; }
           vNear = 1.0 - smoothstep(12.0, 34.0, d); // from close by you see the capsule itself, from afar only its light
           float core = max(1.1 * aSize * uScale / d, 3.6 * aSize); // the light, never smaller than a few pixels
-          gl_PointSize = min(core * mix(9.0, 5.4, vNear), 560.0); vCore = core / gl_PointSize;
+          gl_PointSize = min(core * mix(9.0, 4.2, vNear), 560.0); vCore = core / gl_PointSize;
           gl_Position = projectionMatrix * mv; mv.z += mix(0.5, -0.35, smoothstep(0.35, 0.65, vNear)); vec4 q = projectionMatrix * mv; gl_Position.z = q.z / q.w * gl_Position.w; // the light lies over the capsule from afar, and behind it from close by
           vGlow = aGlow * exp(-pow(d * uFogDensity * 0.62, 2.0));
         }`,
@@ -82,7 +83,7 @@ function build() { // along Z, nose first (towards -Z). A closed skin all round,
         void main() {
           vec2 q = gl_PointCoord - 0.5; float d = length(q) * 2.0; if (d > 1.0) discard;
           if (vLamp > 0.5) { float s = 1.0 - d; gl_FragColor = vec4((vec3(0.75, 0.95, 1.0) * pow(s, 9.0) * 1.3 + vec3(0.03, 0.32, 0.85) * pow(s, 3.0) * 0.9) * vGlow, 1.0); return; }
-          float far = 1.0 - vNear, core = mix(pow(1.0 - d, 6.0) * 2.4, smoothstep(vCore, vCore * 0.45, d), far * far) * (0.12 + 0.88 * far), halo = pow(1.0 - d, 3.0) * mix(1.35, 1.25, far); // no edge to it up close
+          float far = 1.0 - vNear, core = mix(pow(1.0 - d, 6.0) * 2.4, smoothstep(vCore, vCore * 0.45, d), far * far) * (0.03 + 0.97 * far), halo = pow(1.0 - d, 3.0) * mix(0.34, 1.25, far); // no edge to it up close, and only a breath of it: ten of them in one place add up to a cloud of light
           gl_FragColor = vec4((vec3(0.62, 0.94, 1.0) * core + vec3(0.07, 0.42, 0.55) * halo * 0.75) * vGlow, 1.0);
         }`,
     }),

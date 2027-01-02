@@ -10,6 +10,7 @@ One line for each lesson that would apply again. Newest facts win. How to add: S
 - Blue water, and light that comes from the real waves and sun (86).
 - Working equipment with a reason, lamps and wear on a ship that had been bare: the cargo ship (104). Mechanical detail is where this work is strongest.
 - Restraint: vapour, foam, streaks and lamps only where and when they occur in reality.
+- Naval ports that belong to their island: turf and beach running into the yard, roads, buildings with a purpose, each dock a little different (2 January 2027, "they are great").
 - Being shown two to four different designs when the direction is open, with a recommendation.
 
 ## What came back, and the check it became
@@ -31,6 +32,9 @@ From the great white after 109. Its tail and outline were praised; these remaine
 - Noise taken off the skin until it was too smooth. **Removing a fault must not leave a gap.**
 - The mouth was improved by hiding the teeth. **A closed mouth, goggles or a helmet do not repair a face.** The deck crew has the same trouble beneath its helmets.
 - The side profile matched the photograph and was taken as proof for the whole head. **It proves one side only.**
+
+- One standard for everything in the picture (modern port, 2 January 2027: the main hall was detailed, the cars and side buildings were "flat, blank cubes"). Secondary things lower the whole scene. Go through the place by foot, and for each thing ask: has it a joint to the ground, edges, openings with depth, something behind the glass, a way for water to run off, a trace of use? It holds for all ports, bases and towns. The parts for it are made: `src/dev/port/facade.js`, `street.js`, `cars.js`.
+- Before building, name what real photographs of the kind show and what the present model lacks, and take the "before" pictures from the same places.
 
 ### Looks pasted on
 - Aircraft and equipment seemed placed on the deck until they had contact shadows (69).

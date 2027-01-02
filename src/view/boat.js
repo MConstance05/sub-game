@@ -5,19 +5,21 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clamp, wrapAngle } from '../sim/constants.js';
-import { TUBES, DECOYS, DECK, LAUNCHER } from '../sim/ports.js';
+import { TUBES, DECOYS, DECK, LAUNCHER, ARRAYPORT } from '../sim/ports.js';
 import { AWAY } from '../sim/pods.js';
 import { throughWater } from './seabed.js';
 import { takeOutline } from './lapping.js';
 import { MAX_SCARS, MAX_DENTS, measureSkin, hullPoint, hullMaterial, paintMaterial, tornPlates, bendAt, sunkAt, RIDES } from './hull.js';
 import { SAIL_Z, tileTexture, buildLooseEnds } from './fittings.js';
 import { buildInterior } from './interior.js';
+import { slim } from './lean.js';
 import { refined, refinedNear, letGo } from './refine.js';
 import { createDefence } from './defence.js';
 import { createAirBoxes } from './airboxes.js';
 import { createDeckGun, loadCiws } from './ciws.js';
 import { hasTube, tubeShape, coverShape, lidShape } from './silo.js';
 import plan from '../assets/submarine.json';
+import first from '../boats/multipurpose.js';
 import boat from '../assets/boat.pack?url';
 import launcher from '../assets/launcher.pack?url';
 import canister from '../assets/canister.pack?url';
@@ -41,6 +43,7 @@ function emptyDecoyTubes(o) {
   }
   p.needsUpdate = true;
 }
+let other = null; export const takeModel = (make) => { other = make; }; // another submarine in place of this one, for the developers who build the next (docs/new-submarine.md)
 export async function loadSubmarine() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all([loadCiws(), ...Object.entries({ boat, launcher, canister }).map(async ([name, url]) => {
@@ -86,13 +89,13 @@ function parts(model, fixed, moving) { // copies of the model's parts by name
 }
 // The launcher's doors, and in a group of its own what stands between them, which `settle` lets down and tilts with the deck where that has been pushed in
 function launcherParts(moving) {
-  const { part, list } = parts('launcher', moving, moving), stand = new THREE.Group(), z = LAUNCHER.z, damage = moving.userData.damage; stand.userData.stands = true;
-  stand.position.set(0, DECK, z); part.podpost.position.sub(stand.position); stand.add(part.podpost); const base = part.podpost.position.y - POST;
+  const { part, list } = parts('launcher', moving, moving), home = first.places.r[0], stand = new THREE.Group(), z = LAUNCHER.z, damage = moving.userData.damage; stand.userData.stands = true;
+  stand.position.set(0, DECK, z); part.podpost.position.sub(T.fromArray(home)); /* where it stands in its model file */ stand.add(part.podpost); const base = part.podpost.position.y - POST;
   const settle = () => {
     const at = (x, dz) => sunkAt(damage, x, DECK, z + dz), l = at(-1.3, 0), r = at(1.3, 0), f = at(0, -1.8), b = at(0, 1.8);
     stand.position.y = DECK - (at(0, 0) * 2 + l + r + f + b) / 6; stand.rotation.set(Math.atan2(b - f, 3.6), 0, Math.atan2(l - r, 2.6));
   };
-  return { part, list: [stand, ...list.filter((o) => o !== part.podpost)], base, settle };
+  return { part, list: [stand, ...(other ? [] : list.filter((o) => o !== part.podpost))], base, settle }; // another submarine has doors of its own
 }
 function pose(o, moves, v) { // one after the other, each over its own share of the way
   o.position.copy(o.userData.at); o.quaternion.identity();
@@ -117,7 +120,7 @@ function createLauncher(moving) {
   const load = (n) => { if (n === gone) return; if (n > gone && gone >= 0) kick = 0.07; gone = n; tubes.forEach((p, i) => cans.setMatrixAt(i, i < n ? M.makeScale(0, 0, 0) : M.makeTranslation(...p))); cans.instanceMatrix.needsUpdate = true; };
   load(0);
   return {
-    list, settle, mat: cans.material, dispose: () => cans.dispose(),
+    list, settle, open: () => at[0], mat: cans.material, dispose: () => cans.dispose(),
     mouth(n, p, way) { part.podbox.updateWorldMatrix(true, false); p.fromArray(plan.canisters[n % 24]); p.z -= 0.18; p.applyMatrix4(part.podbox.matrixWorld); way.set(0, 0, -1).transformDirection(part.podbox.matrixWorld); return true; },
     // [how far open, how far up, which way it faces, its tilt, tubes empty], easing between the host's reports. Says if it is still out
     pose(p, dt) {
@@ -140,7 +143,7 @@ function createTurret(moving, make) {
   const { part, list, base, settle } = launcherParts(moving), mat = paintMaterial(), body = make(mat), d = body.userData, at = [0, 0, 0, 0], speed = [0, 0]; let kick = 0, gone = -1;
   part.podlift.removeFromParent(); part.podplat.geometry = platform(part.podplat.geometry); part.podplat.add(body); body.position.y = FLOOR;
   return {
-    list, settle, mat, body, dispose: d.dispose, tail: d.tail, launch: d.launch, rest: d.rest, mouth: (n, p, way) => d.mouth(n, p, way),
+    list, settle, open: () => at[0], mat, body, dispose: d.dispose, tail: d.tail, launch: d.launch, rest: d.rest, mouth: (n, p, way) => d.mouth(n, p, way),
     pose(p, dt, far) {
       const want = p ?? [0, 0, 0, 0, gone], e = 1 - Math.exp(-dt * 14);
       for (let i = 0; i < 4; i++) { const w = i === 2 ? wrapAngle(want[2] - at[2]) : want[i] - at[i]; if (i > 1 && d.recoils) { const v = speed[i - 2], c = v - w * HEAVY, s = Math.exp(-HEAVY * dt); at[i] = wrapAngle(want[i] + (c * dt - w) * s); speed[i - 2] = (v - c * HEAVY * dt) * s; } else at[i] = Math.abs(w) < 0.0008 ? want[i] : i === 2 ? wrapAngle(at[2] + w * e) : at[i] + w * e; }
@@ -153,13 +156,17 @@ function createTurret(moving, make) {
   };
 }
 
+// For a submarine with a hull of its own: what stands in the launcher, by the number of the load
+export const podKind = (p) => TURRETS[p[5]] ?? 'cans', createPod = (kind, moving) => Object.assign(kind === 'cans' ? createLauncher(moving) : createTurret(moving, MAKE[kind]), { kind });
+
 // Where the towed array leaves the boat: the open tube on the outer edge of the starboard tail fin, part of the boat model
-export const ARRAY_PORT = [7.8, 0, 49.5];
+export const ARRAY_PORT = ARRAYPORT;
 
 export const looseKey = (z, s) => `${z}/${s}`, looseEnds = (z, s) => buildLooseEnds(z, s, Math.abs(Math.round(z)) + 1);
 
 // Everything drawn is shared between boats; only the damage on the skin belongs to each one
 export function createSubmarine() {
+  shared(); if (other) return other(); // what is common to all is made for another one too: the canisters use it
   const k = shared(), g = new THREE.Group();
   const skin = hullMaterial({ vertexColors: true }), damage = skin.userData.damage; damage.uHull.value = g.matrixWorld; const fixed = hullMaterial({ vertexColors: true }, damage, 'fixed'), moving = hullMaterial({ vertexColors: true }, damage, 'moving');
   const { part, list } = parts('boat', fixed, moving); part.skin.material = skin; takeOutline(part.skin.geometry); g.add(...list);
@@ -170,7 +177,7 @@ export function createSubmarine() {
 
   let soft = false; // it has been hit, and is drawn with the shapes that can bend
   let rooms = null, furnished = '', inside; // the rooms inside are only there once something has opened the hull
-  const holed = () => { if (inside) return; k.interior ??= refined(buildInterior(), () => 1.3); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); fit(); };
+  const holed = () => { if (inside) return; k.interior ??= slim(refined(buildInterior(), () => 1.3)); inside = new THREE.Mesh(k.interior, hullMaterial(k.rooms, damage, 'inside')); g.add(inside); fit(); };
   const add = (geo, mat) => { const o = new THREE.Mesh(soft && geo.attributes._paint ? bendable(geo) : geo, mat); g.add(o); return o; };
 
   let fine = null, own = null; // the skin that can bend everywhere, and the one that can near the marks only, which is much less to draw

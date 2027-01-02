@@ -55,7 +55,7 @@ Three kinds of statements are kept apart here:
 | Trial | State |
 | --- | --- |
 | Desktop version with Electron, to learn about compatibility | Approved. In a branch of its own, commissioned separately |
-| One submarine control room on a moving vessel, in first person | Intended before any decision about first person. Not commissioned yet |
+| The new submarine, inside and outside, in first person | Commissioned on 31 December 2026, extended on 2 January 2027 (`docs/submarine-requirements.md`). On its own branch. It replaces the public submarine only after the owner has tried and approved the finished version |
 
 ## Ideas for later
 
@@ -75,3 +75,5 @@ When the owner decides something that lasts, change it here in the same pull req
 | 31 December 2026 | The owner approves preparing the crews for release, and 444,000 and 199,000 triangles for their two shared files. Total of all files stays at 48 MB, graphics memory at 1,600 MB. The final word for the release is still to come |
 | 31 December 2026 | The crews work with the revised carrier deck and are ready for the owner's final word |
 | 1 January 2027 | The owner approves the look, download, triangles and rendering costs of the crews, and publishing them if the comparison with the faster main is acceptable. It is (`docs/character-diversity.md`), and they are released, with names on their overalls |
+| 2 January 2027 | The owner has walked through the new submarine and orders damage and flooding, crew movement, outside and weapons, inside, going out onto the hull, and the command room to be built (`docs/submarine-requirements.md`). Hull is never restored at sea. Menu and HUD redesign stay untouched |
+| 2 January 2027 | The files of the unpublished submarine are counted by themselves (`unpublished` in `tools/perf/budgets.json`); the sum with the game, the real first load and the memory are still reported each time, because it has to fit before its release. After the second walk the faults named by the owner come before port and dry dock (`docs/submarine-requirements.md`, section 9). An inflatable boat and boarding friends are wanted later |

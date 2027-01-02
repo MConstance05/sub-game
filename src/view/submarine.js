@@ -1,4 +1,5 @@
 // What the submarine fires, and the scraps that come off it. The boat itself is in boat.js. Noses point at -Z.
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { glows } from './glow.js';
 import { shared } from './water.js';
@@ -32,7 +33,7 @@ function torpedoSkin() {
   for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(50,34,14,${0.05 + 0.1 * Math.abs(Math.sin(i * 3.1))})`; g.fillRect(1610 + ((i * 97) % 420), (i * 53) % 256, 14 + (i % 40), 2 + (i % 5)); }
   for (const x of [150, 520, 555, 980, 1310, 1610, 1790]) { g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(x, 0, 4, 256); g.fillStyle = 'rgba(210,220,205,0.22)'; g.fillRect(x + 4, 0, 2, 256); for (let y = 6; y < 256; y += 16) { g.fillStyle = 'rgba(190,195,185,0.55)'; g.fillRect(x + 11, y, 4, 4); } }
   g.fillStyle = 'rgba(0,0,0,0.4)'; for (const [x, y] of [[640, 40], [1100, 150], [1420, 60]]) { g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 2; g.strokeRect(x, y, 90, 44); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
 }
 function buildTorpedoKit() {

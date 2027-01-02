@@ -4,6 +4,7 @@
 // in a single pixel so that its shapes and textures are on the card too. The menu opens when all of that is done: while the
 // card is busy with it, the browser answers no click.
 import * as THREE from 'three';
+import { packPaints, readyToPack } from './squeeze.js';
 import { createNeedle } from './needle.js';
 import { createNukeTorp } from './nuketorp.js';
 import { createSubmarine, createSail, createCanister } from './boat.js';
@@ -74,6 +75,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     const things = []; for (const from of [scene, spare]) from.traverse((o) => { if (o.material) things.push(o); });
 
     // The programs, all at once: the browser builds several side by side where it can
+    readyToPack(renderer); // built beside all the others
     const materials = [...new Set(things.flatMap((o) => o.material))], jobs = [];
     const built = () => materials.filter((m) => renderer.properties.get(m).currentProgram?.isReady()).length / materials.length;
     for (const start of [() => renderer.compileAsync(scene, camera), () => renderer.compileAsync(spare, camera, scene), () => waterline.warm(), () => effects.warm(renderer, camera), () => warmWaves(renderer), () => warmShade(renderer, decksOutlines()), () => bakeGround(renderer), () => warmSeaLight(renderer, camera), () => deepNuke.warm(renderer, camera), () => orbital.warm(renderer, camera)]) { jobs.push(start()); await pause(); }
@@ -82,6 +84,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
     const patience = new Promise((giveUp) => { watch = setInterval(() => { const now = performance.now(), p = built(); stuck = p === part ? stuck + Math.min(now - last, 250) : 0; part = p; last = now; tell(0.65 * p); if (stuck > PATIENCE) { console.warn('Shaders are taking too long'); giveUp(); } }, 60); });
     try { await Promise.race([Promise.all(jobs), patience]); } finally { clearInterval(watch); }
 
+    await packPaints(renderer, settled);
     // Then each shape and texture, drawn once
     const seen = new Set(), queue = things.filter((o) => { const key = o.geometry.uuid + [].concat(o.material).map((m) => m.uuid); return !seen.has(key) && seen.add(key); });
     for (let i = 0; i < queue.length;) { for (const until = performance.now() + 12; i < queue.length && performance.now() < until;) draw(queue[i++]); await settled(); tell(0.65 + (0.35 * i) / queue.length); }

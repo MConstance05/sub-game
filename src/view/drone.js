@@ -1,5 +1,6 @@
 // The SeaScan: a torpedo-shaped drone in worn ochre paint, with a camera in its flat nose and three
 // headlights round it, and the tube in the bow that it slides out of.
+import { painted } from './squeeze.js';
 import * as THREE from 'three';
 import { glows } from './glow.js';
 import { SCAN } from '../sim/constants.js';
@@ -21,7 +22,7 @@ function skin() {
   g.fillStyle = 'rgba(20,20,18,0.85)'; for (const y of [54, 182]) g.fillRect(620, y, 640, 20); // the side-looking sonar arrays
   for (const x of [70, 210, 560, 1330, 1610, 1840]) { g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x, 0, 4, 256); g.fillStyle = 'rgba(230,215,160,0.25)'; g.fillRect(x + 4, 0, 2, 256); for (let y = 8; y < 256; y += 32) { g.fillStyle = 'rgba(30,28,22,0.75)'; g.fillRect(x + 12, y, 5, 5); } }
   g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2; for (const [x, y] of [[300, 90], [1420, 20], [1420, 150]]) g.strokeRect(x, y, 130, 60);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
 }
 

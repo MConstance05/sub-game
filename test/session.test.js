@@ -34,10 +34,11 @@ globalThis.Worker = class {
   constructor(url) {
     this.thread = new Thread(`const { parentPort: p } = require('node:worker_threads'); globalThis.postMessage = (m) => p.postMessage(m); globalThis.onmessage = null; let size = 0, n = 0; const early = []; p.on('message', (d) => { if ('pad' in d) size = d.pad; else if (onmessage) onmessage({ data: d }); else early.push(d); });
       (async () => { const { Game } = await import(${JSON.stringify(new URL('../src/sim/game.js', import.meta.url).href)}), was = Game.prototype.snapshotFor; Game.prototype.snapshotFor = function (id) { const s = was.call(this, id); if (size) { const text = (n++ + ' "ü漢🌊\\\\ ').repeat(size / 16 | 0); s.pad = { text, sum: text.length, first: parseInt(text), hidden: id }; } return s; };
-      await import(${JSON.stringify(url.href)}); for (const d of early.splice(0)) onmessage({ data: d }); })();`, { eval: true });
-    this.thread.on('message', (m) => this.onmessage?.({ data: m })); this.thread.on('error', (e) => { console.error(e); this.onerror?.(e); }); this.out = []; this.log = [];
+      await import(${JSON.stringify(url.href)}); for (const d of early.splice(0)) onmessage({ data: d }); p.postMessage('loaded'); })();`, { eval: true });
+    this.up = new Promise((done) => { for (const e of ['error', 'exit']) this.thread.on(e, done); this.thread.on('message', (m) => { if (m === 'loaded') done(); }); });
+    this.thread.on('message', (m) => { if (m !== 'loaded') this.onmessage?.({ data: m }); }); this.thread.on('error', (e) => { console.error(e); this.onerror?.(e); }); this.out = []; this.log = [];
   }
-  postMessage(m) { this.log.push(m); this.thread.postMessage(m); } terminate() { this.thread.terminate(); }
+  postMessage(m) { this.log.push(m); this.thread.postMessage(m); } terminate() { this.up.then(() => this.thread.terminate()); } // Node itself crashes when a thread is stopped while its modules, one of which waits for another, are still loading
 };
 const { Session } = modules.registerHooks ? await import('../src/net/session.js') : {};
 
