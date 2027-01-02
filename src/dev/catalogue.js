@@ -22,6 +22,7 @@ import * as guards from '../view/guards.js';
 import * as guns from '../view/ciws.js';
 import * as traffic from '../view/traffic.js';
 import { outer } from './aboard/outer.js';
+import { portThings } from './port/things.js';
 import * as sub from '../view/submarine.js';
 import * as whales from '../view/whales.js';
 import * as air from '../view/aircraft.js';
@@ -85,7 +86,7 @@ const NAMED = {
 
 // ---- the ones the guide does not have --------------------------------------------------------------
 const still = (make, tick, more) => (ctx) => { const o = make(ctx); return o && { o, reach: more?.reach, middle: more?.middle, tick: tick ? (dt, t, opt, far) => tick(o, dt, t, opt, far, ctx) : null }; };
-const MADE = [outer, blockout, figures]; // the grey hull of the next submarine, from its description
+const MADE = [outer, blockout, figures, ...portThings]; // the grey hull of the next submarine, from its description
 const add = (id, name, cat, kind, make, more = {}) => MADE.push({ id, name, cat, kind, states: [['']], opts: [], make, ...more });
 const from = (lib, name) => (typeof lib[name] === 'function' ? lib[name] : null);
 const made = (id, name, cat, kind, lib, fn, args = [], tick = null, more = {}) => { if (from(lib, fn)) add(id, name, cat, kind, still(() => lib[fn](...args), tick, more), more); };
