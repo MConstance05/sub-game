@@ -48,7 +48,7 @@ function rawHeight(x, z, { islands, seamounts, canyons, shift: [sx, sz] }) {
   return clamp(h, -440, 260);
 }
 
-// Large works that change the ground of an island: (map, layout) => [{ x, z, reach, at(x, z, h), covers(x, z) }], metres; covers: where no village can stay. Nobody has any in the game as it is. Set it before the first use() of a map.
+// Large works that change the ground of an island: (map, layout) => [{ x, z, reach, at(x, z, h), sand(x, z, s), covers(x, z) }], metres; covers: where no village can stay. Nobody has any in the game as it is. Set it before the first use() of a map.
 // They are done last, on a finished floor, because floors that were worked out in the background (floors.js) know nothing of them
 let works = null;
 export const setWorks = (f) => { works = f; };

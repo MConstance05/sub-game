@@ -32,5 +32,5 @@ let tell = null;
 export const onSite = (cb) => { tell = cb; };
 const reach = Math.hypot(Math.max(G.out, -G.yard[0]), Math.max(G.wide, G.yard[2])) + G.slope + 5, AROUND = 30; // metres round the yard that no village may come nearer
 /** What is made of the ground (setWorks in sim/terrain.js) */
-export function works(map, layout) { const list = look(map, layout); tell?.(list); return list.map((q) => ({ x: q.x, z: q.z, reach, at: (x, z, h) => levelled(...toPort(q, x, z), h), covers: (x, z) => { const [u, v] = toPort(q, x, z); return u > G.yard[0] - AROUND && u < G.out && Math.abs(v) < G.yard[2] + AROUND; } })); }
+export function works(map, layout) { const list = look(map, layout); tell?.(list); return list.map((q) => ({ x: q.x, z: q.z, reach, at: (x, z, h) => levelled(...toPort(q, x, z), h), sand: (x, z, s) => { const [u, v] = toPort(q, x, z); return s * smooth(Math.min(1, outside(u, v, G.yard[0], G.yard[1] + 20, G.yard[2]) / 30)); } /* the island's own turf grows between the buildings */, covers: (x, z) => { const [u, v] = toPort(q, x, z); return u > G.yard[0] - AROUND && u < G.out && Math.abs(v) < G.yard[2] + AROUND; } })); }
 setWorks(works);

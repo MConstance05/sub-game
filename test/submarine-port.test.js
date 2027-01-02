@@ -43,14 +43,15 @@ test('every 8 km map has three places for ports far from each other, each of ano
   terrain.use('small'); assert.equal(sitesOf(terrain).length, 0);
 });
 test('the ground of a port is the same whether its floor was worked out beforehand without ports or not, has no gaps where the fine net ends, and no building stands in a yard', () => {
-  terrain.use('large', 'dropoff'); const bare = buildTerrain('small'), { data, fine, homes } = terrain;
-  setWorks(null); bare.use('large', 'dropoff'); const floor = structuredClone(bare.floor); assert.ok(bare.homes.length > homes.length); setWorks(works); const late = buildTerrain('small'); late.keep('large', 'dropoff', floor); late.use('large', 'dropoff');
-  assert.deepEqual(late.data, data); assert.deepEqual(late.fine.tiles, fine.tiles); assert.deepEqual(late.homes, homes); late.use('small'); late.use('large', 'dropoff'); assert.deepEqual(late.data, data, 'levelled once only');
+  for (const kind of ['dropoff', 'trenches']) { terrain.use('large', kind); const bare = buildTerrain('small'), { data, fine, homes } = terrain;
+  setWorks(null); bare.use('large', kind); const floor = structuredClone(bare.floor); assert.ok(bare.homes.length > homes.length); setWorks(works); const late = buildTerrain('small'); late.keep('large', kind, floor); late.use('large', kind);
+  assert.deepEqual(late.data, data); assert.deepEqual(late.fine.tiles, fine.tiles); assert.deepEqual(late.homes, homes); late.use('small'); late.use('large', kind); assert.deepEqual(late.data, data, 'levelled once only');
   const { index, m } = fine, half = WORLD.half, wide = BLOCK * terrain.size, E = 1e-7;
   for (let b = 1; b < m; b++) for (let a = 1; a < m; a++) if (index[b * m + a] >= 0 || index[b * m + a - 1] >= 0 || index[(b - 1) * m + a] >= 0) for (let q = 1; q < 40; q++) for (const [x, z, dx, dz] of [[a * wide - half, b * wide - half + q * 7.3, 1, 0], [a * wide - half + q * 7.3, b * wide - half, 0, 1]]) {
     const gap = Math.abs(terrain.heightAt(x - dx * E, z - dz * E) - terrain.heightAt(x + dx * E, z + dz * E)); assert.ok(gap < 0.02, `a step of ${gap} at ${x}, ${z}`);
   }
   for (const h of homes) for (const [, x, z] of h.parts) for (const s of sitesOf(terrain)) { const [u, v] = toPort(s, x, z); assert.ok(u < -290 || u > 320 || Math.abs(v) > 150); }
+  }
 });
 test('with several ports a boat asks at the nearest, two boats are looked after at once, and each hears of its own', () => {
   terrain.use('large', 'islands'); const g = new Game({ players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], terrain, random: seeded(3), ffa: true, loadout }), a = g.subs.get('a'), b = g.subs.get('b'); g.time = 1; assert.equal(g.ports.length, 3);

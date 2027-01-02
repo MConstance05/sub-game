@@ -169,9 +169,17 @@ function build(h, n, size, half, fine, homes) {
   }
   apply(h, n, size, half, fine, jobs);
 }
-/** Large works, done on a finished floor: [{ x, z, reach, at(x, z, h) }], for whoever has to change the ground altogether (terrain.js) */
+/** Large works, done on a finished floor: [{ x, z, reach, at(x, z, h), sand(x, z, s) }], for whoever has to change the ground altogether (terrain.js). sand: how much of it is left, 0 to 255 */
 export function workGround(h, n, size, half, fine, works) {
-  apply(h, n, size, half, fine, works.map((w) => ({ x0: w.x - w.reach, x1: w.x + w.reach, z0: w.z - w.reach, z1: w.z + w.reach, at: w.at }))); const { index, tiles, m } = fine, whole = SIDE - 1, plain = (x, z) => x >= 0 && z >= 0 && x < m && z < m && index[z * m + x] < 0;
+  // Where they fill up deep water the fine net is made longer. It begins as the coarse one lies there
+  const more = []; for (let b = 0; b < fine.m; b++) for (let a = 0; a < fine.m; a++) { if (fine.index[b * fine.m + a] >= 0) continue; let most = -Infinity; for (let j = b * BLOCK; j <= (b + 1) * BLOCK; j++) for (let i = a * BLOCK; i <= (a + 1) * BLOCK; i++) { const x = i * size - half, z = j * size - half; for (const w of works) if (Math.abs(x - w.x) <= w.reach && Math.abs(z - w.z) <= w.reach) most = Math.max(most, w.at(x, z, h[j * n + i])); } if (most > FINE) more.push([a, b]); }
+  if (more.length) {
+    const N = SIDE * SIDE, had = fine.tiles.length / N, tiles = new Float32Array((had + more.length) * N), sand = new Uint8Array(tiles.length); tiles.set(fine.tiles); sand.set(fine.sand);
+    for (const [k, [a, b]] of more.entries()) { fine.index[b * fine.m + a] = had + k; for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) { const i = Math.min(a * BLOCK + Math.floor(x / PARTS), n - 2), j = Math.min(b * BLOCK + Math.floor(y / PARTS), n - 2), u = a * BLOCK + x / PARTS - i, v = b * BLOCK + y / PARTS - j, c = j * n + i; tiles[(had + k) * N + y * SIDE + x] = u + v < 1 ? h[c] + (h[c + 1] - h[c]) * u + (h[c + n] - h[c]) * v : h[c + n + 1] + (h[c + n] - h[c + n + 1]) * (1 - u) + (h[c + 1] - h[c + n + 1]) * (1 - v); } }
+    Object.assign(fine, { tiles, sand });
+  }
+  apply(h, n, size, half, fine, works.map((w) => ({ x0: w.x - w.reach, x1: w.x + w.reach, z0: w.z - w.reach, z1: w.z + w.reach, at: w.at }))); const { index, tiles, m, sand } = fine, whole = SIDE - 1, plain = (x, z) => x >= 0 && z >= 0 && x < m && z < m && index[z * m + x] < 0;
+  for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) { const t = index[b * m + a], side = BLOCK * size, x0 = a * side - half, z0 = b * side - half; if (t < 0) continue; for (const w of works) if (x0 < w.x + w.reach && x0 + side > w.x - w.reach && z0 < w.z + w.reach && z0 + side > w.z - w.reach) for (let y = 0; y < SIDE; y++) for (let x = 0; x < SIDE; x++) { const c = t * SIDE * SIDE + y * SIDE + x; sand[c] = w.sand(x0 + (x * size) / PARTS, z0 + (y * size) / PARTS, sand[c]); } }
   // They reach out into deep water, where the net is coarse: beside it the edge is as straight as there
   for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) {
     const o = index[b * m + a] * SIDE * SIDE; if (o < 0) continue; const line = (from, step) => { for (let i = 0; i < whole; i++) if (i % PARTS) { const p = o + from + (i - (i % PARTS)) * step; tiles[o + from + i * step] = mix(tiles[p], tiles[p + PARTS * step], (i % PARTS) / PARTS); } };
