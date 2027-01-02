@@ -13,6 +13,8 @@ const open = 'for (const d of w.doors.values()) d.want = d.open = 1;';
 const onDeck = (x, z, yaw) => `aboard.enter(true); if (w.post) s.use(); aboard.order('crew', { depth: 0, thr: 2 }); const d = s.deck.top; for (let i = 0; i < 9000 && -(game.interp.latest?.me?.y ?? -60) > 5.2; i++) await new Promise(requestAnimationFrame); d.where = 'deck'; d.going = null; d.at = [${x}, 6.35, ${z}]; d.yaw = ${yaw}; d.pitch = -0.05; await new Promise((r) => setTimeout(r, 1500)); if (d.where !== 'deck') console.error('not on deck but', d.where);`;
 const OVER = "window.dead = 1; aboard.enter(false); const rest = (ms) => new Promise((r) => setTimeout(r, ms)), tell = (stage) => game.session.worker.postMessage({ stage }), hit = (hit) => game.session.worker.postMessage({ hit }), V = game.THREE.Vector3, see = (of, at, to) => { let a = null, b = null; window.roams = () => { const o = of(), c = game.stage.camera; if (o) { o.updateMatrixWorld(); a = o.localToWorld(new V(...at)); b = o.localToWorld(new V(...to)); } if (!a) return; c.position.copy(a); c.up.set(0, 1, 0); c.lookAt(b); c.updateMatrixWorld(); }; };";
 const FOUR = "if (t > 1 && !window.struck4) { window.struck4 = 1; for (const [z, a] of [[-50, 1.3], [-31, 1.25], [10, -1.2], [36, 1.3]]) game.session.worker.postMessage({ hit: { z, a, damage: 14 } }); }";
+// The same view of the place that is hit at 20 to 35 s and later; waits until so much of the hole is closed. A hole over 0.5 m2 is never closed, and how large it gets is chance: then it says so, and the run is repeated
+const VIEW = there(2.4, 0.35, -31, 1.57), hole = '(game.interp.latest?.me?.dm?.h ?? []).find((h) => h[1] === "cruise")', until = (left) => `for (const end = performance.now() + 110000; performance.now() < end && !(${hole} && ${hole}[5] <= ${left});) await new Promise((r) => setTimeout(r, 200)); if (!(${hole} && ${hole}[5] <= ${left})) console.error('the hole is not closed so far:', JSON.stringify(${hole})); `;
 const SCENES = {
   'outside, behind the submarine': ['aboard.enter(false);'],
   'control room, from the back towards the helm': [at(0.95, -13.8, 0)],
@@ -37,10 +39,14 @@ const SCENES = {
   'deck: abaft the sail, looking forward': [onDeck(0.8, 14, 0), 's.deck.top.yaw = 0.5 * Math.sin(t);'],
   'deck: before the sail, looking aft': [onDeck(0.8, -33, 3.1), 's.deck.top.yaw = 3.1 + 0.5 * Math.sin(t);'],
   // Damage, one after the other: a hit in the forward missile room, which floods and is sealed about 50 s later. Use --only hurt --repeat 1
+  'hurt: before it, the wall that will be hit': [VIEW],
   'hurt: outside, the moment of a hit': ['aboard.enter(false);', "if (t > 1 && !window.struck) { window.struck = 1; game.session.worker.postMessage({ hit: { z: -31, a: 1.25 } }); }"],
   'hurt: outside, close to the hole': ["aboard.enter(false); const { stage } = game, draw = stage.render, V = game.THREE.Vector3; window.near = true; stage.render = function () { const o = stage.objects.get('me'); if (window.near && o) { o.updateMatrixWorld(); stage.camera.position.copy(o.localToWorld(new V(9.5, 3.2, -31.5))); stage.camera.lookAt(o.localToWorld(new V(5, 1.5, -31))); stage.camera.updateMatrixWorld(); } return draw.call(stage); };"],
   'hurt: the jet in the forward missile room': ['window.near = false; ' + there(1.9, 0.35, -34.6, 2.45), 'w.yaw = 2.45 + 0.3 * Math.sin(t);'],
+  'hurt: the hole from inside': ['window.near = false; ' + VIEW],
   'hurt: the flooded deck below': [there(2.2, -2.2, -35, 2.7), 'w.yaw = 2.7 + 0.3 * Math.sin(t);'],
+  'hurt: the team at work on it': ['window.near = false; ' + until(0.7) + VIEW],
+  'hurt: repaired': ['window.near = false; ' + until(0) + VIEW],
   // Four rooms hit within a second, each with its hole, water, alarm and repair work: --only holes. The boat is whole again before each
   'holes: four at once, outside': ["aboard.enter(false); window.near = false; window.struck4 = 0; game.session.worker.postMessage({ stage: { depth: 45, whole: 100, stay: 40 } });", FOUR],
   'holes: four at once, in the missile room': ["window.struck4 = 0; game.session.worker.postMessage({ stage: { depth: 45, whole: 100, stay: 40 } }); " + there(1.9, 0.35, -34.6, 2.45), `w.yaw = 2.45 + 0.3 * Math.sin(t); ${FOUR}`],
