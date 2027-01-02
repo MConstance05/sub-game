@@ -1,0 +1,19 @@
+@import url(fonts.css);
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#000}
+body{line-height:1.25;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
+button:disabled{cursor:default}
+h1,h2,h3,p,ul,ol,dl,dd,table{margin:0;padding:0;font:inherit;list-style:none}
+table{border-collapse:collapse;border-spacing:0}
+th{font-weight:inherit;text-align:left}
+svg{display:block;fill:currentColor}
+svg .k{fill:currentColor}
+canvas{display:block}
+#app{position:fixed;inset:0;overflow:hidden}
+.bg{position:absolute;inset:0;background-size:cover;background-position:center;overflow:hidden}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
