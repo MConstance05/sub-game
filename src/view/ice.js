@@ -54,12 +54,12 @@ const LOOK = /* glsl */ `
         c = mix(c, vec3(0.30, 0.56, 0.64), smoothstep(0.55, 0.05, vW.y + (n1.g - 0.5) * 0.5) * 0.55 * (1.0 - 0.9 * up * step(0.7, share)));
         if (what > 1.5) c = vec3(0.10, 0.25, 0.33);
       #endif
-      vec3 amb = mix(uMid, uHor, 0.55); amb = mix(amb, vec3(dot(amb, vec3(0.333))), 0.35) * (0.55 + 0.25 * n.y + 0.34 * (1.0 - abs(n.y))) + 0.06 * uAir; // snow all round throws light on what stands up c *= amb * 0.95 + uKey * (0.85 + 0.25 * smoothstep(0.5, 0.1, normalize(uSunAt).y)) * max(dot(n, normalize(uSunAt)), 0.0) * 0.95; c = c / (1.0 + 0.42 * dot(c, vec3(0.333))) * 1.16;
+      vec3 amb = mix(uMid, uHor, 0.55); amb = mix(amb, vec3(dot(amb, vec3(0.333))), 0.35) * (0.55 + 0.25 * n.y + 0.34 * (1.0 - abs(n.y))) + 0.06 * uAir; /* snow all round throws light on what stands up */ c *= amb * 0.95 + uKey * (0.85 + 0.25 * smoothstep(0.5, 0.1, normalize(uSunAt).y)) * max(dot(n, normalize(uSunAt)), 0.0) * 0.95; c = c / (1.0 + 0.42 * dot(c, vec3(0.333))) * 1.16;
       gl_FragColor = vec4(mix(c, hazeAt(normalize(vW - cameraPosition)), 1.0 - exp(-pow(dist * uFogDensity * thinner(vW.y), 2.0))), 1.0);
     } else {
       n = normalize(n + (b - n * dot(b, n)) * 0.9); float snowy = smoothstep(0.30, 0.70, n4.r * 0.75 + n2.g * 0.25);
       #ifdef PIECE
-        d = 0.6 + share; if (what > 1.5) d = 0.0;
+        d = what < -0.5 ? 2.4 + share : 0.6 + share; if (what > 1.5) d = 0.0;
       #endif
       float T = exp(-d * mix(0.5, 1.0, snowy)) * 0.95; vec3 thru = mix(vec3(0.10, 0.34, 0.40), vec3(0.50, 0.86, 0.86), T) * T * 1.35;
       vec3 body = mix(vec3(0.24, 0.44, 0.50), vec3(0.52, 0.72, 0.76), n1.r * 0.5 + n2.r * 0.5); float side = 1.0 - abs(n.y), rel = clamp(0.5 + 0.9 * dot(n, normalize(vec3(-0.55, 0.45, -0.5))), 0.0, 1.0), crack = smoothstep(0.018, 0.0, abs(n2.g - 0.5)) * 0.22 * nearby;
@@ -87,7 +87,7 @@ const BROKEN = /* glsl */ `attribute vec4 bit; varying vec3 vW, vN; varying vec3
     if (what < 0.5) {
       int r = int(bit.x + 0.5); vec4 A = texelFetch(uRows, ivec2(0, r), 0), B = texelFetch(uRows, ivec2(1, r), 0), C = texelFetch(uRows, ivec2(2, r), 0); float T = uRunning > 0.0 ? clamp(uOpen.x * 2.2 - clamp((A.x + 20.0) / 85.0, 0.0, 1.0) * 1.2, 0.0, 1.0) : uOpen.x;
       float u = sm((T - C.x) / 0.45), rise = sm(T * 3.0) * (1.0 - u) * exp(-pow(C.y / 9.0, 2.0)) * (T < 1.0 ? 1.0 : 0.0), ty = B.w * u, tx = B.y * u, tz = B.z * u + rise * 0.12 * (A.y < 0.0 ? -1.0 : 1.0), bob = u * 0.05 * sin(uTime * (0.9 + C.w) + C.w * 40.0);
-      tx += u * 0.02 * sin(uTime * (0.7 + 0.5 * C.w) + C.w * 17.0); vec3 q = position; float apart = max(sm((T - C.x) * 7.0), 0.12 * sm(T * 9.0)); if (bit.z < 0.5) q.xz *= 1.0 - 0.02 * apart + (1.0 - apart) * (bit.y > 0.97 ? 1.7 : bit.y > 0.75 ? 0.5 : 0.0) * min(0.28, 0.16 / C.z + 0.02); // its broken edge only shows once it comes away q.y = q.y * h - h + uOpen.w;
+      tx += u * 0.02 * sin(uTime * (0.7 + 0.5 * C.w) + C.w * 17.0); vec3 q = position; float apart = max(sm((T - C.x) * 7.0), 0.12 * sm(T * 9.0)); if (bit.z < 0.5) q.xz *= 1.0 - 0.02 * apart + (1.0 - apart) * (bit.y > 0.97 ? 1.7 : bit.y > 0.75 ? 0.5 : 0.0) * min(0.28, 0.16 / C.z + 0.02); /* its broken edge only shows once it comes away */ q.y = q.y * h - h + uOpen.w;
       q.xz = vec2(q.x * cos(ty) - q.z * sin(ty), q.x * sin(ty) + q.z * cos(ty)); q.yz = vec2(q.y * cos(tz) + q.z * sin(tz), q.z * cos(tz) - q.y * sin(tz)); q.xy = vec2(q.x * cos(tx) - q.y * sin(tx), q.x * sin(tx) + q.y * cos(tx));
       vec2 l = mix(A.xy, A.zw, u) + q.xz, was = world(A.xy); w.xz = world(l); w.y = q.y + B.x * u + rise * 1.1 + bob + (bit.z < 0.5 ? (1.0 - u) * max(0.0, topOf(was) + 0.14 - uOpen.w) * smoothstep(0.0, 0.8, bit.y) : 0.0);
       if (bit.z > 0.5) { float s = sm(T * 3.0 - 1.0); w = mix(vec3(was.x, -1.0 - h, was.y), w, s); }
@@ -103,7 +103,7 @@ const BLOCKS = /* glsl */ `attribute vec4 aBlock; varying vec3 vW, vN; varying v
     vec2 p = aBlock.xy; float k = iceNear(p); vec3 i = iceOf(p, k); float S = aBlock.z * smoothstep(0.1, 0.9, k) * (uUnder > 0.5 ? 1.7 : 1.0), a = position.x * 1.0472 + roll(9.0) * 6.28; if (i.z < 2.0) S = 0.0;
     float out_ = position.z * (0.55 + 0.75 * roll(position.x)), thick = 0.16 + 0.22 * roll(20.0); vec3 q = vec3(cos(a) * out_, (position.y - 0.5) * thick + (roll(position.x + 30.0) - 0.5) * 0.05, sin(a) * out_ * (0.6 + 0.4 * roll(21.0))) * S;
     float tx = (roll(22.0) - 0.5) * 1.5, tz = (roll(23.0) - 0.5) * 1.5; q.yz = vec2(q.y * cos(tz) + q.z * sin(tz), q.z * cos(tz) - q.y * sin(tz)); q.xy = vec2(q.x * cos(tx) - q.y * sin(tx), q.x * sin(tx) + q.y * cos(tx));
-    vI = vec3(1.0, position.y, 0.0); vN = vec3(0.0, 1.0, 0.0); vW = vec3(p.x, uUnder > 0.5 ? -i.x + 0.25 * S : i.y + 0.10 + S * 0.06, p.y) + q; gl_Position = S > 0.0 ? projectionMatrix * viewMatrix * vec4(vW, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+    vI = vec3(1.0, position.y, -1.0); vN = vec3(0.0, 1.0, 0.0); vW = vec3(p.x, uUnder > 0.5 ? -i.x + 0.25 * S : i.y + 0.10 + S * 0.06, p.y) + q; gl_Position = S > 0.0 ? projectionMatrix * viewMatrix * vec4(vW, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
   }`, STREWN = 160;
 function slab() { const g = new THREE.InstancedBufferGeometry(), pos = [], idx = [], rings = [[1, 0.86], [0.8, 1], [0.15, 0.97], [0, 0.8]]; for (const [y, r] of rings) for (let i = 0; i < 6; i++) pos.push(i, y, r); for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) { const j = (i + 1) % 6, a = k * 6; idx.push(a + i, a + j, a + 6 + i, a + j, a + 6 + j, a + 6 + i); } for (let i = 1; i < 5; i++) idx.push(0, i + 1, i, 18, 18 + i, 19 + i); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.setAttribute('aBlock', new THREE.InstancedBufferAttribute(new Float32Array(WIDE * WIDE * STREWN * 4), 4)); g.instanceCount = WIDE * WIDE * STREWN; return g; }
 
@@ -144,7 +144,7 @@ export function createIce(stage) {
     return { id: key(a, b), X, Z, put: (i, j) => (((J + j) % SIDE) * SIDE + ((I + i) % SIDE)) * 4 };
   }
   function* draw(a, b) {
-    const t = square(a, b), d = new Float32Array(N * N * 2); for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const x = t.X + i * FINE, z = t.Z + j * FINE; shape.at(x, z, o); d[(j * N + i) * 2] = o.d; d[(j * N + i) * 2 + 1] = o.t + (o.d > 1 && o.d < 20 ? 1.3 * ease(0.50, 0.66, ridged(x / 150, z / 150, 71, 2)) * ease(0.3, 0.75, noise2(x / 130, z / 130, 72) * 0.5 + 0.5) : 0); } // with low ridges, for the eye only if (j % 8 === 7) yield; }
+    const t = square(a, b), d = new Float32Array(N * N * 2); for (let j = 0; j < N; j++) { for (let i = 0; i < N; i++) { const x = t.X + i * FINE, z = t.Z + j * FINE; shape.at(x, z, o); d[(j * N + i) * 2] = o.d; d[(j * N + i) * 2 + 1] = o.t + (o.d > 1 && o.d < 20 ? 1.3 * ease(0.50, 0.66, ridged(x / 150, z / 150, 71, 2)) * ease(0.3, 0.75, noise2(x / 130, z / 130, 72) * 0.5 + 0.5) : 0); } if (j % 8 === 7) yield; } // with low ridges, for the eye only
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = t.put(i, j), e = (j * N + i) * 2; near[k] = toHalfFloat(d[e]); near[k + 1] = toHalfFloat(d[e + 1]); }
     yield; // slabs, where it has been pressed up
     const S = strewn.geometry.attributes.aBlock, from = t.id * STREWN; let got = 0; for (let i = 0; i < 2600 && got < STREWN; i++) { const u = hash(a * 131 + i, b * 77, 3), v = hash(a * 57, b * 191 + i, 4), I = Math.floor(u * N), J = Math.floor(v * N), e = (J * N + I) * 2, much = d[e + 1] - 0.13 * Math.min(d[e], 4) - 0.2; if (d[e] > 27 || much <= hash(i, a + b * 9, 5) * 1.7) continue; S.setXYZW(from + got++, t.X + u * TILE, t.Z + v * TILE, (0.7 + 3.2 * hash(i, a - b * 5, 6) ** 2.4) * Math.min(1, 0.45 + much * 0.35), hash(i, a * 3 + b, 7)); }
