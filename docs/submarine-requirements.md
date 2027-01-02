@@ -122,3 +122,22 @@ No detailed insides of distant boats.
 ## 8. Way of working
 
 Stages without asking at each. Shared requirements first. Milestones with before and after, films, play, independent review. Reports separate built, partly built, tested, planned. The first flooding demonstration is the next large milestone.
+
+## 9. After the owner's first walk in the trial version (2 January 2027)
+
+These go before everything new; port and dry dock wait. Agreements between the threads: [submarine-shared.md](submarine-shared.md), section 10.
+
+| | Requirement | State |
+| --- | --- | --- |
+| 9.1 | **First.** Escape hatches and ladders work every time: one press one action, nothing shuts while somebody goes in, out or climbs; every hatch, both directions, low frame rates, several players; the whole climb animated | – |
+| 9.2 | Dive within 5 to 8 s in the ordinary case, at once if all are inside and everything is shut; people return and hatches shut at the same time; emergency dive with a warning for those outside | – |
+| 9.3 | Damage reworked completely: thickness of the hull, torn and bent metal, structure, pipes, cables, insulation and machines behind it; holes of different shapes; inside and outside belong together; light and water right through the opening; convincing break-up with decks, rooms and machines; patches that fit; no outlines, floating parts or black objects. **One compartment damaged, flooded and repaired is shown to the owner first** | – |
+| 9.4 | Nothing floats that wasn't there before: no balls, no planks. Loose things come from the room and float, sink or soak | – |
+| 9.5 | Better water: through holes and doors, down ladders, round equipment; jets, splashes, foam, surface | – |
+| 9.6 | About 40 to 55 of the crew up and visible, others resting; routines and destinations, no standing about | – |
+| 9.7 | Movement reviewed in slow motion and at different frame rates: legs, walking, turning, stopping, ladders, hatches, kneeling, repairing, carrying, bracing, being hurt, lying, recovering, wading. Hurt and repairing people told apart at a glance. The same faults looked for on the other ships | – |
+| 9.8 | Outside at eye level: inside of the sail and its ladder, bridge, hatches with hinges, seals and locks, deck, masts, openings; no gaps, overlaps or flicker | – |
+| 9.9 | Every weapon and device filmed in slow motion from several sides; nothing passes through anything, appears from nowhere or leaves an open hole | – |
+| 9.10 | Weaker computers: find out why the laptop was slow (page, boat, memory, processor, crew, effects), the same build alone and in the page; eight scenes measured; High stays as good as it is | – |
+| 9.11 | Sizes reported in every round: the unpublished submarine by itself **and** everything together, real first load, memory on the graphics card | – |
+| 9.12 | Later, planned only: inflatable boat and friendly boarding ([roadmap](submarine-roadmap.md), section 3) | planned |

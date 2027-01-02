@@ -166,3 +166,60 @@ An interruption asks for a new goal; the way there leads back through `stand`. W
 4. All compartments, ballast and power, reserves; crew reactions and repair movement meet it here.
 5. Wrecks, pressure, command room lost. Walking outside joins with hatches and water.
 6. Measured together on the PC, reviewed independently, filmed, tried by the owner.
+
+## 10. Second phase, after the owner's walk (2 January 2027)
+
+What is asked: [submarine-requirements.md](submarine-requirements.md), section 9. Everything above stays valid. New or changed agreements:
+
+| Workstream | Builds now | New files it owns |
+| --- | --- | --- |
+| **On the hull** | Hatches and ladders that work every time (**first**), time until a dive | as before: `hatches.js`, `topside.js`, `deck.js`, `outside.js` |
+| **Damage** | The torn hull and the room behind it, water, loose things; **one compartment first, then wait for the owner** | `damage/tear.js`, `aboard/loose.js` |
+| **Crew** | Movement, injured, repairing, number and routine of the crew, climbing | `crew/` |
+| **Hull, water, weapons** | Inside of the sail, hatches as objects, deck, masts, every launch | as before |
+| **Performance** | Weaker computers: what is drawn and moved less there | `aboard/scale.js` |
+| **Submarine** | Joining, reviews, trial page, memory, room models | as before |
+
+### Hatches and ladders
+
+1. **One press, one action.** E counts when it goes down, never while it is held. It is given to the one target under the middle of the view and is used up by it. What a press began can't be turned round by the same press, nor by another one within 0.6 s.
+2. **One owner.** The list in `hatches.js` on the captain's page decides; every other page asks and shows. No page moves a lid by itself, and a blended value from the net never becomes an order.
+3. **Whoever uses a way holds it.** `hatches.hold(trunk, who)` from the moment somebody presses E for its ladder until both feet stand on the deck, the casing or the bridge; `hatches.release(trunk, who)`, and by itself when that person leaves the match. While anybody holds it, neither hatch nor ladder moves towards shut: not by a press, not by the crew, not by a door beside it. The captain's page knows the holders of all pages.
+4. A way is asked for as a whole: `open`, `shut`, `moving`. Going out opens what is needed in the right order, one press for the way, not one for each lid.
+5. **Before a dive**: all people outside are told at once, all free hatches shut together, each held one when its last user is through. With nobody outside and all shut, the dive begins in the same step. The aim is 5 to 8 s. An emergency dive doesn't wait, and says so to whoever is still outside before the water comes.
+6. Climbing: `topside.js` and `mover.js` tell where the climber is, `{ way, y, dir, phase: 'on' | 'climb' | 'off', t }`; the crew thread makes the body of it, for the player's own hands and for others. Rungs are points of `aboard/points/`. Nobody else poses a climber.
+7. The hull thread builds the lids as objects (hinge, seal, wheel, dogs, inside). Names, hinge and axis of the movers `hatch.fore`, `hatch.aft`, `hatch.sail`, `door.sail` stay; changes of them are agreed with the hull walk first.
+
+### One shape for each hole
+
+`tearOf(hole)` in `damage/tear.js` works out everything about a hole from its record alone (number, place, size, kind), so all pages and both sides of the hull agree: the outline on the hull, in the boat's metres; the tongues, each with its root, length and bend; which frames are cut and where; the crushed space behind it; and what it reaches inside, `{ part, near }`, by distance from the blow.
+
+Everybody who draws something of it takes it from there and adds no edge, soot or hole of their own: the skin outside (`skin.py`/`coat.js`), the plate's thickness and torn metal (`wound.js`), the room (`soaked.js`), the machines (`ruin.js`), the water (`flood.js`), the patch. **What the rooms lose is cut by the same outline, and nothing black, floating or outlined stands for damage that isn't modelled.** A hole that an older version of the record describes still works.
+
+The example is the forward missile compartment. Until the owner has seen it, other rooms keep what they have.
+
+### Loose things
+
+- **What floats or lies about was there before.** `aboard/loose.js` holds one list for each zone: `{ id, zone, box, kind }`. The box picks the triangles of something that stands in the room already (as `chairs.js` does), and the room draws it by itself from the moment it comes loose. Nothing appears that wasn't there; barrels, balls and planks go.
+- `kind` says how heavy it is and what water does with it: `floats`, `sinks`, `soaks` (floats, and goes down after a while). Paper, cloth, bottles, tins, tools and torn insulation are kinds.
+- Movement reads `aboard.sway`, the level of the water and the flow through openings. It is for looks only: each page works out its own, nothing is sent, nobody is hurt by it.
+- A room that lacks things that could come loose gets them from the submarine thread: name them with the place.
+
+### Who is hurt, who repairs
+
+- The host tells what was hit; `crew/fallen.js` works out who was hurt, the same on every page. Somebody hurt is never one of a repair team in the same moment.
+- They must be told apart at a glance. Hurt: on the deck or slumped in a seat, limbs by their own weight, no tool, somebody beside them as soon as there is time. Repairing: kneeling, crouching or standing **towards the work**, a tool in the hand that fits it, the bag open beside them, hands on the place.
+- Nobody lies within 1.2 m of a place where somebody works, nor across a way.
+- **No body is ever turned as a whole** to lie, kneel or lean: every posture comes from the joints, with their limits, and changes along the lines of section 5.
+
+### Number of people
+
+40 to 55 are up and to be seen in the whole boat, the others are in their berths or behind doors. The repair teams and the stations of the game are never cut. No corridor has anybody who just stands there.
+
+### Weaker computers
+
+`aboard/scale.js` gives one object, worked out from the chosen graphics quality: how far people move in every picture, how many loose things and drops, how often screens and cameras are drawn, size of reflections. **High stays as it is, or better.** Everybody who adds something that can be had in less reads it from there; nobody asks for the quality by themselves.
+
+### Order
+
+Hatches go to the trial page first and alone. Then the walk and climbing of the crew, then the one damaged compartment. Port and dry dock wait until the faults named by the owner are gone.

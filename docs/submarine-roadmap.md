@@ -85,6 +85,7 @@ Numbers 1 to 17 are those of the brief. **Changed on purpose:**
 | 15 | Dry dock | 8, 14 | Gate, level, blocks, hull back step by step, marks fading | L |
 | 16 | Interiors | 3, 4, crew people, compressed textures | Control room finished, then torpedo room | XL |
 | 17 | Several players in one boat | 16, R14, R22 | Helmsman and weapons officer in one boat | XL |
+| 18 | Inflatable boat and friendly boarding | 17, walking on deck, the faults of the first walk | Two boats of one side at the surface, one inflatable, one person goes over and takes a free station | L to XL |
 
 | | Work that might be done twice | Technical risk | Speed risk | Test |
 | --- | --- | --- | --- | --- |
@@ -106,6 +107,31 @@ Numbers 1 to 17 are those of the brief. **Changed on purpose:**
 | 15 | Medium | Medium | Medium: people, sparks | Each kind of damage repaired at its place |
 | 16 | High for rooms made before approval 2 | Low | **Medium: picture memory** | Budgets for each room |
 | 17 | Low if R22 is first | **High:** messages, joining, trust | Low | Real computers with bad connections |
+| 18 | Medium: changing boats touches joining and the stations | **High:** who owns a person between two boats, and the boat they left | Medium: two boats with open hatches, and a small craft in the swell | Every step broken off in the middle: hit, dive, lost connection |
+
+### Stage 18: inflatable boat and friendly boarding
+
+Wanted by the owner on 2 January 2027 **for later. Planned only, nothing of it is to be built yet.** Port and dry dock come before it, and the faults named after the first walk before those.
+
+What a player does: bring the boat up, go out on deck, launch a rigid inflatable, drive it to the surfaced boat of a friend, make fast, climb aboard by the casing, go in through a hatch, join that crew. Back the same way.
+
+Steps that are each useful alone:
+
+1. **Going over when two boats lie side by side.** No craft yet. It answers the hard question: one person leaves the list of one boat and enters that of another in the middle of a match.
+2. **The inflatable**: kept folded in a locker under the casing, which fits a real boat; two people bring it out in about half a minute. Driving, swell, wake, making fast. Small, slow, no weapon, seen and heard by radar and sonar like any small craft.
+3. **Several people in it, and rescue** of somebody who swims, or whose boat was lost.
+
+Questions to be answered before building, with my proposals:
+
+| Question | Proposal |
+| --- | --- |
+| What becomes of the boat they left? | Others aboard carry on, and command passes on as it does today when a captain leaves. With nobody left, the computer crew holds it: it defends itself, dives if it is attacked, starts no attack. It stays the player's boat, and they can come back |
+| Whose loss counts? | Whoever has gone over lives as long as the boat they are in. A boat that was left and is lost counts as a loss of the side |
+| Which station do they get? | A free one by the same rules as for somebody who joins in the lobby; with four aboard nobody more comes in |
+| Who decides about people on the way? | The host of the match. Today each boat's own page keeps its crew, which is the largest change |
+| Do people aboard have to agree? | Only friends of the same side can board. A hatch can be kept shut |
+| What if the boat dives with the inflatable alongside? | The same warning as for people on deck. Then the line is let go, and who swims is picked up or lost |
+| What does it cost? | The inside of a second boat is never drawn while somebody is in the inflatable, only what an open hatch shows |
 
 ## 4. What can run beside each other
 
