@@ -47,10 +47,21 @@ const KINDS = {
   wooded: { cliffs: 0.2, tall: 0.85, rugged: 0.8, low: 0.95, heads: 1, beach: 0, wood: 0.5, bare: 0 },
   dunes: { cliffs: -0.45, tall: 0.6, rugged: 0.5, low: 0.85, heads: 0, beach: 1.4, wood: -1.5, bare: 0 },
   bare: { cliffs: 0.5, tall: 1.05, rugged: 1.25, low: 1.05, heads: 2, beach: -0.6, wood: -1.5, bare: 1 },
-}, TURN = ['wooded', 'dunes', 'bare', 'high'];
-function kindsOf(isles) {
+  // South, the Mediterranean: pale limestone that falls steeply into the sea, terraces, little sand
+  limestone: { cliffs: 0.7, tall: 1.35, rugged: 0.95, low: 1.05, heads: 3, beach: -0.5, wood: -0.4, bare: 0.35 },
+  terraces: { cliffs: 0.22, tall: 0.9, rugged: 0.6, low: 0.95, heads: 1, beach: -0.2, wood: -0.2, bare: 0 },
+  pines: { cliffs: 0.45, tall: 1, rugged: 0.8, low: 0.9, heads: 2, beach: 0.1, wood: 0.4, bare: 0.1 },
+  scorched: { cliffs: 0.6, tall: 1.1, rugged: 1.1, low: 1, heads: 2, beach: -0.6, wood: -1.5, bare: 0.8 },
+  // West, the coast of America: low land that the ice has rubbed smooth, woods down to the granite of the shore, and long banks of sand
+  spruce: { cliffs: 0.1, tall: 0.4, rugged: 0.35, low: 0.64, heads: 1, beach: -0.5, wood: 0.75, bare: 0.15 },
+  farmland: { cliffs: -0.1, tall: 0.35, rugged: 0.3, low: 0.56, heads: 0, beach: 0.3, wood: 0, bare: 0 },
+  sandbank: { cliffs: -0.6, tall: 0.4, rugged: 0.3, low: 0.5, heads: 0, beach: 1.6, wood: -0.5, bare: 0 },
+  granite: { cliffs: 0.35, tall: 0.6, rugged: 0.65, low: 0.7, heads: 2, beach: -0.7, wood: 0.15, bare: 0.9 },
+}, TURN = ['wooded', 'dunes', 'bare', 'high'], TURNS = { south: ['terraces', 'scorched', 'pines', 'limestone'], west: ['sandbank', 'spruce', 'granite', 'farmland'] }, FIRST = { south: 'limestone', west: 'farmland' };
+function kindsOf(isles, style, land, size, half) {
+  const named = (q) => { let best = 420, kind = null; for (const p of land.islands) { const d = Math.hypot(q.x * size - half - p[0], q.z * size - half - p[1]); if (d < best) { best = d; kind = p[5]; } } return kind; };
   const order = isles.map((_, i) => i).sort((p, q) => isles[q].cells - isles[p].cells || p - q), out = []; let k = 0;
-  order.forEach((i, at) => { let name = at ? TURN[k++ % TURN.length] : 'high'; if (name === 'dunes' && isles[i].cells > 300) name = 'wooded'; out[i] = name; }); return out; // a broad island keeps its height, because boats hide behind it
+  order.forEach((i, at) => { const turn = TURNS[style] ?? TURN; let name = at ? turn[k++ % turn.length] : FIRST[style] ?? 'high'; if (name === 'dunes' && isles[i].cells > 300) name = 'wooded'; out[i] = (style && named(isles[i])) ?? name; }); return out; // a broad island keeps its height, because boats hide behind it
 }
 // What the island round a place is like, for plants and the picture: { wood, bare }
 export function natureAt(isles, x, z, out = {}) { let sum = 0, wood = 0, bare = 0; for (const q of isles) { const w = (Math.max(1, Math.hypot(q.x - x, q.z - z) / q.r)) ** -6; sum += w; wood += w * KINDS[q.kind].wood; bare += w * KINDS[q.kind].bare; } out.wood = sum > 0 ? wood / sum : 0; out.bare = sum > 0 ? bare / sum : 0; return out; }
@@ -77,10 +88,10 @@ function gullies(x, z, dx, dz, w, seed) {
 const SPLINE = Array.from({ length: PARTS }, (_, q) => { const t = q / PARTS, u = 1 - t; return [u * u * u / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * u * u * u - 6 * u * u + 4) / 6, t * t * t / 6]; }), SLOPE = Array.from({ length: PARTS }, (_, q) => { const t = q / PARTS, u = 1 - t; return [-u * u / 2, (3 * t * t - 4 * t) / 2, (4 * u - 3 * u * u) / 2, t * t / 2]; }); // and how steep they are
 
 // `h`: heights of the coarse net, changed in place. Returns the fine net: for each block the number of its tile or -1, and the tiles one after the other
-export function shapeIsles(h, n, size, half, land, homes = [], coves = []) {
+export function shapeIsles(h, n, size, half, land, homes = [], coves = [], style = null) {
   const bays = [...(land.bays ?? []), ...coves]; // the same thing in two sizes: [x, z, direction out to sea, size]
   const [sx, sz] = land.shift, S = smoothed(h, n, 7); for (let c = 0; c < S.length; c++) S[c] += LIFT * ease(-50, -8, S[c]); const { far, isle, isles } = shores(S, n, size), D = smoothed(far, n, 2, -BAND - 40), old = h.slice(), G = new Float32Array(n * n), m = (n - 1) / BLOCK;
-  const like = kindsOf(isles).map((k) => KINDS[k]);
+  const like = kindsOf(isles, style, land, size, half).map((k) => KINDS[k]), layers = style === 'west' ? 0.12 : 1; // west: old rock without steps
   for (let c = 0; c < G.length; c++) G[c] = Math.max(0, S[c]); { const g = smoothed(G, n, 14, -1); G.set(g); } // how high the land is around a place
   isles.forEach((q, i) => { q.low = Math.min(1.08, (0.44 * q.broad + 27) / q.top) * like[i].low; }); // a small island is no steep cone
   // What belongs to an island goes over softly into what belongs to the next one, for those that have grown together
@@ -119,7 +130,7 @@ export function shapeIsles(h, n, size, half, land, homes = [], coves = []) {
       hill = least(hill, 20 + 1.15 * g, 24); // old mountains, worn round: no summit stands far above the land about it
       const cut = ease(3, 34, hill) * run * rugged; if (cut > 0) hill += cut * (Math.min(11, 2.2 + hill * 0.13) * (gullies(x, z, fx, fz, 74, 875) - 0.25) + Math.min(4.2, 1 + hill * 0.05) * (gullies(x, z, fx, fz, 31, 879) - 0.2));
       // Old lava in layers: each ends in a cliff, with grass on the step below it. The layers lie a little askew and their edges are broken off in places
-      const P = 25, L = (hill + 7 * lie(x, z, 260, 881) + 0.035 * x - 0.022 * z) / P, e = L - Math.floor(L), w = 0.115, band = noise2(Math.floor(L) * 7.3 + x / 105, z / 105 - Math.floor(L) * 3.1, 885) + 0.45 * noise2(x / 29, z / 29, 887), edge = ease(-0.16, 0.14, band + 0.25 * (cliffs - 0.4)) * ease(9, 20, hill) * ease(0.10, 0.28, steep) * clamp(0.55 + 0.5 * rugged, 0, 1);
+      const P = 25, L = (hill + 7 * lie(x, z, 260, 881) + 0.035 * x - 0.022 * z) / P, e = L - Math.floor(L), w = 0.115, band = noise2(Math.floor(L) * 7.3 + x / 105, z / 105 - Math.floor(L) * 3.1, 885) + 0.45 * noise2(x / 29, z / 29, 887), edge = ease(-0.16, 0.14, band + 0.25 * (cliffs - 0.4)) * ease(9, 20, hill) * ease(0.10, 0.28, steep) * clamp(0.55 + 0.5 * rugged, 0, 1) * layers;
       hill += edge * P * (0.74 * (ease(0.5 - w, 0.5 + w, e) - e)) + ease(2, 16, hill) * (1.5 * fine2 + 0.8 * fine1) * (1 + edge);
       const rolling = (2.1 * fine2 + 2.6 * lap + 0.7 * fine1) * ease(14, 60, d) * (1 - 0.75 * open);
       const dune = (2.3 + 1.9 * Math.max(0, beach)) * Math.exp(-(((d - 44) / 13) ** 2)) * (0.6 + 0.9 * noise2(x / 41, z / 41, 877)), sand = 3.1 * (1 - Math.exp(-d / 30)) + dune + rolling + hill * ease(16, 150, d);
@@ -153,25 +164,33 @@ export function shapeIsles(h, n, size, half, land, homes = [], coves = []) {
       if (!p && !q) { sandy = 0; height(i, j, 0, 0); } tiles[o + y * SIDE + x] = v; sand[o + y * SIDE + x] = 255 * sandy;
     }
   }
-  const kind = kindsOf(isles), fine = { index, tiles, m, sand, isles: isles.map((q, i) => ({ x: q.x * size - half, z: q.z * size - half, r: Math.sqrt(q.cells / 3.1416) * size, kind: kind[i] })) }; // isles: what each is like. sand: how much of it lies at a place, 0 to 255 (only for the picture) 
+  const kind = kindsOf(isles, style, land, size, half), fine = { index, tiles, m, sand, isles: isles.map((q, i) => ({ x: q.x * size - half, z: q.z * size - half, r: Math.sqrt(q.cells / 3.1416) * size, kind: kind[i] })) }; // isles: what each is like. sand: how much of it lies at a place, 0 to 255 (only for the picture) 
   build(h, n, size, half, fine, homes); return fine;
 }
 
 // How much level ground each building stands on: that many metres round its middle, and how many more until the ground is as it was
 export const PADS = { house: [7, 7], long: [10, 8], barn: [9, 8], shed: [4, 5], boathouse: [6, 5], chapel: [10, 8], light: [9, 9], mast: [12, 10], hut: [5, 5], tank: [5, 5] };
+// The buildings of the Mediterranean and the American islands (homekit-south.js, homekit-west.js)
+for (const [names, pad] of [['s_house0 s_house1 s_house2 s_house3 s_house4', [7.5, 7]], ['s_villa0 s_villa1', [10, 10]], ['s_hotel', [16, 14]], ['s_taverna', [9, 8]], ['s_church', [9, 9]], ['s_mill', [6, 6]], ['s_store', [4, 5]], ['s_hut', [4, 4]], ['a_cape0 a_farm1 a_farm2', [7.5, 7]], ['a_cape1', [12.5, 8]], ['a_farm0', [8, 8.5]], ['a_beach0 a_beach1', [6.5, 7.5]], ['a_store', [7.5, 9.5]], ['a_diner', [10.5, 9.5]], ['a_motel', [17.5, 11]], ['a_church', [7, 11]], ['a_tower', [7, 7]], ['a_shack0 a_shack1', [5.5, 7.5]], ['a_barn', [11, 10]], ['a_shed', [3, 3]]]) for (const name of names.split(' ')) PADS[name] = pad;
 export const ROAD = 1.7; // metres: half the width of a lane
+// Kinds of roads, as `made` of a place names them, one number for each of its roads: 0 a lane of gravel, 1 a lane paved with stone, 2 a street with pavements on both sides, 3 a paved road. Half their width
+export const WAYS = [ROAD, 1.6, 7.1, 2.9], wayOf = (home, i) => home.made?.[i] ?? 0, halfOf = (home, i) => WAYS[wayOf(home, i)];
+export const QUAY = 1.72; // metres: how high a quay lies over the sea. part: ['quay', x, z, way out to sea, length along the water, depth inland], x and z in the middle of its edge
 // Lanes are smoothed along their length and cut level across, buildings stand on level ground.
 const SMALL = new Set(['hut', 'shed', 'tank']);
 function build(h, n, size, half, fine, homes) {
   const { index, tiles, m } = fine;
   const jobs = [], top = (x, z) => { const a = clamp((x + half) / size, 0, n - 1.001), b = clamp((z + half) / size, 0, n - 1.001), t = index[Math.floor(b / BLOCK) * m + Math.floor(a / BLOCK)]; if (t < 0) return h[Math.round(b) * n + Math.round(a)];
     const X = (a % BLOCK) * PARTS, Z = (b % BLOCK) * PARTS, i = Math.floor(X), j = Math.floor(Z), u = X - i, v = Z - j, k = t * SIDE * SIDE + j * SIDE + i; return (tiles[k] * (1 - u) + tiles[k + 1] * u) * (1 - v) + (tiles[k + SIDE] * (1 - u) + tiles[k + SIDE + 1] * u) * v; };
+  const quays = homes.flatMap((h) => h.parts.filter((p) => p[0] === 'quay')); if (quays.length) apply(h, n, size, half, fine, quays.map(([, x, z, deg, long, deep]) => { // level behind the edge, and water deep enough for boats before it
+    const a = (deg * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a), r = Math.hypot(long / 2, 70) + 20; return { x0: x - r, x1: x + r, z0: z - r, z1: z + r, at: (px, pz, was) => { const u = (px - x) * fx + (pz - z) * fz, t = Math.max(0, Math.abs((px - x) * -fz + (pz - z) * fx) - long / 2), want = mix(QUAY - 0.16, Math.min(was, -3.4), ease(-5.2, 3.4, u)), w = (1 - ease(1, 16, t)) * (u > 0 ? 1 - ease(26, 62, u) : 1 - ease(deep, deep + 15, -u)); return mix(was, want, w); } };
+  }));
   for (const home of homes) {
-    for (const line of home.roads) {
+    for (const [k, line] of home.roads.entries()) { const level = halfOf(home, k) + 2.7, soft = level + 8.6, far = soft * soft;
       const p = []; for (let i = 0; i + 3 < line.length; i += 2) { const l = Math.hypot(line[i + 2] - line[i], line[i + 3] - line[i + 1]), c = Math.max(1, Math.round(l / 6)); for (let q = 0; q < c; q++) p.push([line[i] + ((line[i + 2] - line[i]) * q) / c, line[i + 1] + ((line[i + 3] - line[i + 1]) * q) / c]); } p.push([line.at(-2), line.at(-1)]);
       let y = p.map(([x, z]) => top(x, z)); for (let r = 0; r < 8; r++) y = y.map((v, i) => (i && i < y.length - 1 ? (y[i - 1] + 2 * v + y[i + 1]) / 4 : v));
       const x0 = Math.min(...p.map((q) => q[0])), x1 = Math.max(...p.map((q) => q[0])), z0 = Math.min(...p.map((q) => q[1])), z1 = Math.max(...p.map((q) => q[1]));
-      jobs.push({ x0: x0 - 13, x1: x1 + 13, z0: z0 - 13, z1: z1 + 13, at: (x, z, was) => { let best = 169, w = was; for (let i = 0; i < p.length - 1; i++) { const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1], t = clamp(((x - p[i][0]) * dx + (z - p[i][1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), ex = x - p[i][0] - dx * t, ez = z - p[i][1] - dz * t, d = ex * ex + ez * ez; if (d < best) { best = d; w = y[i] + (y[i + 1] - y[i]) * t; } } return best >= 169 ? was : mix(w, was, ease(4.4, 13, Math.sqrt(best))); } });
+      jobs.push({ x0: x0 - soft, x1: x1 + soft, z0: z0 - soft, z1: z1 + soft, at: (x, z, was) => { let best = far, w = was; for (let i = 0; i < p.length - 1; i++) { const dx = p[i + 1][0] - p[i][0], dz = p[i + 1][1] - p[i][1], t = clamp(((x - p[i][0]) * dx + (z - p[i][1]) * dz) / (dx * dx + dz * dz || 1), 0, 1), ex = x - p[i][0] - dx * t, ez = z - p[i][1] - dz * t, d = ex * ex + ez * ez; if (d < best) { best = d; w = y[i] + (y[i + 1] - y[i]) * t; } } return best >= far ? was : mix(w, was, ease(level, soft, Math.sqrt(best))); } });
     }
   }
   for (const home of homes) { // after all lanes, also those that lead past from another place

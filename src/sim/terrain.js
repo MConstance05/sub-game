@@ -88,11 +88,11 @@ export function buildTerrain(map = USUAL) {
       else {
         if (land.trenches) data = shapeLand(land, n, size, half);
         else { data = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) data[j * n + i] = rawHeight(i * size - half, j * size - half, land); }
-        const homes = homesOf(key, layout); settle(data, n); floor = { data, fine: null, homes }; floor.fine = shapeIsles(data, n, size, half, land, homes, COVES[key + layout]);
+        const homes = homesOf(key, layout); settle(data, n); floor = { data, fine: null, homes }; floor.fine = shapeIsles(data, n, size, half, land, homes, COVES[key + layout], LAYOUTS[layout].style);
       }
       if (built.length && !floor.built) { floor.built = true; workGround(floor.data, n, size, half, floor.fine, built); floor.homes = homesOf(key, layout, built); }
       terrain.keep(key, layout, floor); ({ data } = floor); ({ index, tiles, m: across } = floor.fine);
-      Object.assign(terrain, { map: key, layout, data, fine: floor.fine, floor, homes: floor.homes, n, size }); return true;
+      Object.assign(terrain, { map: key, layout, style: LAYOUTS[layout].style ?? null, data, fine: floor.fine, floor, homes: floor.homes, n, size }); return true;
     },
   };
   terrain.use(map);

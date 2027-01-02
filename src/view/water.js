@@ -85,6 +85,7 @@ export const SUN = new THREE.Vector3(-0.45, 0.62, -0.64).normalize();
 const fours = () => Array.from({ length: DEEPS }, () => new THREE.Vector4());
 export const shared = {
   uTime: { value: 0 },
+  uLand: { value: 0 }, // what kind of islands the map has: 0 northern, 1 Mediterranean, 2 American (seabed.js)
   uFizz: { value: null }, // clusters of bubbles
   uUnder: { value: 0 }, // 1 when the camera is below the surface
   uSun: { value: SUN },

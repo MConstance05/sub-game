@@ -1,4 +1,4 @@
-// Finds the places for everything that is built on the islands and writes them into src/sim/homes.js: node tools/isles/plan.mjs
+// Finds the places for everything that is built on the islands and writes them into src/sim/homes.js: node tools/isles/plan.mjs [layouts, all if none is named]
 // Run it again after any change to the shape of the islands (isles.js, landform.js, layouts.js, maps.js). Worked out once here and not in the game, so that
 // every player has the same villages for certain, and so that single places can be looked at and moved by hand.
 import { writeFileSync, readFileSync } from 'node:fs';
@@ -8,7 +8,9 @@ import { HOMES, COVES } from '../../src/sim/homes.js';
 import { PADS } from '../../src/sim/isles.js';
 import { buildTerrain } from '../../src/sim/terrain.js';
 import { hash } from '../../src/sim/noise.js';
+import { settle } from './towns.mjs';
 
+const WANTED = process.argv.slice(2), wanted = (layout) => !WANTED.length || WANTED.includes(layout), had = { homes: { ...HOMES }, coves: { ...COVES } };
 for (const k of Object.keys(HOMES)) { delete HOMES[k]; delete COVES[k]; } // the ground without them
 let terrain = buildTerrain(), H = terrain.heightAt; const R = Math.round, all = {}, saved = {}, TAU = Math.PI * 2;
 const slopeAt = (x, z, e = 6) => Math.hypot(H(x + e, z) - H(x - e, z), H(x, z + e) - H(x, z - e)) / (2 * e);
@@ -94,6 +96,8 @@ function mast(isle, rnd, home, others = []) {
 }
 
 for (const map of Object.keys(MAPS)) for (const layout of Object.keys(LAYOUTS)) {
+  if (!wanted(layout)) { saved[map + layout] = had.coves[map + layout] ?? []; all[map + layout] = had.homes[map + layout] ?? []; continue; }
+  const { style } = LAYOUTS[layout];
   terrain.use(map, layout); const list = [], bays = LAYOUTS[layout].land[map].bays ?? [], coves = [];
   // First some gentle ground by the water for each island that is large enough for people to live on
   for (const isle of isles()) {
@@ -104,6 +108,9 @@ for (const map of Object.keys(MAPS)) for (const layout of Object.keys(LAYOUTS)) 
   for (const [i, isle] of isles().entries()) {
     const like = terrain.fine.isles.reduce((a, b) => (Math.hypot(b.x - isle.x, b.z - isle.z) < Math.hypot(a.x - isle.x, a.z - isle.z) ? b : a)).kind;
     let seed = Math.floor(hash(R(isle.x / 40), R(isle.z / 40), 5) * 2147480000) + 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), bay = bays.find((b) => isle.has(b[0], b[1])), role = (i + (map.length % 2)) % 3;
+    if (style) {
+      const made = settle(style, { H, level, slopeAt, coast, reach, lane, deg }, isle, like, rnd, { bay, index: i, list }); list.push(...made); const home = made[0]?.hub ? made[0] : null; if (isle.ha > 12 || role !== 2 || !made.length) { const l = light(isle, rnd, home, !home, list); if (l) list.push(l); } if (isle.ha > 40) { const m = mast(isle, rnd, home, list); if (m) list.push(m); } for (const q of list) for (const p of q.parts) p[0] = { house: style === 'south' ? 's_house3' : 'a_cape0', hut: style === 'south' ? 's_hut' : 'a_shed' }[p[0]] ?? p[0]; continue;
+    }
     const many = bay || isle.ha > 40 ? 10 : isle.ha > 12 ? 7 : isle.ha > 5 ? 4 : 3; let home = null;
     if (bay || (like !== 'bare' && (like !== 'dunes' || isle.ha > 6) && (isle.ha > 10 || role !== 1))) home = village(isle, many, rnd, bay) ?? (bay && village(isle, many, rnd));
     if (home) list.push(home); if (home && isle.ha > 45) { const second = (() => { const far = { ...isle, at: isle.at.filter(([x, z]) => Math.hypot(x - home.x, z - home.z) > 480) }; return far.at.length > 300 ? village(far, 5, rnd) : null; })(); if (second) { const way = lane(isle, home.hub, second.hub, [...home.busy, ...second.busy].map(([a, b, r]) => [a, b, r + 1.5])); if (way) second.roads.push(way); list.push(second); } }

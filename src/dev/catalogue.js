@@ -28,6 +28,7 @@ import * as carrierFile from '../view/carriermodel.js';
 import * as seabed from '../view/seabed.js';
 import * as ports from '../sim/ports.js';
 import * as plan from '../sim/carrierplan.js';
+import * as homes from '../view/homes.js';
 import * as aim from '../sim/jetaim.js';
 import { WARSHIP } from '../sim/constants.js';
 
@@ -99,6 +100,9 @@ made('mortars', 'Mortar launcher', 'defences', 'equipment', guards, 'createLaunc
 made('closein', 'Close-in gun', 'defences', 'equipment', guns, 'createCiws', [], (o, dt, t, opt, far, { S }) => { const a = opt.turn ?? 0.5, e = opt.up ?? 0.4; o.userData.aim(new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e) + 0.01, -Math.cos(a) * Math.cos(e)).multiplyScalar(500).add(o.position)); if (opt.fire) o.userData.fire(); o.userData.update(dt, far); }, { lods: [60, 500], opts: [range('turn', 'Turned', -3, 3, 0.5), range('up', 'Raised', -0.2, 1.3, 0.4), flag('fire', 'Barrels turning')] });
 made('subgun', 'Close-in gun of the submarine', 'defences', 'equipment', guns, 'createDeckGun', [], (o, dt, t, opt, far) => { o.userData.point(opt.turn ?? 0.5, opt.up ?? 0.4); if (opt.fire) o.userData.fire(); o.userData.work(dt, far); }, { lods: [60, 500], opts: [range('turn', 'Turned', -3, 3, 0.5), range('up', 'Raised', -0.2, 1.3, 0.4), flag('fire', 'Barrels turning')] });
 made('chutetorpedo', 'Light torpedo with its parachute', 'equipment', 'weapon', air, 'createLightTorpedo', [], (o, dt, t, opt) => o.userData.animate(dt, opt.open ?? 1), { opts: [range('open', 'Parachute open', 0, 1, 1)] });
+
+// The houses of the islands, each on a piece of level ground
+for (const name of homes.buildingNames?.() ?? []) add(`b-${name}`, `Building: ${name}`, 'world', 'equipment', still(() => { const o = new THREE.Group(), near = homes.building(name), far = homes.building(name, false), r = near.geometry.boundingSphere.radius, floor = new THREE.Mesh(new THREE.CircleGeometry(r * 1.6, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8d8468, roughness: 1 })); o.add(near, far, floor); return o; }, (o, dt, t, opt) => { o.children[0].visible = !opt.far; o.children[1].visible = !!opt.far; }), { opts: [flag('far', 'As seen from afar')] });
 
 // Vehicles and gear of the carrier, as they lie in its files
 for (const [file, name, id, called, kind] of [['air', 'tug', 'tug', 'Aircraft tug', 'equipment'], ['ship', 'cart_tug', 'cart', 'Weapon cart tug', 'equipment'], ['ship', 'cart_bombs', 'bombcart', 'Weapon cart', 'equipment'], ['gear', 'gear', 'jetgear', 'Landing gear of the jet', 'equipment'], ['gear', 'hook', 'jethook', 'Arrester hook of the jet', 'equipment']]) if (carrierFile.carrierFiles) {
