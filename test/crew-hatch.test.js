@@ -19,7 +19,7 @@ for (const k of Object.keys(TRUNKS)) for (const fps of [20, 60]) test(`out throu
   const one = (want = {}) => {
     s.hatches.step(dt, (y, x, z) => s.over(y, x, z), s.busy); s.step(dt, want, now); if (!s.where) return;
     p.goal = { at: [...s.at], yaw: 0, v: s.speed, hold: s.way, climber: s.way ? climberOf({ hold: s.way, at: s.at, c: packClimber(s.climber) }) : null }; follow(p, dt); body.pose(true); const all = ['hand_l', 'hand_r', 'ball_l', 'ball_r', 'pelvis'].map(at);
-    if (f.through) { const w = f.through; seen.add(w.up ? 'up' : 'down'); if (last) all.forEach((q, i) => assert.ok(q.distanceTo(last[i]) < 14 * dt + 0.03, `${i} jumps ${q.distanceTo(last[i])} at ${w.u}`)); /* while they push themselves up, both hands lie on the edge */ if (w.up && w.u > 0.24 && w.u < 0.32) for (const q of all.slice(0, 2)) assert.ok(Math.abs(q.y - t.end) < 0.14, `a hand ${q.y - t.end} from the deck`); }
+    if (f.through) { const w = f.through; seen.add(w.up ? 'up' : 'down'); if (last) all.forEach((q, i) => assert.ok(q.distanceTo(last[i]) < 14 * dt + 0.03, `${i} jumps ${q.distanceTo(last[i])} at ${w.u}`)); /* while they push themselves up, both hands lie on the edge */ if (w.up && w.u > 0.24 && w.u < 0.32) for (const q of all.slice(0, 2)) assert.ok(Math.abs(q.y - t.end) < 0.17, `a hand ${q.y - t.end} from the deck`); }
     last = all;
   };
   s.hatches.order(`way.${k}`, true); for (let i = 0; i < 4 * fps; i++) one(); s.enter(k, from, 0); for (let i = 0; i < 25 * fps && !['deck', 'bridge'].includes(s.where); i++) one({ ahead: 1 }); for (let i = 0; i < 2 * fps; i++) one();

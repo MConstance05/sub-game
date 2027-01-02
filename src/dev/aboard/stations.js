@@ -35,6 +35,9 @@ const ASKS = {
 };
 export const orderOf = (code) => ASKS[code] ?? null;
 export const WALKING = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']); // keys that move somebody who is on foot
+// From outside everything is played with the keys of the public game. Some of them mean something else for a while: in the strike plan and the choice of a jet's load, and for whoever steers a
+// torpedo by its wire or the small drone, where it is not the helm that is asked. Then the key goes to the game and nobody else has a say in it. key: as the keyboard names it, code: with Shift
+export const ownKey = (key, code, { strike = null, flying = false } = {}) => (strike === 'plan' && ['Enter', 'NumpadEnter', 'KeyY'].includes(key)) || (strike === 'jet' && /^Digit[1-5]$/.test(code)) || (!!flying && (WALKING.has(key) || key === 'Space' || key === 'KeyC'));
 // What a message to the match asks for (Game.action), so that the last gate is the same for keys, clicks on the chart, the strike plan and whatever fires by itself
 const ACTS = {
   torpedo: 'torpedo', load: 'load', guide: 'guide', missile: 'missile', hyper: 'hyper', icbm: 'icbm', plan: 'icbm', rockets: 'pod', hatch: 'hatch', anti: 'anti', decoy: 'decoy', mine: 'mine', sam: 'sam',
