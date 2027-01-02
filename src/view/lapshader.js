@@ -3,7 +3,9 @@
 import { Vector2, Vector4, DataTexture } from 'three';
 
 export const POSTS = 33, STEP = 3.5; // places along the hull at which the height of the sea is known, and how far apart they are, in metres, from 56 m ahead of the middle to 56 m behind it
-export const COLS = 112, ROWS = 41, MOST = 8; // the picture of the hull's outline: how far out the steel is, for each metre along it and each 4.5 degrees from its top down to its keel
+export const COLS = 132, ROWS = 41, MOST = 8; // the picture of the hull's outline: how far out the steel is, for each metre along it and each 4.5 degrees from its top down to its keel
+// What stands where on the hull: its ends, the sail (where its front would begin, how far it widens, where it ends, how far it narrows, half its width) and the fin aft (front and back edge), in metres aft of the middle
+export const STEEL = { ends: 55, sail: [-23.4, 3, -9.4, 10, 1.52], fin: [42.4, 48.2] }, takeSteel = (q) => Object.assign(STEEL, q); // takeSteel: another submarine, before the first boat is made
 const flat = new DataTexture(new Uint8Array([179, 0, 0, 255]), 1, 1); flat.needsUpdate = true;
 export const outline = { value: flat };
 const fours = () => ({ value: Array.from({ length: POSTS }, () => new Vector4()) });

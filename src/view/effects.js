@@ -337,7 +337,7 @@ export function createEffects(scene, terrain) {
       for (let i = 0; i < 20; i++) { const v = rand(1, 15); emit('mist', p.x + d.x * rand(0, 1), p.y + d.y * rand(0, 1), p.z + d.z * rand(0, 1), d.x * v + wide(1.8), d.y * v + rand(-0.4, 1.8), d.z * v + wide(1.8), rand(0.35, 0.9), rand(1, 2.6), 2.4, 0.34); }
     },
     // A missile leaves its tube in a ball of gas
-    eject(x, y, z) { burst('cloud', 46, x, y, z, 11, 6, 2.6, { growth: 1.7, up: 12, alpha: 0.4, spread: 3 }); burst('bubble', 260, x, y, z, 15, 1.7, 4, { up: 14, alpha: 0.8, spread: 4 }); },
+    eject(x, y, z) { burst('cloud', 64, x, y + 1, z, 11, 4.2, 2.6, { growth: 1.5, up: 12, alpha: 0.4, spread: 3 }); burst('bubble', 260, x, y, z, 15, 1.7, 4, { up: 14, alpha: 0.8, spread: 4 }); },
     // A nuclear missile is pushed out of its silo by steam: a skirt of gas spreads from the mouth and the missile stands clear of it
     silo(x, y, z) {
       flash(x, y + 1, z, 1400, 0.3, 0xcfeaff);

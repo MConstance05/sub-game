@@ -176,3 +176,8 @@ test('the lower lid swings down into the room: it waits for whoever stands in it
     }
   }
 });
+
+test('how many pictures come in a second makes no difference to who is swept off the deck', () => {
+  const swept = (fps, v, z, hold) => { const s = createTopside(next); Object.assign(s, { where: 'deck', at: [0.8, LEVELS.deck, z] }); s.hold(hold); for (let t = 0, i = 0; t < 40; i++) { const dt = Math.min(0.1, (1 + 0.25 * Math.sin(i * 1.7)) / fps), sea = (a, b) => 0.9 * Math.sin(a * 0.06 + b * 0.03 + 0.8 * t); t += dt; s.step(dt, {}, { pose: { x: 0, z: -v * t, y: UP + 0.5 * sea(0, -v * t), h: 0, p: 0.01 * Math.sin(t * 0.6), r: 0.01 * Math.sin(t * 0.7) }, sea, speed: v }); if (s.where !== 'deck') return true; } return false; };
+  for (const fps of [144, 60, 30, 14, 8]) for (const z of [-33, 14]) { for (const v of [0, 4, 8]) assert.equal(swept(fps, v, z), false, `${fps} pictures a second, ${v} m/s, z ${z}`); assert.equal(swept(fps, 13, z), true, `${fps} pictures a second, 13 m/s`); assert.equal(swept(fps, 13, z, true), false, 'who holds on stays'); }
+});

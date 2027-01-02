@@ -2,6 +2,7 @@
 // fills most of the view is drawn again for each picture, with those that hang in one plane with it, and only while it can be seen: a place without mirrors costs nothing. The eye behind
 // the glass looks through the mirror as through a window, so the glass itself is the nearest thing it sees and no point of the small picture is wasted beside it
 import * as THREE from 'three';
+import { windowOf as inPicture } from './zones.js';
 
 export const ONLY = 1; // the layer of what only mirrors show: the player's own body
 const SIZE = 640, MOST = 8, LEAST = 0.0012, isMirror = (s) => s.id.startsWith('mirror.'); // LEAST: part of the view (as seen from one metre) below which the blurred picture of the room will do
@@ -22,18 +23,20 @@ export function createMirrors(rooms, { walls = [] } = {}) {
     // A little light is lost in the glass, more of the red than of the green; a cut edge all round
     fragmentShader: 'varying vec2 vU, vO; uniform sampler2D uSeen; void main() { vec2 w = min(vO, 1.0 - vO); float rim = 1.0 - smoothstep(0.012, 0.016, min(w.x, w.y * 1.3)); vec3 c = texture2D(uSeen, vU + rim * 0.012).rgb * vec3(0.84, 0.88, 0.86) * (1.0 - 0.18 * rim) + rim * 0.004; gl_FragColor = vec4(min(c, vec3(60.0)), 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); mesh.frustumCulled = false; mesh.visible = false; mesh.matrixAutoUpdate = false;
   const quads = (id, room) => { let l = known.get(room); if (!l) { l = room.data.screens.filter(isMirror).map((s) => { const n = unit(cross(sub(s.p[1], s.p[0]), sub(s.p[3], s.p[0]))), m = [0, 1, 2].map((i) => (s.p[0][i] + s.p[2][i]) / 2); return { id: s.id, room: id, p: s.p, n, m, size: s.size[0] * s.size[1] }; }); known.set(room, l); } return l; };
-  const open = (eye, q) => [q.m, ...q.p.map((c) => c.map((v, i) => v + (q.m[i] - v) * 0.12))].some((c) => { const to = c.map((v, i) => v + q.n[i] * 0.03); return !walls.some((w) => meets(eye, to, w)); }); let drawn = 0;
+  const open = (eye, q) => [q.m, ...q.p.map((c) => c.map((v, i) => v + (q.m[i] - v) * 0.12))].some((c) => { const to = c.map((v, i) => v + q.n[i] * 0.03); return !walls.some((w) => meets(eye, to, w)); }); let drawn = 0, last = '', stood = false, before = 0, pace = 0;
   const me = { mesh, target, now: null,
-    // Which mirrors are to be drawn, for an eye and what it has in view
-    choose(eye, view) {
-      let best = null, most = LEAST; const all = []; for (const id of rooms.see.keys()) { const room = rooms.room(id); if (room) all.push(...quads(id, room)); }
-      for (const q of all) { const v = sub(eye, q.m), far = Math.hypot(...v), front = dot(v, q.n); if (front < 0.02) continue; const part = (q.size * front) / far ** 3; if (part < most || !view.intersectsBox(new THREE.Box3().setFromPoints(q.p.map(V))) || !open(eye, q)) continue; most = part; best = q; }
+    // Which mirrors are to be drawn, for an eye and what it has in view. m: its matrix. A room behind an open door or ladder shows only what lies within that opening: without asking, the
+    // control room drew the washroom two decks below with everybody in it, two million triangles for a mirror nobody could see
+    choose(eye, view, m = null) {
+      let best = null, most = LEAST; const all = [], past = (q) => { const w = m && rooms.see.get(q.room); if (!w) return false; const a = inPicture(m, q.p), e = 0.08; return !a || a[0] > w[2] + e || a[2] < w[0] - e || a[1] > w[3] + e || a[3] < w[1] - e; }; for (const id of rooms.see.keys()) { const room = rooms.room(id); if (room) all.push(...quads(id, room)); }
+      for (const q of all) { const v = sub(eye, q.m), far = Math.hypot(...v), front = dot(v, q.n); if (front < 0.02) continue; const part = (q.size * front) / far ** 3; if (part < most || !view.intersectsBox(new THREE.Box3().setFromPoints(q.p.map(V))) || past(q) || !open(eye, q)) continue; most = part; best = q; }
       return best ? all.filter((q) => q.room === best.room && dot(q.n, best.n) > 0.9999 && Math.abs(dot(sub(q.m, best.m), best.n)) < 0.004 && Math.hypot(...sub(q.m, best.m)) < 1.6).slice(0, MOST) : null;
     },
     // Before the picture itself is drawn
     draw(renderer, scene, eyeCam) {
       if (drawn < 2 && ++drawn === 2) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); renderer.compile(scene, eyeCam); renderer.setRenderTarget(was); renderer.compile(mesh, eyeCam, scene); } // every program once for a picture that is not the screen's, before anybody comes to a mirror; after the first picture, when the lamps are there
-      const eye = eyeCam.position.toArray(); frustum.setFromProjectionMatrix(M.multiplyMatrices(eyeCam.projectionMatrix, eyeCam.matrixWorldInverse)); const l = (me.now = me.choose(eye, frustum)); mesh.visible = false; if (!l) return false;
+      const eye = eyeCam.position.toArray(); frustum.setFromProjectionMatrix(M.multiplyMatrices(eyeCam.projectionMatrix, eyeCam.matrixWorldInverse)); const l = (me.now = me.choose(eye, frustum, M.elements)); mesh.visible = false; { const now = performance.now(); pace += (Math.min(now - before, 200) - pace) * 0.1; before = now; } if (!l) { last = ''; return false; }
+      const key = l.map((q) => q.id).join(); if (pace > 31 && key === last && !stood) { stood = true; mesh.visible = true; return true; } last = key; stood = false; // below 32 pictures a second only every other time
       const w = windowOf(eye, l), near = Math.max(0.02, w.d), k = near / w.d, [a, b, c, d] = w.r; cam.position.set(...w.at); cam.matrix.copy(B.makeBasis(V(w.side), V(w.up), V(w.n).negate())).setPosition(cam.position); cam.matrixWorld.copy(cam.matrix); cam.matrixWorldInverse.copy(cam.matrix).invert(); cam.projectionMatrix.makePerspective(a * k, b * k, d * k, c * k, near * 1.001, 60, renderer.coordinateSystem); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
       frustum.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const id of rooms.see.keys()) rooms.room(id)?.cull(frustum, eyeCam.position, 6);
       const was = [renderer.getRenderTarget(), renderer.autoClear]; renderer.setRenderTarget(target); renderer.autoClear = true; try { renderer.render(scene, cam); } finally { renderer.setRenderTarget(was[0]); renderer.autoClear = was[1]; }
