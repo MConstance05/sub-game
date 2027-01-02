@@ -2,7 +2,8 @@
 import { BUOY, LOADS, PODS, SUB, clamp } from '../../sim/constants.js';
 import { isLost, room, soundOf } from '../../sim/losses.js';
 import { roomIn } from '../../sim/hyper.js';
-import { refill, roomFor } from '../../sim/silos.js';
+import { refill, roomFor, rowOf } from '../../sim/silos.js';
+import { openPort } from '../../sim/ports.js';
 import { P } from './numbers.js';
 
 const short = (has, most) => Number.isFinite(most) && Number.isFinite(has) && has < most;
@@ -18,6 +19,11 @@ export function lacks(g, s) {
   PODS.forEach((k, i) => { if (i) add('pod', false, s.podLeft[i], room(s, 'r', g.full(k)), () => { s.podLeft[i]++; return null; }); });
   return out;
 }
+
+/** Which place the crane is going to fill, as its number among its kind, or -1. In the order that `lacks` fills them */
+export const slotFor = (s, k) => (k === 'm' || k === 'h' ? s.hatches.findIndex((q, n) => q.k === k && !q.full && !isLost(s, 'c', n)) : rowOf(k === 'd').find((n) => s.silos[n].k === k && !s.silos[n].full && !isLost(s, 'n', n)) ?? -1);
+/** Its hatch stands open while the crane is at it */
+export function hatchFor(s, c, on) { if (!c || !(c.n >= 0)) return; if (c.k === 'm' || c.k === 'h') { if (on) openPort(s, `c${c.n}`, 0.5); } else s.silos[c.n].open = on; }
 
 /** The list of the yard: [{ z, a, size, holes: [numbers] }], one for each place on the hull, from the bow aft. Holes, the marks of hits and dents that lie together are one piece of work */
 export function yardWork(s) {

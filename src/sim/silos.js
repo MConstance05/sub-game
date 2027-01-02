@@ -6,7 +6,7 @@ import { ICBM, PLAN, SUB, clamp } from './constants.js';
 
 const N = SILOS.length, HALF = N / 2, r3 = (v) => Math.round(v * 1000) / 1000;
 // Each kind has a row of its own, and once that is full it goes on along the other row from the far end
-const rowOf = (deep) => Array.from({ length: N }, (_, i) => (i < HALF ? i * 2 + (deep ? 1 : 0) : (N - 1 - i) * 2 + (deep ? 0 : 1)));
+export const rowOf = (deep) => Array.from({ length: N }, (_, i) => (i < HALF ? i * 2 + (deep ? 1 : 0) : (N - 1 - i) * 2 + (deep ? 0 : 1)));
 const baysOf = (s) => [s.bay, ...s.bays].filter(Boolean);
 
 // How they are filled at the start. A kind without a limit takes what the other leaves of its own row, and at least one silo

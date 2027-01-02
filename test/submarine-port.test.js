@@ -22,6 +22,14 @@ const before = (g, s, off = 60) => { const w = toWorld(g.port.at, P.wait + off, 
 const until = (g, st, most = 300) => { for (let t = 0; t < most; t++) { if (g.port.st === st) return t; run(g, 1); } assert.fail(`never ${st}, still ${g.port.st}`); };
 const hit = (g, s, z, angle) => { const c = Math.cos(s.hdg), n = Math.sin(s.hdg), x = Math.sin(angle) * 6.4; g.strike(s, 20, 'b', 'torpedo', 1, { x: s.x + x * c - z * n, y: s.y + Math.cos(angle) * 6.4, z: s.z + x * n + z * c }); };
 
+test('the hatch that the crane fills stands open while it does, is the one that gets the missile, and shuts again', () => {
+  for (const k of ['n', 'm']) {
+    const { g, a } = start(), nuke = k === 'n', slots = nuke ? a.silos : a.hatches; if (nuke) a.icbms -= 2; else a.missiles -= 2; let left = 2; slots.forEach((q) => { if (q.k === k && left-- > 0) q.full = false; }); moorNow(g, a, { st: 'afloat' });
+    const seen = new Set(); for (let t = 0; t < 600 && slots.some((q) => q.k === k && !q.full); t++) { const c = g.port.cargo[0]; if (c?.t > 1) { assert.equal(c.k, k); assert.ok(c.n >= 0 && !slots[c.n].full, 'an empty place'); if (c.t < P.load[k] * 0.85) assert.ok(nuke ? a.silos[c.n].open : a.ports.has(`c${c.n}`), 'open'); seen.add(c.n); } run(g, 0.1); }
+    assert.equal(seen.size, 2); for (const n of seen) assert.ok(slots[n].full); run(g, 5); if (nuke) assert.ok(a.silos.every((q) => !q.open && q.v === 0)); else assert.ok(!a.ports?.size);
+  }
+});
+
 test('every 8 km map has a place for the port, level under the dock and deep enough in front, the same each time; smaller maps have none', () => {
   for (const kind of Object.keys(LAYOUTS)) {
     terrain.use('large', kind); const q = siteOf(terrain); assert.ok(q, kind); assert.ok(Math.hypot(q.x, q.z) < 2600 && q.moved < 25, `${kind} ${q.moved}`); const H = (u, v) => { const p = toWorld(q, u, v); return terrain.heightAt(p.x, p.z); };
@@ -38,7 +46,7 @@ test('who may have the dock: near, shallow, slow, and one at a time', () => {
 test('afloat: it is filled up piece by piece, never above what it can carry, and a destroyed place stays empty', () => {
   const { g, a } = start(); a.missiles -= 5; a.hatches.filter((q) => q.k === 'm').slice(0, 5).forEach((q) => { q.full = false; }); a.icbms -= 2; let n = 2; a.silos.forEach((q) => { if (q.k === 'n' && n-- > 0) q.full = false; }); a.decoys = 0; a.racks[0] = 1; lose(g, a, ['c0', 'n0']); const kind = a.hatches[0].k, most = { ...loadout };
   before(g, a); g.action('a', { a: 'port', do: 'ask' }); const t = until(g, 'afloat'); assert.ok(t > 20 && t < 130, `${t} s to the quay`); assert.ok(Math.hypot(a.x - g.port.at.x, a.z - g.port.at.z) < 1); g.action('a', { a: 'rockets' }); assert.ok(!a.pod);
-  const first = a.missiles; run(g, 12); assert.ok(a.missiles > first || a.icbms > 0); until(g, 'leaving', 400); assert.equal(a.decoys, 6); assert.equal(a.racks[0], 12); assert.equal(a.hatches[0].full, false); assert.equal(a.missiles, most.missile - (kind === 'm')); assert.equal(a.icbms, 2); assert.equal(a.silos[0].full, false); assert.ok(a.razed.has('c0') && a.razed.has('n0'));
+  const first = a.missiles; run(g, 32); assert.ok(a.missiles > first || a.icbms > 0); until(g, 'leaving', 400); assert.equal(a.decoys, 6); assert.equal(a.racks[0], 12); assert.equal(a.hatches[0].full, false); assert.equal(a.missiles, most.missile - (kind === 'm')); assert.equal(a.icbms, 2); assert.equal(a.silos[0].full, false); assert.ok(a.razed.has('c0') && a.razed.has('n0'));
   until(g, 'open'); assert.equal(a.berth, false); run(g, 5); assert.ok(a.alive && a.hull === 100, 'it gets away without touching anything');
 });
 test('the drained dock: water out, hull whole again step by step, destroyed things stay destroyed, water in, free', () => {
@@ -52,7 +60,7 @@ test('leaving in a hurry from the drained dock: about half a minute, with what i
 });
 test('a boat lost in the dock gives it free after a while, and walls and gate stop whatever runs into them', () => {
   const { g, a } = start(); before(g, a); g.action('a', { a: 'port', do: 'ask', repair: true }); hit(g, a, -31, 1.2); until(g, 'inspect');
-  const inWall = (u, v, y = -5) => { const p = toWorld(g.port.at, u, v); return wall(g, p.x, y, p.z); }; assert.ok(inWall(102, 0) && inWall(0, 20) && inWall(-105, 0), 'shut and walled in'); assert.ok(!inWall(0, 0) && !inWall(0, 40) && !inWall(0, 20, 6) && !inWall(200, 0));
+  const inWall = (u, v, y = -5) => { const p = toWorld(g.port.at, u, v); return wall(g, p.x, y, p.z); }; assert.ok(inWall(102, 0) && inWall(0, 20) && inWall(-105, 0), 'shut and walled in'); assert.ok(!inWall(0, 0) && !inWall(0, P.dock.wide + P.dock.wall + 4) && !inWall(0, 20, 6) && !inWall(200, 0));
   g.hurt(a, 500, null, 'icbm', true); assert.ok(!a.alive); run(g, 1); assert.equal(g.port.st, 'clear'); assert.ok(g.port.level < -10); until(g, 'open', 90); assert.equal(g.port.level, 0); assert.ok(!inWall(102, 0), 'the gate is open again');
 });
 test('what is told of it is small, whole numbers and plain lists', () => {

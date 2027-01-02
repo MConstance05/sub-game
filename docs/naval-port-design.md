@@ -1,8 +1,29 @@
 # Naval port: rearming afloat and a working dry dock
 
-A design for the owner to review, 30 December 2026. **Nothing here is built or approved for building.** Related: [damage design](submarine-damage-design.md), [architecture](submarine-architecture.md), [roadmap and decisions](submarine-roadmap.md).
+A design of 30 December 2026, approved with changes on 2 January 2027 and being built in `src/dev/port` for the new submarine (not in the public game). Related: [damage design](submarine-damage-design.md), [architecture](submarine-architecture.md), [roadmap and decisions](submarine-roadmap.md).
 
 **Marks:** **Confirmed**: decided by the owner. **Recommended**: my proposal. **First number**: a starting value to be changed in play. **To be tried**: needs a prototype.
+
+## 0. Where it stands, 2 January 2027
+
+**What the owner decided** (this goes before everything below that says otherwise):
+
+- **A boat in the port can't be attacked:** not aimed at, not hurt, from the moment it is moored until it is towed out. Nothing stops an enemy from waiting outside.
+- **The port defends itself** with SAMs against missiles and aircraft, ABMs (anti-ballistic missiles) against SLBMs, and CIWS. They can be destroyed, and very little gets through. What is destroyed stays so for the round.
+- **Rounds last 25 minutes** on maps with a port. A repair team that was lost is not replaced.
+
+| | State |
+| --- | --- |
+| Place on all four 8 km maps, sea floor levelled, dock without sea, level that falls and rises. No roof needed | Built, tried in pictures |
+| Queue, towing, gate, loading, repair step by step, leaving in a hurry, defences, computer captains, key Shift+P, messages | Built, tested (`test/submarine-port.test.js`) |
+| Port in full shape: dock, gate, quays, buildings, two cranes, SAM, ABM, CIWS, people, gangway, loading, scaffolds and welding | Built, seen in pictures by day |
+| Graphics memory: about 25 MB more for the port (23 MB of shapes, 2 MB of light), no textures | Worked out from the data, not yet measured on the card |
+| Night, Medium and Low, speed with boat and port together | Open |
+| Port on the sea chart, sound of cranes and pumps, damage to cranes and gate | Planned, not begun |
+
+**In the code.** `numbers.js` all numbers. `site.js` where it lies. `rules.js`, `work.js`, `defence.js`, `captain.js` the host's side. `build.js` what stands still, `coat.js` its concrete and steel, `gear.js` cranes and defences, `yard.js` people and work, `view.js` all of it together, `talk.js` words and key. All surfaces are worked out from the noise picture that the game has anyway, so the port adds shapes and one small picture of its lamps' light to graphics memory, no textures.
+
+**In the messages.** To everybody `po`: state, level, gate, defences. To the boat in the dock `pd`: `c` what is being loaded (kind, share done, number of its hatch), `y` the places mended (along the hull, angle, size, share done), or `null`. The quays are 26 m wide, not 12. An SLBM goes down out of an upright tube that the crane holds over the open silo, as on real boats, so the crane only moves from hatch to hatch.
 
 ## 1. Summary
 

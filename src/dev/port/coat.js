@@ -1,0 +1,61 @@
+// What the port is made of: concrete and painted steel, both worked out by the shader in metres, so that the port needs no pictures of its own. The colour of each part comes with its shape.
+// The light of its lamps at night is the same kind as on the aircraft carrier (shiplight.js), and falls on the boat in the dock as well
+import * as THREE from 'three';
+import { throughWater } from '../../view/seabed.js';
+import { shared } from '../../view/water.js';
+import { lampDark } from '../../view/lamps.js';
+import { P } from './numbers.js';
+
+const D = P.dock;
+/** level: how high the water stands in the dock; wet: how high the walls are still wet from it; power: how well the lamps burn */
+export const coat = { uLevel: { value: 0 }, uWet: { value: 0 }, uPower: { value: 1 } };
+const PARTS = /* glsl */ `varying vec3 vPort, vPortN; uniform float uLevel, uWet; float cRough = 0.0, cDamp = 0.0;
+  float line1(float d, float w, float px) { return (1.0 - smoothstep(w, w + px, abs(d))) * min(1.0, w * 2.0 / px + 0.15); }
+  float every(float v, float n) { return (fract(v / n + 0.5) - 0.5) * n; } float chance(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }`;
+const STONE = /* glsl */ `{
+  vec3 p = vPort, n = normalize(vPortN), c = diffuseColor.rgb; bool up = n.y > 0.5, chamber = abs(p.x) < ${(D.wide + 1.7).toFixed(1)} && p.z > ${(-D.half - D.gate).toFixed(1)} && p.z < ${(D.half + 1.7).toFixed(1)}; vec2 s = up ? p.xz : vec2(abs(n.x) > 0.5 ? p.z : p.x, p.y);
+  vec4 wide = texture2D(uNoise, s / 47.0), mid = texture2D(uNoise, s / 11.3 + 0.37), fine = texture2D(uNoise, s / 2.1 + 0.11); float px = max(length(fwidth(s)), 0.002), close = 1.0 - smoothstep(0.03, 0.2, px);
+  c *= 0.80 + 0.26 * wide.r + 0.20 * (mid.r - 0.5) + 0.20 * (fine.g - 0.5) * close;
+  if (up) {
+    vec2 slab = vec2(every(p.x - 2.1, 5.2), every(p.z, 6.0)), id = floor(vec2((p.x - 2.1) / 5.2 + 0.5, p.z / 6.0 + 0.5)); c *= 0.90 + 0.16 * chance(id); float joint = max(line1(slab.x - 2.6, 0.02, px), max(line1(slab.x + 2.6, 0.02, px), max(line1(slab.y - 3.0, 0.02, px), line1(slab.y + 3.0, 0.02, px)))); c *= 1.0 - 0.45 * joint;
+    float crack = smoothstep(0.035, 0.0, abs(mid.b - 0.5)) * step(0.62, chance(id + 7.0)) * close; c *= 1.0 - 0.30 * crack;
+    if (chamber) { // the floor of the dock: silt in the corners, water that stays standing, rust from what lies on it
+      float pool = smoothstep(0.52, 0.62, wide.g * 0.55 + mid.g * 0.45 + 0.10 * smoothstep(11.0, 14.5, abs(p.x))); c = mix(c, vec3(0.085, 0.08, 0.062), 0.42 * smoothstep(0.42, 0.7, mid.r) + 0.2); cDamp = max(pool, 0.35); c = mix(c, vec3(0.16, 0.075, 0.03), 0.35 * smoothstep(0.62, 0.75, mid.b) * smoothstep(0.45, 0.6, fine.r)); }
+    else if (p.y > 2.0) { // the quay: oil and tyre marks on the road, and lines worn by wheels
+      float road = smoothstep(27.9, 28.6, abs(p.x)) * (1.0 - smoothstep(32.3, 33.0, abs(p.x))), tyre = (smoothstep(0.55, 0.1, abs(abs(abs(p.x) - 30.5) - 0.95))) * road * step(-104.0, p.z); c *= 1.0 - 0.30 * tyre * (0.4 + 0.9 * texture2D(uNoise, vec2(p.x / 1.3, p.z / 40.0)).r); c = mix(c, vec3(0.10, 0.095, 0.085), 0.42 * smoothstep(0.66, 0.84, mid.b * 0.6 + fine.b * 0.25 + wide.r * 0.15));
+      float wear = smoothstep(0.30, 0.52, fine.r * 0.5 + mid.g * 0.5), edge = max(line1(abs(p.x) - 18.9, 0.07, px), line1(abs(p.x) - 28.3, 0.07, px)) * step(abs(p.z), 97.0); c = mix(c, vec3(0.52, 0.36, 0.045), edge * wear * 0.85); }
+  } else {
+    float joint = max(line1(every(s.x, 6.0), 0.025, px), line1(every(s.y - 1.1, 2.4), 0.022, px)); vec2 id = floor(vec2(s.x / 6.0 + 0.5, (s.y - 1.1) / 2.4 + 0.5)); c *= (0.88 + 0.2 * chance(id)) * (1.0 - 0.38 * joint); // as it was poured: one frame beside and above another, and the holes of the bolts that held them
+    vec2 hole = vec2(every(s.x - 1.5, 3.0), every(s.y - 2.3, 1.2)); c *= 1.0 - 0.5 * close * (1.0 - smoothstep(0.035, 0.055, length(hole)));
+    float run = texture2D(uNoise, vec2(s.x / 3.1, s.y / 34.0)).r, thin = texture2D(uNoise, vec2(s.x / 0.9 + 0.3, s.y / 21.0)).g, pale = texture2D(uNoise, vec2(s.x / 5.3 + 0.7, s.y / 27.0)).b; c *= 1.0 - 0.42 * smoothstep(0.46, 0.72, run * 0.6 + thin * 0.4); c = mix(c, vec3(0.40, 0.385, 0.35), 0.28 * smoothstep(0.60, 0.78, pale) * smoothstep(-13.0, -4.0, s.y)); c = mix(c, vec3(0.17, 0.085, 0.036), 0.5 * smoothstep(0.66, 0.80, thin * 0.5 + pale * 0.5) * smoothstep(0.35, 0.6, mid.r));
+    float ragged = (mid.g - 0.5) * 1.3 + (run - 0.5) * 1.6; float tide = smoothstep(0.5, -0.5, s.y + ragged * 0.4) * smoothstep(-5.5, -0.8, s.y + ragged * 2.0); c = mix(c, mix(vec3(0.042, 0.052, 0.024), vec3(0.085, 0.075, 0.05), fine.b), tide * 0.80); c = mix(c, c * vec3(0.66, 0.70, 0.58), smoothstep(-0.5, -4.0, s.y) * 0.8); c = mix(c, vec3(0.30, 0.29, 0.25), close * 0.5 * smoothstep(0.60, 0.72, fine.r) * smoothstep(-0.4, -1.4, s.y) * smoothstep(-4.5, -2.0, s.y)); // weed where the tide stands, shells below it
+    if (chamber) cDamp = max(smoothstep(0.25, -0.35, s.y - uWet + ragged * 0.35), 0.45 * smoothstep(0.55, 0.75, run));
+    else cDamp = smoothstep(0.7, 0.0, s.y + ragged * 0.4);
+  }
+  c *= 1.0 - 0.42 * cDamp; cRough = -0.45 * cDamp - 0.1 * (fine.g - 0.5); diffuseColor.rgb = c;
+}`;
+const STEEL = /* glsl */ `{
+  vec3 p = vPort, n = normalize(vPortN), c = diffuseColor.rgb; vec2 s = abs(n.y) > 0.6 ? p.xz : vec2(p.x + p.z, p.y); float px = max(length(fwidth(s)), 0.002), close = 1.0 - smoothstep(0.02, 0.15, px);
+  vec4 wide = texture2D(uNoise, s / 13.0), mid = texture2D(uNoise, s / 3.1 + 0.3), fine = texture2D(uNoise, s / 0.7); float run = texture2D(uNoise, vec2(s.x / 1.1, s.y / 12.0)).g, paint = smoothstep(0.03, 0.10, dot(c, vec3(0.333)));
+  c *= 0.86 + 0.22 * wide.r + 0.12 * (mid.g - 0.5) + 0.08 * (fine.r - 0.5) * close; if (abs(n.y) < 0.6) c *= 1.0 - 0.22 * smoothstep(0.5, 0.72, run) * paint;
+  float rust = smoothstep(0.64, 0.76, mid.b * 0.55 + fine.b * 0.2 + run * 0.25) * paint; c = mix(c, mix(vec3(0.13, 0.055, 0.022), vec3(0.21, 0.10, 0.045), fine.g), rust * 0.75); cRough = 0.3 * rust + 0.12 * (wide.g - 0.5);
+  if (vSeaPos.y < 1.0) { float d = smoothstep(0.3, -0.3, vSeaPos.y - uWet); cDamp = d; c *= 1.0 - 0.35 * d; c = mix(c, vec3(0.05, 0.055, 0.03), 0.45 * smoothstep(0.2, -0.8, vSeaPos.y) * smoothstep(0.4, 0.65, mid.r)); cRough -= 0.3 * d; }
+  diffuseColor.rgb = c;
+}`;
+const GLOW = /* glsl */ `if (vPane > 0.0) totalEmissiveRadiance += (vPane > 2.5 ? vec3(1.0, 0.90, 0.72) : vec3(1.0, 0.72, 0.40)) * vPane * (vPane > 2.5 ? 1.0 : 0.5 + 0.8 * texture2D(uNoise, vec2(vPort.x + vPort.z, vPort.y) / 5.3).r) * uAfter * uPower;`;
+function made(body, panes, rough) {
+  const mat = throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0 })), was = mat.onBeforeCompile;
+  mat.onBeforeCompile = (s) => {
+    was(s); Object.assign(s.uniforms, coat, { uNoise: shared.uNoise, uAfter: lampDark });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vPort, vPortN; ${panes ? 'attribute float aPane; varying float vPane;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvPort = position; vPortN = normal; ${panes ? 'vPane = aPane;' : ''}`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${/uniform[^;]*uNoise/.test(s.fragmentShader) ? '' : 'uniform sampler2D uNoise;'} ${panes ? 'varying float vPane; uniform float uAfter, uPower;' : ''}\n${PARTS}`).replace('#include <color_fragment>', `#include <color_fragment>\n${body}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + cRough, 0.08, 1.0);').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${panes ? GLOW : ''}`);
+  };
+  mat.customProgramCacheKey = () => `port-${panes ? 'steel' : 'stone'}`; return mat;
+}
+let stone = null, steel = null;
+export const stoneMat = () => (stone ??= made(STONE, false, 0.93)), steelMat = () => (steel ??= made(STEEL, true, 0.62));
+/** A shape of the kit, as small as it can be kept on the card: colours in two bytes each, lamps and windows in one number */
+export function packed(k, panes = true) {
+  const g = k.done(panes), c = g.attributes.color, b = new Uint16Array(c.array.length); for (let i = 0; i < b.length; i++) b[i] = Math.round(Math.min(1, c.array[i]) * 65535); g.setAttribute('color', new THREE.BufferAttribute(b, 3, true)); g.computeBoundingSphere(); return g;
+}

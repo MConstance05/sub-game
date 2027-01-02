@@ -1,5 +1,6 @@
 // Bubbles, spray, smoke, blasts and sonar rings. One pool of points holds every particle, and the
 // graphics card moves them, so thousands cost almost nothing.
+import { dock, inDock } from './docked.js';
 import * as THREE from 'three';
 import { WAVE_SPEED } from './sonar.js';
 import { shared, SEEN, startTide, clearWaves, SWELL_GLSL } from './water.js';
@@ -162,6 +163,7 @@ export function createEffects(scene, terrain) {
 
   let next = 0, first = -1, count = 0, whole = false;
   function emit(kind, x, y, z, vx, vy, vz, size, life, growth = 0, alpha = 1) {
+    if (dock.on && kind === 'bubble' && y > dock.size[2] && inDock(x, z)) return; // no bubbles in a drained dock
     const i = next;
     next = (next + 1) % MAX;
     pos.setXYZ(i, x, y, z); vel.setXYZ(i, vx, vy, vz);

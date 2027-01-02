@@ -1,4 +1,5 @@
 // The 3D view: owns the renderer and camera and draws whatever the latest game state contains.
+import { inDock } from './docked.js';
 import * as THREE from 'three';
 import { onlyShown } from './places.js';
 import { coarseness } from './coarse.js';
@@ -220,7 +221,7 @@ export class Stage {
     this.leak(o, e, dt);
     const depth = -e.y;
     const great = this.greatLift(e.x, e.y, e.z); o.position.y += great.y; o.position.x += great.x; o.position.z += great.z;
-    if (depth < 14) { // ride the swell near the surface
+    if (depth < 14 && !inDock(e.x, e.z)) { // ride the swell near the surface; a dock has none, and may be dry
       const k = clamp(1 - Math.abs(depth) / 14, 0, 1), s = Math.sin(e.h) * 35, c = -Math.cos(e.h) * 35;
       const bow = waveHeight(e.x + s, e.z + c, this.time), stern = waveHeight(e.x - s, e.z - c, this.time);
       o.position.y += ((bow + stern) / 2 - great.h) * 0.55 * k;

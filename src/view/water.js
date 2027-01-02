@@ -64,7 +64,7 @@ export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${DOCK_GLSL}${SWELL
     if (uWaves > 0) { vec4 M = swell(p); float k = 1.0 + 1.2 * clamp(M.w, 0.0, 1.0); h *= k; s = s * k + M.yz / max(fade, 0.05); w.y = M.x; }
     w.y += h * fade; w.xz += s * fade; if (uClosings > 0) w.y += closing(p); if (uRisings > 0) w.y += rising(p);
     if (uRings > 0) w.y += ringing(p).x * smoothstep(120.0, 60.0, distance(p, cameraPosition.xz)); // farther off the net is too coarse for them, and only their slopes show
-    for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }${DOCKS ? '\n    if (uDockIs.w > 0.5) { w = mix(vec3(p.x, 0.0, p.y), w, calmAt(p)); if (byDock(p)) w.y += uDockIs.z; }' : ''}
+    for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }${DOCKS ? '\n    if (uDockIs.w > 0.5) { w = mix(vec3(p.x, 0.0, p.y), w, calmAt(p)); if (byDock(p)) w.y += seaInDock(); }' : ''}
     return w;
   }`;
 const slope = WAVES.map((w) => `{ ${phase(w)} float k = ${f(w.a)} * (1.0 - smoothstep(${f(w.len * 14)}, ${f(w.len * 60)}, dist)); g += vec2(${f(w.x)}, ${f(w.z)}) * k * cos(q) * (1.0 + 0.45 * sin(q)); crest += k * sin(q); }`).join('\n');
@@ -350,7 +350,7 @@ export function createOcean() {
     vertexShader: /* glsl */ `
       varying vec3 vW; varying vec2 vP; ${DOCKS ? 'uniform float uSeaDock; ' : ''}${SURFACE_GLSL}
       void main() {
-        vec2 p = (modelMatrix * vec4(position, 1.0)).xz; vP = p; vW = surface(p, 1.0 - smoothstep(500.0, 2600.0, length(position.xz)));${DOCKS ? ' if (uSeaDock < 0.5 && byDock(p)) vW.y -= uDockIs.z;' : ''}
+        vec2 p = (modelMatrix * vec4(position, 1.0)).xz; vP = p; vW = surface(p, 1.0 - smoothstep(500.0, 2600.0, length(position.xz)));${DOCKS ? ' if (uSeaDock < 0.5 && byDock(p)) vW.y -= seaInDock();' : ''}
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
     fragmentShader: /* glsl */ `

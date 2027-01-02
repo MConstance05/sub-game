@@ -37,7 +37,7 @@ export async function start(game) {
   let bill = joins ? createWatchbill() : createWatchbill().board('me', 'Captain'); const me = () => (interp.latest?.me?.alive ? interp.latest.me : null), off = () => game.round?.settings?.off ?? game.round?.off ?? [];
   let ship = null, inside = false, round = null, last = performance.now(), cost = 0, plan = { route: [], marks: [], strike: [], lock: null, conn: freshConn(), tasks: [], names: {} }, people = [], lock = null, waiting = joins ? 'Looking for the captain' : '', left = false, rehearse = 0;
   const box = Object.assign(document.createElement('div'), { id: 'aboard', hidden: true }); box.innerHTML = '<i></i><p></p><dl></dl><ul></ul><ol></ol><b></b><s hidden></s>'; document.body.append(box); const print = createBlueprint(box, { order: (m) => orders(m), sound: () => sound.click() }), orders = (m) => { if (joins) mate.send('act', { m: { t: 'act', ...m } }); else if (m.a === 'way') rawSend.call(game.session, { t: 'act', ...m }); else captain?.gate({ t: 'act', ...m }); }, through = createThrough(stage), broken = createBroken(stage), news = createNews({ say: (t, how) => say(t, how), sound, stage, ship: () => ship, inside: () => inside }), showPrint = (on) => { print.toggle(on); release(); ship?.keys.clear(); }; const [dot, line, list, roll, todo, big, mark] = box.children;
-  const port = createPortView(stage), moves = stage.update.bind(stage); stage.update = (dt, s, ...more) => { port.update(dt, game.round ? interp.latest?.po : null); talk.step(); moves(dt, s, ...more); }; // the naval port, where the map has one
+  const port = createPortView(stage), moves = stage.update.bind(stage); stage.update = (dt, s, ...more) => { port.update(dt, game.round ? interp.latest?.po : null, interp.latest?.pd); talk.step(); moves(dt, s, ...more); }; // the naval port, where the map has one
   // The host is told how far the hatches to the deck stand open, so that the sea can come in by them (damage/rules.js). Again every two seconds while one is open, should the match have begun anew
   let lidsTold = '{}', lidsAge = 0; const lids = (dt) => { if (joins || !ways || !game.round || !me()) { lidsTold = '{}'; return; } const open = Object.fromEntries(Object.keys(ways.state()).filter((id) => id.startsWith('hatch.')).map((id) => [id, Math.round(ways.openness(id) * 10) / 10])), key = JSON.stringify(open); lidsAge += dt; if (key === lidsTold && (key === '{}' || lidsAge < 2)) return; lidsTold = key; lidsAge = 0; rawSend.call(game.session, { t: 'act', a: 'lids', open }); };
   let ways = null; // the hatches out of the boat, and whoever is on deck (outside.js)
@@ -162,7 +162,7 @@ export async function start(game) {
 
   // ---- keys and mouse. These listeners come before those of the game and keep from it what is not for it: what moves somebody on foot, and what another station does
   const stop = (e) => { e.stopImmediatePropagation(); e.preventDefault(); }, free = (e) => e.code === 'Escape' || e.code === 'KeyG' || /^(Control|Meta|Alt|F\d)/.test(e.code) || e.ctrlKey || e.metaKey || e.altKey;
-  const talk = createPortTalk({ game, me, say, may: () => may('speed'), order: (m) => orders(m) }), damage = news.heard; news.heard = (ev) => { damage(ev); talk.heard(ev); };
+  const talk = createPortTalk({ game, me, say, may: () => may('speed'), order: (m) => orders(m) }), damage = news.heard; news.heard = (ev) => { damage(ev); talk.heard(ev); const s = port.heard(ev); if (s) { const p = s.from, w = sound.at(p.x, p.y, p.z, s.k === 'abm' ? 3500 : undefined); if (s.k === 'abm') sound.salvo(w); else if (s.k === 'sam') sound.dart(w); } };
   addEventListener('keydown', (e) => {
     if (!game.round || !ship || !me() || /INPUT|SELECT/.test(e.target.tagName) || !game.playing()) return; const once = !e.repeat;
     if (e.code === 'KeyG' && asked()) { stop(e); if (once) { if (joins) mate.send('give'); else { captain.give(my()); settle(); } } return; } if (free(e)) return;
@@ -187,5 +187,6 @@ export async function start(game) {
     stop(e); if (e.button === 2) ship.closer(true); else if (e.button === 0) { if (ship.atKey && turnKey()) return; if (ship.press() || (ship.post && ship.camera())) sound.click(); else if (!ship.post && ship.near()) use(); }
   }, true);
   addEventListener('mouseup', (e) => { if (inside && e.button === 2) ship.closer(false); }, true); addEventListener('wheel', (e) => { if (!inside) return; e.stopImmediatePropagation(); ship.wheel(e.deltaY * (e.deltaMode === 1 ? 33 : 1)); }, { capture: true, passive: true });
+  await port.warm();
   window.aboard = { enter, order, sit, rise, get bill() { return bill; }, get captain() { return captain; }, get mate() { return joins ? mate : null; }, stationOf, THROTTLES, get plan() { return plan; }, get ship() { return ship; }, get inside() { return inside; }, get cost() { return cost; } }; return window.aboard;
 }

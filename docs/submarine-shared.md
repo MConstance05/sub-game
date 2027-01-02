@@ -229,4 +229,8 @@ A boat that breaks: `damage/stump.js` makes each torn end from the place of the 
 
 ### Order
 
-Hatches go to the trial page first and alone. Then the walk and climbing of the crew, then the one damaged compartment. Port and dry dock wait until the faults named by the owner are gone.
+Hatches go to the trial page first and alone. Then the walk and climbing of the crew, then the one damaged compartment. Port and dry dock are being built since 2 January 2027 (`docs/naval-port-design.md`, section 0).
+
+### The port
+
+Names that others meet: in the snapshot `po` (the port) and `pd` (what is done to your boat there, or `null`), on a boat on the host `berth` (it is in the port's hands) and `sea` (height of the water around it), the order `{ a: 'port', do: 'ask' | 'repair' | 'stop' | 'leave' }`, the key Shift+P. Whoever asks whether a place is under water asks `docked.js`, never height 0.
