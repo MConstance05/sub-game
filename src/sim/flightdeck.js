@@ -16,6 +16,7 @@ import { steer } from './jet.js';
 import { clearFor } from './carriercaptain.js';
 import { inShip } from './shipwreck.js';
 import { canLaunch, canLand, canLift, canHover, rearmPace } from './carrierdamage.js';
+import { strikes } from './fall.js';
 
 export const OPS = {
   start: 6, taxi: 7, tow: 3.2, aisle: 2.2, // seconds to start the engines; metres a second along the lanes, behind a tug, and behind one in the hangar
@@ -381,7 +382,7 @@ function goesRound(g, q, ship, dt) {
 // No fuel, and nowhere to land: its pilot puts it into the sea, clear of everybody
 function ditch(g, q, ship, dt) {
   q.burn = 0; q.th = 0; handsOn(ship, q); const near_ = !ship.down && far(q, ship) < 500, h = near_ ? bearingTo(ship.x, ship.z, q.x, q.z) : q.hdg; flies(q, dt, clamp(wrapAngle(h - q.hdg) * 0.6, -0.25, 0.25), 0.08, 72, q.y > 60 ? -16 : -5);
-  const land = Math.max(0, g.terrain.heightAt(q.x, q.z)); if (q.y > land + 1.5) return; q.dead = true; if (q.wing) lose(q.wing); g.emit({ e: 'airDown', k: 'jet', own: q.owner, by: null, why: 'fuel', x: r0(q.x), y: r0(q.y), z: r0(q.z) }); g.emit({ e: 'crash', k: 'jet', x: r0(q.x), y: r0(land), z: r0(q.z), w: land > 0 ? 0 : 1 });
+  const land = Math.max(0, g.terrain.heightAt(q.x, q.z)); if (q.y > land + 1.5) return; q.dead = true; if (q.wing) lose(q.wing); g.emit({ e: 'airDown', k: 'jet', own: q.owner, by: null, why: 'fuel', x: r0(q.x), y: r0(q.y), z: r0(q.z) }); strikes(g, q, land);
 }
 
 // ---- helicopters in the air ------------------------------------------------------------------
@@ -418,7 +419,7 @@ export function padWay(g, q) {
   return { x: at.x + Math.sin(ship.hdg) * lead, z: at.z - Math.cos(ship.hdg) * lead, high: me.x * side < 50 && Math.abs(me.z) < 260 ? 84 : d > 300 ? HELI.cruise + 12 : HOVER };
 }
 // Out of fuel: down on to the sea
-export function sinks(g, q, dt) { q.v *= Math.exp(-dt); q.x += Math.sin(q.hdg) * q.v * dt; q.z -= Math.cos(q.hdg) * q.v * dt; q.y -= 5 * dt; const land = Math.max(0, g.terrain.heightAt(q.x, q.z)); if (q.y > land + 1.5) return; q.dead = true; if (q.wing) lose(q.wing); g.emit({ e: 'airDown', k: 'heli', own: q.owner, by: null, why: 'fuel', x: r0(q.x), y: r0(q.y), z: r0(q.z) }); g.emit({ e: 'crash', k: 'heli', x: r0(q.x), y: r0(land), z: r0(q.z), w: land > 0 ? 0 : 1 }); }
+export function sinks(g, q, dt) { q.v *= Math.exp(-dt); q.x += Math.sin(q.hdg) * q.v * dt; q.z -= Math.cos(q.hdg) * q.v * dt; q.y -= 5 * dt; const land = Math.max(0, g.terrain.heightAt(q.x, q.z)); if (q.y > land + 1.5) return; q.dead = true; if (q.wing) lose(q.wing); g.emit({ e: 'airDown', k: 'heli', own: q.owner, by: null, why: 'fuel', x: r0(q.x), y: r0(q.y), z: r0(q.z) }); strikes(g, q, land); }
 // Low over the sea it must not meet the ship
 export const overCarrier = (g, q) => { for (const o of g.traffic) if (o.cls === 'carrier' && !o.down && far(o, q) < 520) { const l = inShip(o, q); if (Math.abs(l.x) < 95 && Math.abs(l.z) < 270) return 84; const f = inShip(o, { x: q.x + Math.sin(q.hdg) * q.v * 5, y: 0, z: q.z - Math.cos(q.hdg) * q.v * 5 }); if (Math.abs(f.x) < 95 && Math.abs(f.z) < 270) return 84; } return 0; };
 

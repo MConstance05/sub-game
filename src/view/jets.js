@@ -82,8 +82,9 @@ export function drawJet(stage, q, dt, seen) {
     bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(cp * 0.85 + nod * 0.3, -1, 1), roll: q.fa ? 0.6 : clamp(cr * 0.8 + roll * 0.3, -1, 1), yaw: q.fa ? 0.3 : cy, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
   u.view.shield(q.shield, SHIELD); u.view.details.visible = within(u, far, 380); u.lamps.visible = !q.fa && !q.lo && !q.ed && !q.wo && !(q.sc && worn(q.sc) > 0.55); // hurt, it goes dark
   if (!q.fa && q.bu > 0.25 && q.y < 160) shine(q.x - d[0] * 11, q.y - d[1] * 11, q.z - d[2] * 11, 0xff9a50, 34, 1.3 * q.bu * (0.85 + 0.3 * Math.random()), q.shield ?? false); // its flames light the deck and the sea under it, but not what a raised deflector covers
-  if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
-    stage.plumes.lay(o, q.x - d[0] * 5, q.y - d[1] * 5, q.z - d[2] * 5, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * (q.wo === 2 ? -5.6 : q.wo ? 5.6 : 4.2)); // the side without a wing goes down first
+  if (q.fa) { // it comes down in flames, and leaves a rope of black smoke. Which way it turns the host says (src/sim/fall.js)
+    if (stage.airCrash.falling(q, o, dt)) { stage.plumes.stop(o); return; }
+    stage.plumes.lay(o, q.x - d[0] * 5, q.y - d[1] * 5, q.z - d[2] * 5, ...d, 'burnt');
     return;
   }
   for (const i of [0, 1]) if (q.ed & (1 << i)) { // a dead engine smokes. The flames in it belong to the model

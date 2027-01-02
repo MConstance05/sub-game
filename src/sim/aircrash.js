@@ -4,6 +4,7 @@
 import { JET, clamp, wrapAngle } from './constants.js';
 import { wound, tearWing } from './jetparts.js';
 import { down } from './air.js';
+import { FALL } from './fall.js';
 
 const C = JET.clash, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
 const ON_SHIP = new Set(['lift', 'land', 'final', 'wave', 'ditch']); // taking off, coming down on a deck or going round again: the deck crew keeps these apart
@@ -55,7 +56,7 @@ export function touches(a, b, from, way) {
 // ---- what it does -----------------------------------------------------------------
 let met = null; // where the two that are being dealt with touch, and when
 function blown(g, q) { const at = (k, i) => r1(met.at[i] + (q[k] - met.at[i]) * 0.3); g.emit({ e: 'boom', k: 'intercept', x: at('x', 0), y: at('y', 1), z: at('z', 2), h: r3(q.hdg) }); down(g, q, null, 'crash'); }
-function loseWing(g, q, side) { tearWing(q, side); down(g, q, null, 'crash'); q.spin = (side ? 1 : -1) * C.spin; } // the side without a wing drops
+function loseWing(g, q, side) { tearWing(q, side); down(g, q, null, 'crash'); q.spin = (side ? 1 : -1) * C.spin; if (q.fall !== FALL.glide) q.fall = FALL.roll; } // the side without a wing drops
 // One of the two after a clip. `parts`: where it was touched, by part. `by`: which parts of the other did it
 function hurtBy(g, q, parts, other) {
   const body = parts.get('body'), wing = parts.get('wing'), tail = parts.get('tail'), r = g.random; if (q.kind === 'heli') { blown(g, q); return; }

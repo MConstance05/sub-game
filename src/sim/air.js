@@ -13,6 +13,7 @@ import { wingHeli, padWay, overCarrier } from './flightdeck.js';
 import { doorHeat, doorSeen, manDoor, manned } from './doorgun.js';
 import { flown, flownBy, leaveStick, pilotAction, pilotSeen } from './pilot.js';
 import { crashes } from './aircrash.js';
+import { begin, fall } from './fall.js';
 import { jetAction, moveJet, moveJets, burst, jetSeen, jetMe, jetArms, jetsAt, samTricked, captainJet } from './jet.js';
 
 const r0 = Math.round, r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -269,16 +270,8 @@ export const ends = (m) => (m.ot === undefined ? null : { ot: r3(m.ot) });
 export function down(g, q, by, why) {
   if (q.state === 'fall' || q.dead) return;
   if (q.wing) lose(q.wing); else if (q.home?.hawk) q.home.hawk.lost = true; leaveStick(g, q, 'down');
-  q.ht = g.time; q.state = 'fall'; q.t = 0; q.vy = q.kind === 'heli' ? 2 : 0; q.cable = 0; q.spin = (g.random() < 0.5 ? -1 : 1) * (q.kind === 'heli' ? 4 : 0.7);
+  q.ht = g.time; q.state = 'fall'; begin(g, q, why);
   g.emit({ e: 'airDown', k: q.kind, own: q.owner, by: by ?? null, why, x: r0(q.x), y: r0(q.y), z: r0(q.z) });
-}
-function fall(g, q, dt) {
-  q.t += dt; q.vy -= (q.kind === 'heli' ? 6 : 7) * dt; q.v *= Math.exp(-dt * (q.kind === 'heli' ? 0.7 : 0.05));
-  q.hdg = wrapAngle(q.hdg + q.spin * (q.kind === 'heli' ? 1 : 0.15) * dt); q.roll += q.spin * (q.kind === 'heli' ? 0.12 : 0.6) * dt; q.pitch += (Math.atan2(q.vy, Math.max(20, q.v)) * 0.8 - q.pitch) * Math.min(1, dt);
-  q.x += Math.sin(q.hdg) * q.v * dt; q.z -= Math.cos(q.hdg) * q.v * dt; q.y += q.vy * dt;
-  const land = Math.max(0, g.terrain.heightAt(q.x, q.z));
-  if (q.y > land) return;
-  q.dead = true; g.emit({ e: 'crash', k: q.kind, x: r0(q.x), y: r0(land), z: r0(q.z), w: land > 0 ? 0 : 1 });
 }
 
 // ---- surface-to-air missiles ----------------------------------------------------
@@ -414,7 +407,7 @@ export function airSeen(g, id, all) {
   return {
     me: me && { ...(own && { fy: own.id, ...pilotSeen(own), ...doorHeat(own) }), bn: me.buoys, bcl: r1(me.buoyCd), bw: b ? (b.up >= BUOY.start ? 2 : 1) : 0, lk: linked(g, id) ? 1 : 0, aw: me.awacs, awl: plane ? Math.ceil(plane.left) : 0, hc: g.aircraft.some((q) => q.owner === id && q.kind === 'heli') || me.heliCd > 0 ? 0 : 1, hcd: Math.ceil(me.heliCd), sm: me.sams === Infinity ? -1 : me.sams, smc: r1(me.samCd), ...jetMe(g, me) }, ...jetArms(g, id, all, me),
     by: g.buoys.filter((q) => !(q.hold > 0)).filter((q) => all || q.owner === id || q.known.has(id) || radarSees(g, id, q)).map((q) => ({ i: q.id, ...whose(q), x: r1(q.x), y: r1(q.y), z: r1(q.z), up: q.up >= BUOY.start ? 1 : 0, ...(q.drawn && { dg: 1 }), ...(q.owner === id && me ? { left: Math.ceil(q.left), cl: Math.max(1, Math.ceil(cableOf(q, me) / 10) * 10), ...(q.strain > 0.3 ? { st: 1 } : {}), ...(q.taut && { ta: 1 }) } : {}) })),
-    ac: g.aircraft.filter((q) => all || seesAir(g, me, q)).map((q) => ({ i: q.id, ak: q.kind === 'heli' ? 1 : q.kind === 'jet' ? 2 : 0, ...whose(q), x: r2(q.x), y: r2(q.y), z: r2(q.z), h: r3(q.hdg), p: r3(q.pitch), r: r3(q.roll), v: r1(q.v), ...(q.cable > 0 ? { cb: r3(q.cable) } : {}), ...((q.power ?? 1) < 1 ? { rp: r3(q.power) } : {}), ...(q.state === 'fall' ? { fa: 1 } : {}), ...(q.ht && { ht: r3(q.ht) }), ...(q.hp < 60 ? { hu: q.hp < 30 ? 2 : 1 } : {}), ...(q.owner === id && q.kind === 'plane' ? { cx: r0(q.cx), cz: r0(q.cz), on: q.state === 'on' ? 1 : 0 } : {}), ...(q.kind === 'jet' ? jetSeen(g, q, q.owner === id) : {}), ...(q.kind === 'heli' ? { tl: q.fish, hl: q.darts, ...doorSeen(g, q), ...(q.owner === id && { fl: q.flares, cx: r0(q.cx), cz: r0(q.cz), sp: 1 }) } : {}), ...(q.owner === id ? { left: q.state === 'go' ? 0 : Math.max(1, Math.ceil(q.left)) } : {}) })),
+    ac: g.aircraft.filter((q) => all || seesAir(g, me, q)).map((q) => ({ i: q.id, ak: q.kind === 'heli' ? 1 : q.kind === 'jet' ? 2 : 0, ...whose(q), x: r2(q.x), y: r2(q.y), z: r2(q.z), h: r3(q.hdg), p: r3(q.pitch), r: r3(q.roll), v: r1(q.v), ...(q.cable > 0 ? { cb: r3(q.cable) } : {}), ...((q.power ?? 1) < 1 ? { rp: r3(q.power) } : {}), ...(q.state === 'fall' ? { fa: q.fall ?? 1 } : {}), ...(q.ht && { ht: r3(q.ht) }), ...(q.hp < 60 ? { hu: q.hp < 30 ? 2 : 1 } : {}), ...(q.owner === id && q.kind === 'plane' ? { cx: r0(q.cx), cz: r0(q.cz), on: q.state === 'on' ? 1 : 0 } : {}), ...(q.kind === 'jet' ? jetSeen(g, q, q.owner === id) : {}), ...(q.kind === 'heli' ? { tl: q.fish, hl: q.darts, ...doorSeen(g, q), ...(q.owner === id && { fl: q.flares, cx: r0(q.cx), cz: r0(q.cz), sp: 1 }) } : {}), ...(q.owner === id ? { left: q.state === 'go' ? 0 : Math.max(1, Math.ceil(q.left)) } : {}) })),
     ch: g.chutes.map((c) => ({ i: c.id, ...whose(c), x: r1(c.x), y: r1(c.y), z: r1(c.z), h: r3(c.hdg), p: r3(-Math.min(1.35, c.t * 1.1)), op: c.t > 0.5 ? 1 : 0 })),
     hf: withEnded(g, 'fires').map((m) => ({ i: m.id, ...ends(m), ...whose(m), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) })),
     sa: withEnded(g, 'sams').filter((m) => !(m.hold > 0)).filter((m) => all || m.owner === id || g.mastUp(me) || Math.hypot(m.x - me.x, m.z - me.z) < ANTI.heard || fromAir(g, id, m, ANTI.heard)).map((m) => ({ i: m.id, ...whose(m), w: m.air ? 0 : 1, ...ends(m), ...(m.pod && { pa: 1 }), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) })).concat(all || !me || g.mastUp(me) ? g.shields.map((m) => ({ i: m.id, ...whose(m), ...(m.pod ? { rm: 1 } : !m.cvn && { big: 1 }), x: r1(m.x), y: r1(m.y), z: r1(m.z), h: r3(m.hdg), p: r3(m.pitch) })) : []),

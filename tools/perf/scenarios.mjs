@@ -55,6 +55,7 @@ export const SCENARIOS = [
   S('fleet-double', 'fleet', 'stress', 'Twice that fleet', { still: { depth: 4 }, put: [['carriers', 4], ['destroyers', 18, { near: 520, row: 900 }], ['cargo', 8, { near: 520 }], ['jets', 24, { y: 80 }], ['helicopters', 12, { y: 40, x: 120 }]], view: { yaw: 0, side: 1, pitch: -0.12, dist: 160 }, when: ['ship'] }),
   S('air', 'fleet', 'heavy', 'Flying a jet with its burner lit among six others', { fight: 'jets', from: 10, to: 34, when: ['model', 'effect', 'gameplay'] }),
 
+  S('crashes', 'weapons', 'heavy', 'Eighteen aircraft are lost in half a minute, several at once', { fight: 'crashes', from: 2.5, to: 40, when: ['effect', 'model'] }),
   S('salvo', 'weapons', 'heavy', 'Sixteen cruise missiles leave the water together', { fight: 'salvo', from: 2.5, to: 14, when: ['effect', 'model'] }),
   S('defences', 'weapons', 'heavy', 'Ships shooting down what comes at them, with decoys and guns', { fight: 'carrierfight', from: 20, to: 35, when: ['effect', 'gameplay', 'ship'] }),
   S('many-missiles', 'weapons', 'stress', 'A hundred missiles in view', { still: { depth: 4 }, put: [['missiles', 100, { y: 50 }]], view: { yaw: 0, side: 1, pitch: 0.05 }, when: ['model', 'effect'] }),

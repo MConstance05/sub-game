@@ -47,6 +47,7 @@ import { PARTS as CARRIERPARTS, DECK, onDeck } from '../sim/carrierplan.js';
 import { createWarship, loadWarship, warshipReady } from './warship.js';
 import { burstMount } from './mountwreck.js';
 import { createShipDebris } from './shipdebris.js';
+import { createAirCrash } from './aircrash.js';
 import { createCarrierFx } from './carrierfx.js';
 const SPOTS = WARSHIP.parts;
 import { createArray } from './array.js';
@@ -125,7 +126,7 @@ export class Stage {
     await step(0.85, 'Mixing the bubbles');
     this.effects = createEffects(this.scene, terrain); this.deepNuke = createDeepNukes(this.scene, this.effects, terrain); this.torches = createFlares(this.scene, this.effects); this.orbital = createOrbital(this); this.tracers = createTracers(this.scene, this.effects); this.tracers.meet(strafed(this));
     this.breakup = createBreakup(this); this.wakes = createWakes(this.scene);
-    this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.heat = createHeat(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes, this.heat); this.fireballs.floor = (x, y, z) => { const v = (this.tmp13 ??= new THREE.Vector3()); return (this.carriers ?? []).some(({ o }) => { o.worldToLocal(v.set(x, y, z)); return v.y > DECK - 2 && v.y < 50 && onDeck(v.x, v.z); }) ? DECK : 0; }; this.blaze = await createBlaze(this.scene); this.blaze.onEmber = (x, y, z, vx, vy, vz) => this.effects.emit('fire', x, y, z, vx, vy, vz, 0.07 + Math.random() * 0.09, 0.7 + Math.random() * 1.1, 0.2, 1);
+    this.shocks = createShocks(this.scene); this.plumes = createPlumes(this.scene); this.heat = createHeat(this.scene); this.fireballs = createFireballs(this.scene, this.effects, this.plumes, this.heat); this.airCrash = createAirCrash(this); this.fireballs.floor = (x, y, z) => { const v = (this.tmp13 ??= new THREE.Vector3()); return (this.carriers ?? []).some(({ o }) => { o.worldToLocal(v.set(x, y, z)); return v.y > DECK - 2 && v.y < 50 && onDeck(v.x, v.z); }) ? DECK : 0; }; this.blaze = await createBlaze(this.scene); this.blaze.onEmber = (x, y, z, vx, vy, vz) => this.effects.emit('fire', x, y, z, vx, vy, vz, 0.07 + Math.random() * 0.09, 0.7 + Math.random() * 1.1, 0.2, 1);
 
     this.waterline = createWaterline(this.renderer); this.closing = createClosing(this.effects); this.subsea = createSubSea(this);
 
@@ -178,7 +179,7 @@ export class Stage {
   clear() {
     this.blasts = new Set(); clearNear(); clearMirror(); this.deepNuke?.clear(); this.orbital?.clear(); this.torches?.clear(); this.tracers?.clear(); this.wakes?.clear();
     for (const o of this.objects.values()) this.discard(o);
-    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.shocks?.clear(); this.fireballs?.clear(); this.blaze?.clear(); this.heat?.clear(); this.carrierFx?.clear();
+    this.objects.clear(); dropVolleys(this); this.plumes?.clear(); this.shocks?.clear(); this.fireballs?.clear(); this.airCrash?.clear(); this.blaze?.clear(); this.heat?.clear(); this.carrierFx?.clear();
     for (const w of this.wrecks) if (w.o) { this.scene.remove(w.o); w.o.userData.dispose(); }
     this.wrecks = []; this.breakup.clear(); this.torn?.clear(); this.doomed = null;
     for (const b of this.debris) this.scene.remove(b.o);
@@ -683,7 +684,7 @@ export class Stage {
   drawAircraft(q, dt, seen) {
     const o = this.place('A' + q.i, q.ak ? createHeli : createPlane, q, seen), fx = this.effects, j = (k) => (Math.random() - 0.5) * k; o.visible = this.camera.position.y > -20 || q.y < 60; onShip(this, o, q);
     o.userData.animate(dt, q.cb ?? 0, q.y, !!q.fa, q.tl, q.hl, this.camera.position.distanceTo(o.position), q.rp ?? 1); if (q.ak && !q.fa) drawDoorGun(this, q, o, dt);
-    if (q.fa) { for (let n = dt * 70; Math.random() < n; n--) { const s = q.ak ? 0.6 : 1.3; fx.emit('soot', q.x + j(3), q.y + j(2), q.z + j(3), j(3), 2, j(3), (2 + Math.random() * 2) * s, 5 + Math.random() * 3, 2.4, 0.8); if (Math.random() < 0.6) fx.emit('fire', q.x + j(3), q.y + 1, q.z + j(3), Math.sin(q.h) * q.v * 0.8 + j(3), j(3) - 4, -Math.cos(q.h) * q.v * 0.8 + j(3), (1.4 + Math.random() * 2) * s, 0.5, 1.3, 0.95); } return; }
+    if (q.fa) { if (this.airCrash.falling(q, o, dt)) return; for (let n = dt * 70; Math.random() < n; n--) { const s = q.ak ? 0.6 : 1.3; fx.emit('soot', q.x + j(3), q.y + j(2), q.z + j(3), j(3), 2, j(3), (2 + Math.random() * 2) * s, 5 + Math.random() * 3, 2.4, 0.8); if (Math.random() < 0.6) fx.emit('fire', q.x + j(3), q.y + 1, q.z + j(3), Math.sin(q.h) * q.v * 0.8 + j(3), j(3) - 4, -Math.cos(q.h) * q.v * 0.8 + j(3), (1.4 + Math.random() * 2) * s, 0.5, 1.3, 0.95); } return; }
     if (q.hu) for (let n = dt * (q.hu === 2 ? 34 : 12); Math.random() < n; n--) fx.emit(q.hu === 2 ? 'soot' : 'smoke', q.x + j(1), q.y + 1.6, q.z + j(1), j(2), 1.5, j(2), 0.8 + Math.random(), 2.5 + Math.random() * 2, 2.2, 0.5); // shot up
     if (!q.ak) { if (this.camera.position.y > 0) for (let n = dt * 30; Math.random() < n; n--) for (const e of o.userData.trails ?? []) { const w = (this.tmp17 ??= new THREE.Vector3()).copy(e).applyMatrix4(o.matrixWorld); fx.emit('mist', w.x, w.y, w.z, j(1), j(1), j(1), 0.7, 5, 1.2, 0.08); } return; }
     if (q.y < 34 && !(q.rp < 1) && q.dk === undefined && !o.userData.over && this.terrain.heightAt(q.x, q.z) < -1 && this.camera.position.distanceTo(o.position) < 1200) for (let n = dt * (110 + 420 * clamp(1 - q.y / 34, 0, 1)); Math.random() < n; n--) { // a ring of spray blown outwards
@@ -724,10 +725,7 @@ export class Stage {
   jetMach(e) { jetMach(this, e); }
   // The aircraft goes on while its flares leave it one after another
   flares(e) { const key = 'A' + e.i; this.torches.start(e, () => { const o = this.objects.get(key); return o && { x: o.position.x, y: o.position.y, z: o.position.z, h: -o.rotation.y, v: e.v }; }); }
-  crash(e) {
-    const v = (this.tmp11 ??= new THREE.Vector3()).set(0, 1, 0), big = e.k !== 'heli';
-    this.scatter({ x: e.x, y: Math.max(1, e.y), z: e.z }, big ? 18 : 11, big ? 2 : 1.3, v, 24); this.effects.explosion(e.x, e.y + 2, e.z, 'deck'); if (e.w) { this.effects.splash(e.x, e.z, big ? 0.9 : 0.5); this.effects.foamPatch(e.x, e.z, 26, 60); }
-  }
+  crash(e) { this.airCrash.crash(e); }
 
   // A missile shot down in the air: what is left of it falls burning into the sea
   shotDown(e) {
@@ -920,7 +918,7 @@ export class Stage {
       return false;
     });
 
-    this.fall(dt); this.torn?.move(dt, this.time); if (dt > 0 && this.camera.position.y > -12) this.carrierFx?.update(dt);
+    this.fall(dt); this.airCrash.update(dt); this.torn?.move(dt, this.time); if (dt > 0 && this.camera.position.y > -12) this.carrierFx?.update(dt);
     this.fireballs.update(dt); this.plumes.update();
     this.rocket.intensity = this.rocketOn ? 1500 * this.rocketOn * (0.8 + Math.random() * 0.4) : 0;
     if (this.rocketOn) { const p = this.rocket.position; shine(p.x, p.y, p.z, 0xffa860, 60, 5 * this.rocketOn * (0.8 + Math.random() * 0.4), true); } this.rocketOn = 0;
