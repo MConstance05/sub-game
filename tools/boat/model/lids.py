@@ -58,7 +58,7 @@ def drop_hinge(m, r, y, deep):
 def drop_under(m, r, y, deep):
     """The lid itself as it is seen from the room while it is shut"""
     Y = lambda h: y - .003 - h; R = r + RIM - .012
-    m.turned([[r * .30, Y(.103)], [r * .55, Y(.094)], [r * .80, Y(.074)], [r - .055, Y(.056)], [r - .035, Y(.046)], [r - .015, Y(.042)], [R - .006, Y(.042)], [R, Y(.036)], [R, Y(0)]], PAINT, 'paint', 72, sharp=40); m.turned([[0, Y(.105)], [r * .30, Y(.103)]], PAINT, 'paint', 72)
+    m.turned([[0, Y(.105)], [r * .30, Y(.103)], [r * .55, Y(.094)], [r * .80, Y(.074)], [r - .055, Y(.056)], [r - .035, Y(.046)], [r - .015, Y(.042)], [R - .006, Y(.042)], [R, Y(.036)], [R, Y(0)]], PAINT, 'paint', 72, sharp=40)
     for a in np.arange(20) * np.pi / 10 + .157: m.rod(.007, .007, BOLT, 'steel', 6, at=(np.cos(a) * (r - .018), Y(.045), np.sin(a) * (r - .018)))
     for s in (-1, 1): # the arms: from a pad on the lid out under the collar to the axis
         a, b, c = np.array([r - .15, Y(.100)]), np.array([r + .055, Y(.085)]), np.array([r + AXIS, y - deep])
