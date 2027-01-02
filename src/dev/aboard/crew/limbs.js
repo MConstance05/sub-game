@@ -17,7 +17,9 @@ export function createLimbs(body) {
   const local = (i) => { q1.fromArray(D, parent[i] * 4).conjugate().multiply(q2.fromArray(D, i * 4)).normalize().toArray(q, i * 4); };
 
   // ---- legs
-  const legs = {}; for (const s of ['l', 'r']) { const a = B[`thigh_${s}`], b = B[`calf_${s}`], c = B[`foot_${s}`], d = B[`ball_${s}`], A0 = at0(`thigh_${s}`), K0 = at0(`calf_${s}`), C0 = at0(`foot_${s}`), T0 = at0(`ball_${s}`), U0 = K0.clone().sub(A0), F0 = C0.clone().sub(K0), ahead = T0.clone().sub(C0).setY(0).normalize(), N0 = C0.clone().sub(A0).cross(ahead).normalize(); legs[s] = { a, b, c, d, l1: U0.length(), l2: F0.length(), upper: basis(U0, N0, Q()).conjugate(), lower: basis(F0, N0, Q()).conjugate(), ahead, ankle: C0.y, toe: T0.clone().sub(C0) }; }
+  // A knee is a hinge: its axis lies in the thigh, and every recorded movement bends about that very axis (N0). Bent about any other the kneecap looks past the shin
+  const hingeOf = (b) => { const c = rig.clips.walk, o = V(); let most = 0; for (let f = 0; f < c.n; f++) { const i = (f * N + b) * 4, l = Math.hypot(c.q[i], c.q[i + 1], c.q[i + 2]); if (l > most) { most = l; o.set(c.q[i], c.q[i + 1], c.q[i + 2]).divideScalar(l); } } return o.x < 0 ? o.negate() : o; };
+  const legs = {}; for (const s of ['l', 'r']) { const a = B[`thigh_${s}`], b = B[`calf_${s}`], c = B[`foot_${s}`], d = B[`ball_${s}`], A0 = at0(`thigh_${s}`), K0 = at0(`calf_${s}`), C0 = at0(`foot_${s}`), T0 = at0(`ball_${s}`), U0 = K0.clone().sub(A0), F0 = C0.clone().sub(K0), ahead = T0.clone().sub(C0).setY(0).normalize(), N0 = hingeOf(b); legs[s] = { a, b, c, d, N0, l1: U0.length(), l2: F0.length(), upper: basis(U0, N0, Q()).conjugate(), lower: basis(F0, N0, Q()).conjugate(), ahead, ankle: C0.y, toe: T0.clone().sub(C0) }; }
   // ---- arms
   const arms = {}; for (const s of ['l', 'r']) {
     const g = s === 'l' ? 1 : -1, a = B[`upperarm_${s}`], b = B[`lowerarm_${s}`], h = B[`hand_${s}`], A0 = at0(`upperarm_${s}`), E0 = at0(`lowerarm_${s}`), W0 = at0(`hand_${s}`), U0 = E0.clone().sub(A0), F0 = W0.clone().sub(E0), N0 = U0.clone().cross(F0).normalize(), X0 = at0(`middle_01_${s}`).sub(W0), Y0 = at0(`index_01_${s}`).sub(at0(`pinky_01_${s}`)), palm = X0.length();
@@ -60,6 +62,8 @@ export function createLimbs(body) {
       for (const d of [-0.095, 0.095, -0.047, 0.047]) { const c = costs(A, to + d, L, e, hh, calm) + (A.set ? (to + d - A.phi) ** 2 * 0.05 : 0); if (c < low) { low = c; to += d; } }
       if (!A.set) { A.phi = to; A.vphi = 0; A.set = true; } else { const w = 11, x = A.phi - to, v = A.vphi + w * x, k = Math.exp(-w * dt); A.phi = to + (x + v * dt) * k; A.vphi = (A.vphi - w * v * dt) * k; } elbow(A, A.phi, L, e, hh); return set(A);
     },
+    // The hand at `goal` with the turn `turn`, and the elbow on the side `to`, whichever way up the body is (hurt.js)
+    place(s, goal, turn, to) { const A = arms[s]; want.copy(turn); const [L, e, hh] = frame(A, goal); pole.copy(to).addScaledVector(way, -to.dot(way)).normalize(); across.copy(way).cross(pole); elbow(A, 0, L, e, hh); A.set = false; return set(A); },
     // An arm as the recorded movement has it, mended only where it asks for what no arm can do
     mend(s, dt) {
       const A = arms[s]; q1.fromArray(D, A.b * 4); Nn.copy(A.N0).applyQuaternion(q1); S.fromArray(P, A.a * 3); E.fromArray(P, A.b * 3); W.fromArray(P, A.h * 3); F.copy(W).sub(E).normalize(); up.copy(Nn).cross(F); basis(F, up, fore); q1.copy(A.hand).conjugate(); want.fromArray(D, A.h * 4).multiply(q1); read(A, fore, want, part);
@@ -67,9 +71,9 @@ export function createLimbs(body) {
       const w = A.mends * A.mends * (3 - 2 * A.mends), D0 = [A.a, A.b, A.h].map((i) => Q().fromArray(D, i * 4)); W.fromArray(P, A.h * 3); this.reach(s, mid2.copy(W), turn2.copy(want), dt, { own: true, shoulder: false }); if (w < 1) { [A.a, A.b, A.h].forEach((i, n) => { D0[n].slerp(q1.fromArray(D, i * 4), w).toArray(D, i * 4); }); local(A.a); q1.fromArray(D, A.a * 4).conjugate().multiply(q2.fromArray(D, A.b * 4)).toArray(q, A.b * 4); local(A.h); twists(A); follow(A.list); } return 0;
     },
     handTurn(s, out) { q1.copy(arms[s].hand).conjugate(); return out.fromArray(D, arms[s].h * 4).multiply(q1); },
-    // ---- legs: hip, knee and ankle so that the ankle is at `goal` with the turn `turn` (of the foot bone), the knee towards `ahead`
-    leg(s, goal, turn, ahead) {
-      const L = legs[s]; S.fromArray(P, L.a * 3); way.copy(goal).sub(S); let l = way.length(); const most = (L.l1 + L.l2) * 0.9985; if (l > most) { way.multiplyScalar(most / l); l = most; } const least = 0.34; if (l < least) { way.setLength(least); l = least; } W.copy(S).add(way); way.divideScalar(l); pole.copy(ahead).addScaledVector(way, -ahead.dot(way)).normalize(); const e = (L.l1 ** 2 - L.l2 ** 2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, L.l1 ** 2 - e * e)); Nn.copy(way).cross(pole);
+    // ---- legs: hip, knee and ankle so that the ankle is at `goal` with the turn `turn` (of the foot bone), the knee towards `ahead`, or bent about the axis `hinge`
+    leg(s, goal, turn, ahead, hinge = null) {
+      const L = legs[s]; S.fromArray(P, L.a * 3); way.copy(goal).sub(S); let l = way.length(); const most = (L.l1 + L.l2) * 0.9985; if (l > most) { way.multiplyScalar(most / l); l = most; } const least = 0.34; if (l < least) { way.setLength(least); l = least; } W.copy(S).add(way); way.divideScalar(l); if (hinge) pole.copy(hinge).cross(way).normalize(); else pole.copy(ahead).addScaledVector(way, -ahead.dot(way)).normalize(); const e = (L.l1 ** 2 - L.l2 ** 2 + l * l) / (2 * l), h = Math.sqrt(Math.max(0, L.l1 ** 2 - e * e)); Nn.copy(way).cross(pole);
       U.copy(way).multiplyScalar(e).addScaledVector(pole, h); E.copy(S).add(U); F.copy(W).sub(E); basis(U, Nn, T).multiply(L.upper).toArray(D, L.a * 4); basis(F, Nn, T).multiply(L.lower).toArray(D, L.b * 4); turn.toArray(D, L.c * 4); local(L.a); local(L.b); local(L.c); P[L.b * 3] = E.x; P[L.b * 3 + 1] = E.y; P[L.b * 3 + 2] = E.z; P[L.c * 3] = W.x; P[L.c * 3 + 1] = W.y; P[L.c * 3 + 2] = W.z; follow([L.d]); return L;
     },
     knee(s, out) { const L = legs[s]; return out.fromArray(P, L.b * 3); },
