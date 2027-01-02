@@ -27,7 +27,7 @@ export function createFigure(body, { size = 1, seed = 0.3 } = {}) {
     sway: [0, 0], swayV: [0, 0], off: [0, 0], stepping: 0, gives: 0,
     // Whoever sits or lies, or is down on a knee, has to get up first
     get free() { return me.rise >= UP - 1e-6 && !me.low && me.stoopNow < 0.25; }, get low() { return LOW.has(body.clip) || (LOW.has(me.before) && body.blending); }, get sits() { return !!me.seat && me.rise < UP; },
-    play(name, o) { if (name !== body.clip) me.before = body.clip; const mid = body.blending && name !== body.clip; body.play(name, { ...o, steps: true }); if (mid && seenRaw) jumped = true; return me; }, // the feet belong to footwork, not to the recorded way from one movement into the next
+    play(name, o) { if (name === 'kneel' && body.clip === 'kneel') return me; /* down already: a posture that is kept, not gone through again */ if (name !== body.clip) me.before = body.clip; const mid = body.blending && name !== body.clip; body.play(name, { ...o, steps: true }); if (mid && seenRaw) jumped = true; return me; }, // the feet belong to footwork, not to the recorded way from one movement into the next
   };
   // A third movement that begins while two still flow into each other would start from the second alone: what is missing to what was shown is carried over and fades
   let seenRaw = false, jumped = false, rest = 0; const raw = new Float32Array(rig.N * 4), rawHip = [0, 0, 0], gap = new Float32Array(rig.N * 4), gapHip = [0, 0, 0];
@@ -155,6 +155,7 @@ export function createFigure(body, { size = 1, seed = 0.3 } = {}) {
     const s = me.seat, u = me.rise, l = now.lean, up = s ? part(u - 1, 0.20, 1) : 1, sit = (1 - up) * (me.lies ? part(u, 0.25, 1) : 1), rests = 1 - sit, t = s ? clamp(u - 1, 0, 1) : 1, fore = s ? Math.sin(Math.PI * part(t, 0, 0.86)) * (me.lies ? 20 : 36) : 0, kneels = !s && me.low, bow = l * (kneels ? 0.7 : 0.35);
     if (sit > 0) { const high = (s.high + 0.13) * k; hip[0] *= 0.15 + 0.85 * rests; hip[1] = hip[1] * rests + high * sit; const back = ((s.back ?? 0.055) - 0.16 * Math.abs(now.twist)) * k * sit; /* and forward on the seat to reach far */ hip[2] = hip[2] * rests + back; r2.fromArray(q, pelvis); r1.identity().slerp(r2, 0.35).premultiply(r3.setFromAxisAngle(X, (15 - l * 0.6) * R)); r2.slerp(r1, sit).toArray(q, pelvis); }
     if (up > 0 && !kneels) { const w = Math.min(1, Math.max(0, l) / 24) * up; hip[1] -= 0.006 * w * k; hip[2] += 0.10 * w * k; turnBone('pelvis', X, -l * 0.5 * up * R); }
+    if (kneels && l > 15) { const b = Math.min(l - 15, 34) * 0.8 * R; turnBone('pelvis', X, -b); turnBone('thigh_l', X, b); turnBone('thigh_r', X, b); } // reaching down from the knees: it bends at the hips
     if (fore > 0.001) { turnBone('pelvis', X, -fore * 0.75 * R); hip[2] += 0.05 * Math.sin(Math.PI * part(t, 0, 0.86)) * k; }
     const st = now.stoop; if (st > 0.01) { hip[1] -= 0.17 * st * k; hip[2] += 0.13 * st * k; turnBone('pelvis', X, -24 * st * R); } const sl = now.slump; if (sl > 0.01) { hip[1] -= 0.10 * sl * k; }
     const mix = (a, b) => a * up + b * sit, pitch = (n, d) => turnBone(n, X, d * R); pitch('spine_01', -mix(bow, 3 + l * 0.45) - fore * 0.15 - st * 6); pitch('spine_02', -mix(l * 0.2, 4 + l * 0.35) - fore * 0.1 - st * 5); pitch('spine_03', -mix(l * 0.1, 4 + l * 0.2) - st * 4); pitch('neck_01', mix(l * 0.4, 1 + l * 0.35) + fore * 0.35 + st * 14);
