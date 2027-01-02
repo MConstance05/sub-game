@@ -61,6 +61,7 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | A model or material | The visual skill, `src/dev`, `view/warm.js` | `models`, `inspect` tests |
 | A map or sea floor | `sim/maps.js`, `sim/layouts.js` | `maps`, `layouts` tests |
 | Work on the carrier's deck | `sim/flightdeck.js` (who may move when), `sim/decktugs.js` (tugs, and `YARD`: where they wait), `sim/deckway.js` (how wheels and tow bars follow a way), `sim/deckroom.js` (who needs which piece of deck). Drawn by `view/deckops.js` and `view/hangar.js`; carts that only look busy: `view/decktraffic.js` | `flightdeck`, `deckway` tests |
+| How an aircraft falls and hits the sea | `sim/fall.js` (the way down, `crash` with speed and angle), `view/aircrash.js` (what it breaks into, fire, floating, sinking), `view/airwreck.js` (pieces cut out of the models), `view/crashwater.js` (spray, foam, waves). Pictures and film: `crash.mjs` of the visual skill | `fall` test |
 | A computer captain | `sim/captains.js`, `PRACTICE.captains` | `game` tests |
 
 ## What to run
