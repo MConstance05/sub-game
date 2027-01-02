@@ -96,6 +96,19 @@ function tiled(group, shapes, mat, list, size, until) {
   }
 }
 
+// These run in every frame for hundreds of tiles: nothing in them may leave memory behind that has to be cleared away. That is why they are so plain, without Math.hypot and small functions
+const gap = (a, b) => { const x = a.x - b.x, y = a.y - b.y, z = a.z - b.z; return Math.sqrt(x * x + y * y + z * z); };
+function choose({ sets, joined }, camera, reach, under) {
+  for (let n = 0; n < sets.length; n++) {
+    const q = sets[n], { all, until } = q, last = all.length - 1, d = Math.max(0, gap(q.c, camera) - q.r) / reach; let on = -1; for (let i = 0; i < until.length; i++) if (d < until[i]) { on = i; break; }
+    if (on < 0 && until[last] > 5000) on = last; if (under && d > 220) on = -1; q.on = on; for (let i = 0; i <= last; i++) all[i].visible = i === on;
+  }
+  for (let n = 0; n < joined.length; n++) {
+    const { one, sets: own } = joined[n]; let far = true; for (let i = 0; i < own.length; i++) if (own[i].on !== own[i].all.length - 1) { far = false; break; }
+    one.visible = far; if (far) for (let i = 0; i < own.length; i++) own[i].all[own[i].all.length - 1].visible = false;
+  }
+}
+
 export function createPlants(terrain, { throughWater, boulder, rockMaterial }) {
   const group = new THREE.Group(), stones = new THREE.Group(), mat = leaves(throughWater), A = [0, 1, 2].map(conifer), B = [0, 1, 2].map(broad), O = [0, 1, 2].map(round), C = [0, 1].map(bush), D = [tuft()], rocks = [13, 59, 101].map((k) => [5, 2, 1].map((d) => boulder(k * 67, d))), crags = [31, 77].map((k) => [0, 1].map((d) => pillars(k, d))); for (const g of [group, stones]) { g.userData.sets = []; g.userData.joined = []; }
   const clear = (g) => { for (const o of g.children) o.dispose(); g.clear(); g.userData.sets.length = g.userData.joined.length = 0; };
@@ -121,9 +134,8 @@ export function createPlants(terrain, { throughWater, boulder, rockMaterial }) {
   };
   const show = (under, camera, quality = 'high') => {
     group.visible = !under; if (!camera) return; const reach = { high: 1, medium: 0.7, low: 0.45 }[quality] ?? 1;
-    for (const g of under ? [stones] : [group, stones]) for (const set of g.userData.sets) { const { all, until, c, r } = set, d = Math.max(0, Math.hypot(c.x - camera.x, c.y - camera.y, c.z - camera.z) - r) / (under ? 1 : reach), last = all.length - 1; let on = until.findIndex((u) => d < u); if (on < 0 && until[last] > 5000) on = last; if (under && d > 220) on = -1; set.on = on; for (let i = 0; i <= last; i++) all[i].visible = i === on; }
-    for (const g of under ? [stones] : [group, stones]) for (const { one, sets } of g.userData.joined) { one.visible = sets.every((q) => q.on === q.all.length - 1); if (one.visible) for (const q of sets) q.all.at(-1).visible = false; }
+    if (!under) choose(group.userData, camera, reach, false); choose(stones.userData, camera, under ? 1 : reach, under);
   };
-  const near = (c) => { let least = Infinity; for (const g of [group, stones]) for (const q of g.userData.sets) least = Math.min(least, Math.hypot(q.c.x - c.x, q.c.y - c.y, q.c.z - c.z) - q.r); return least; }, casters = (x, z, r) => [group, stones].flatMap((g) => g.userData.sets.filter((q) => !q.flat && (q.until[0] !== 170 || q.all.length > 1)).filter((q) => Math.hypot(q.c.x - x, q.c.z - z) < q.r + r).map((q) => q.all[Math.min(1, q.all.length - 1)])); // the simpler shapes will do for a shadow
+  const closest = (sets, c, least) => { for (let i = 0; i < sets.length; i++) { const q = sets[i], d = gap(q.c, c) - q.r; if (d < least) least = d; } return least; }, near = (c) => closest(stones.userData.sets, c, closest(group.userData.sets, c, Infinity)), casters = (x, z, r) => [group, stones].flatMap((g) => g.userData.sets.filter((q) => !q.flat && (q.until[0] !== 170 || q.all.length > 1)).filter((q) => Math.hypot(q.c.x - x, q.c.z - z) < q.r + r).map((q) => q.all[Math.min(1, q.all.length - 1)])); // the simpler shapes will do for a shadow
   return { group, stones, fill, show, near, casters };
 }
