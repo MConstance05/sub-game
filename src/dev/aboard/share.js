@@ -143,7 +143,7 @@ export function createCaptain(out, bill, does, from = {}) {
     }
     if (!m || (q.run && q.run !== m.run)) return; const away = bill.people.find((p) => p.id === q.id)?.lost; m.seen = clock; if (q.t === 'bye') { lost(m); if (q.leave) { bill.leave(m.id); mates.delete(m.id); } else bill.lose(m.id); does.say(`${m.name} has left the boat${q.leave ? '' : '. Their seat is kept for a moment'}`, ''); dirty(); return; }
     bill.heard(q.id); if (away) { dirty(); does.say(`${m.name} is back`, 'good'); }
-    if (q.t === 'at') { if (Array.isArray(q.at) && q.at.length === 3 && q.at.every(num) && num(q.yaw)) Object.assign(m, { at: q.at, yaw: q.yaw, v: num(q.v) ? q.v : 0, out: !!q.out, top: !!q.top }); }
+    if (q.t === 'at') { if (Array.isArray(q.at) && q.at.length === 3 && q.at.every(num) && num(q.yaw)) Object.assign(m, { at: q.at, yaw: q.yaw, v: num(q.v) ? q.v : 0, out: !!q.out, top: !!q.top, hold: ['fore', 'sail', 'aft'].includes(q.hold) ? q.hold : null }); }
     else if (q.t === 'standby') { if (/^[A-Z]{5}$/.test(q.code)) { m.next = q.code; dirty(); } } else if (q.t === 'in' && q.m?.t === 'in') input(q.id, q.m); else if (q.t === 'act' && q.m?.t === 'act') gate(q.id, q.m); else if (q.t === 'order') { m.no = num(q.no) ? q.no : m.no; order(q.id, q.kind, q.data); dirty(); }
     else if (q.t === 'sit') me.sit(q.id, q.post); else if (q.t === 'stand') { bill.stand(q.id); dirty(); } else if (q.t === 'give') me.give(q.id);
   }
@@ -151,7 +151,7 @@ export function createCaptain(out, bill, does, from = {}) {
   function choose() { const ok = (id) => mates.has(id) && !bill.people.find((p) => p.id === id)?.lost; if (heir && !ok(heir)) askAt = real; if (!ok(heir)) { const was = heir; heir = [...mates.keys()].find(ok) ?? null; if (heir !== was) { keepAt = -9; dirty(); does.heir?.(heir !== null); } } if (heir && real - keepAt > 2) { const k = does.kept?.(); if (k) { keepAt = real; line.send({ t: 'keep', to: heir, k }); } } else if (!heir && real - askAt < 30 && real - asked > 2) { asked = real; line.send({ t: 'ask', id: CAPTAIN }); } } // nobody heard from any more: perhaps it is this page that was away, and somebody else has command now
   function inform() {
     if (does.ways) plan.ways = does.ways();
-    const b = JSON.stringify([bill.state(), plan]); const people = [{ id: CAPTAIN, ...does.at() }, ...[...mates.values()].map(({ id, at, yaw, v, out, top }) => ({ id, at, yaw, v, out, ...(top && { top }) }))], fresh = b !== told || clock - toldAt > 1;
+    const b = JSON.stringify([bill.state(), plan]); const people = [{ id: CAPTAIN, ...does.at() }, ...[...mates.values()].map(({ id, at, yaw, v, out, top, hold }) => ({ id, at, yaw, v, out, ...(top && { top }), ...(hold && { hold }) }))], fresh = b !== told || clock - toldAt > 1;
     line.send({ t: 'plan', people, ...(fresh && { heir, next: mates.get(heir)?.next ?? null, coded: !!line.coded, bill: bill.state(), plan, ack: Object.fromEntries([...mates.values()].map((m) => [m.id, m.no])) }) }); if (fresh) { told = b; toldAt = clock; }
   }
   const me = {

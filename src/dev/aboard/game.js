@@ -41,7 +41,7 @@ export async function start(game) {
   const say = (t, how = '') => { const s = ({ good: 'good', bad: 'bad' })[how] ?? ''; if (game.round) hud.note(esc(t), 'ribbons', 3000, s); if (how === 'bad' && game.round) sound.denied(); }, note = (t, c) => { const l = ship?.state.log; if (l) { l.push([interp.latest?.now ?? 0, t.toUpperCase(), c]); if (l.length > 40) l.shift(); } };
 
   // ---- the boat's common plan: on the captain's page it is made, on the others it is a copy
-  const where = () => ({ at: ship ? [...ship.who.at] : [0, 2.9, -13.6], yaw: ship?.who.yaw ?? 0, v: ship?.who.speed ?? 0, out: !inside, ...(ship?.deck?.top.outside && { top: true }) });
+  const where = () => ({ at: ship ? [...ship.who.at] : [0, 2.9, -13.6], yaw: ship?.who.yaw ?? 0, v: ship?.who.speed ?? 0, out: !inside, ...(ship?.deck?.top.outside && { top: true }), ...(ship?.deck?.top.way && { hold: ship.deck.top.way }) });
   let captain = null, mate = null, line0 = null, spare = null; const my = () => (joins ? mate.id : self);
   if (joins) {
     const code = query.get('mate'); line0 = code ? joinLine(code, (t) => { waiting = t ?? 'Looking for the captain'; }) : windows(); mate = createMate(line0, {
