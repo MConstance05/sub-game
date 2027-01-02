@@ -1,6 +1,7 @@
 {
   "about": "What the game may cost, in one place. Every number a check produces is held against the first rule that fits its name. How to read and change this: tools/perf/README.md. A budget shows what something costs and asks for a reason; it never forbids a better look or a new feature (exceptions.json).",
   "defaults": { "info": 0.05, "warn": 0.1, "critical": 0.25 },
+  "unpublished": ["aboard/"],
   "rules": [
     { "name": "New graphics programs in play", "category": "rendering", "match": ["*/programs.new", "*/live.programs.new"], "enforce": true, "limit": { "critical": 0 }, "hint": "Something is drawn for the first time in the middle of a match, which freezes the picture for a moment. Build and draw it once in src/view/warm.js." },
     { "name": "Graphics programs in all", "category": "rendering", "match": ["loaded/programs", "played/programs"], "enforce": true, "least": 0, "info": 0.001, "warn": 0.03, "critical": 0.1, "limit": { "warn": 225, "critical": 260 }, "hint": "Each program makes the first start longer. Share materials, use defines sparingly, and patch materials in the way the others are patched." },
@@ -76,6 +77,7 @@
     { "name": "Triangles of a file", "category": "models", "match": "asset/**/triangles", "least": 2000, "warn": 0.2, "critical": 1 },
     { "name": "Separate pieces of a file", "category": "models", "match": "asset/**/draws", "least": 3, "warn": 0.2, "critical": 1, "hint": "Each piece is a draw call for each copy in view. Merge what never moves by itself." },
     { "name": "All files together", "category": "models", "match": ["assets/card", "assets/bytes"], "enforce": true, "least": 5, "info": 0.01, "warn": 0.05, "critical": 0.2 },
+    { "name": "What is not public yet, by itself and together with the game", "category": "models", "match": ["unpublished/**", "together/**"], "least": 2, "warn": 1, "critical": 9, "hint": "Counted apart (`unpublished` above) because the owner decided so on 2 January 2027. It has to fit before it is released: say the sum in every report." },
     { "name": "The same picture or file twice", "category": "models", "match": "assets/twice", "enforce": true, "least": 0, "limit": { "warn": 0 }, "hint": "Two files hold the same picture, so it is fetched and kept twice. Load it once and share it." }
   ],
 
