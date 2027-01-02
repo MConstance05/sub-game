@@ -33,6 +33,9 @@ From the great white after 109. Its tail and outline were praised; these remaine
 - The mouth was improved by hiding the teeth. **A closed mouth, goggles or a helmet do not repair a face.** The deck crew has the same trouble beneath its helmets.
 - The side profile matched the photograph and was taken as proof for the whole head. **It proves one side only.**
 
+- One standard for everything in the picture (modern port, 2 January 2027: the main hall was detailed, the cars and side buildings were "flat, blank cubes"). Secondary things lower the whole scene. Go through the place by foot, and for each thing ask: has it a joint to the ground, edges, openings with depth, something behind the glass, a way for water to run off, a trace of use? It holds for all ports, bases and towns. The parts for it are made: `src/dev/port/facade.js`, `street.js`, `cars.js`.
+- Before building, name what real photographs of the kind show and what the present model lacks, and take the "before" pictures from the same places.
+
 ### Looks pasted on
 - Aircraft and equipment seemed placed on the deck until they had contact shadows (69).
 - Foam, splashes and run-off showed the edges of flat textures, or sat above a dip in the sea with a hard edge and a gap (76, 82, 85, 88).

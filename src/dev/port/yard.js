@@ -27,6 +27,14 @@ const suit = { on: 'hard' }, SHORE = [
   { wear: { ...suit, job: 'ordinary seaman' }, round: [[30.5, -40, 0, 'sweep', 15], [30.6, -43, 0.3, 'sweep', 14], [30.4, -46, -0.2, 'sweep', 15], [30.0, -40, PI, 'idle', 7]] },
   { wear: { ...suit, job: 'bosun' }, round: [[-24, 96, 0.4, 'talk', 14], [-24, 96, 0.4, 'hips', 9], [-24, 60], [-24, 40, PI / 2, 'point', 8], [-24, 60]] },
 ];
+// Who works and lives in the modern base besides: in the hall, at the stores, at the ring of a hull that waits on its carrier, at the gate, before the houses. They keep to paving and paths (grounds.js)
+const who = (job, ...round) => ({ wear: { ...suit, job }, round }), BASE = [
+  { ...who('fitter', [22.1, -32, PI / 2, 'fix', 16], [19.9, -35, PI / 2, 'squat', 12]), holds: 'toolbag' }, who('fitter', [-22.1, 27, -PI / 2, 'fix', 18], [-19.6, 30.6, -PI / 2, 'squat', 10]), who('seaman', [23.6, 44], [23.6, 20, 0, 'idle', 5], [23.6, -24], [23.6, -48, PI / 2, 'hips', 8], [23.6, -24], [23.6, 20]), who('bosun', [-19.4, -58, 0.4, 'talk', 14], [-19.4, -58, 0, 'hips', 8]), who('seaman', [-19.0, -59.3, 3.5, 'talk', 12], [-19.0, -59.3, 3.5, 'ease', 12]),
+  who('bosun', [60.6, 78.6, PI / 2, 'point', 7], [60.6, 78.6, PI, 'talk', 12]), who('seaman', [60.8, 80, 0.1, 'talk', 10], [60.8, 80, 0.1, 'idle', 9]), who('seaman', [63.3, 69.4], [63.3, 99, PI / 2, 'hips', 9], [63.3, 116, 2.6, 'idle', 8], [63.3, 99]),
+  who('bosun', [74, -24.2, 0.5, 'point', 8], [74, -24.2, 0.4, 'hips', 12]), { ...who('fitter', [83.9, -33.4, -PI / 2, 'fix', 16], [84, -29, -PI / 2, 'reach', 9]), holds: 'toolbag' }, who('seaman', [88.5, -29.4, -PI / 2, 'come', 9], [88.5, -29.4, -PI / 2, 'idle', 9]),
+  who('seaman', [115.2, 197.1, PI / 2, 'ease', 20], [115.2, 199.5, PI / 2, 'idle', 12]), who('bosun', [-1.2, 164], [-1.2, 141.5, 0.3, 'talk', 9], [-1.2, 150], [-1.2, 141.5]), who('seaman', [1.1, 140.6, -1.3, 'talk', 14], [1.1, 140.6, 0, 'hips', 9]), who('ordinary seaman', [12, 161.6, PI / 2, 'sweep', 15], [16, 161.8, PI / 2, 'sweep', 15], [20, 161.6, -PI / 2, 'idle', 6]), who('seaman', [-22, 199], [-22, 228], [-22, 199]), who('seaman', [24, 228], [24, 199, 0, 'idle', 6]),
+  who('fitter', [72.6, 211, PI, 'hips', 12], [74, 211.4, 0, 'idle', 10]), { ...who('fitter', [103.9, 88, PI / 2, 'fix', 15], [103.9, 79, PI / 2, 'idle', 6]), holds: 'toolbag' }, who('fitter', [-101, 30], [-120, 30, 0, 'idle', 9], [-101, 30], [-88, 30, PI / 2, 'hips', 8]), who('seaman', [-60.9, 48.6, 2.7, 'ease', 14], [-61.8, 46.2, PI / 2, 'point', 7]), { ...who('fitter', [-57.0, 47.6, -1.9, 'squat', 18], [-57.0, 47.6, -1.9, 'idle', 8]), holds: 'toolbag' },
+];
 // On the hull: two who guide the tube down, and a welder with a helper at each of the places worked on at once
 const HANDS = [...[0, 1].map((n) => ({ hand: n, job: n ? 'seaman' : 'bosun' })), ...Array.from({ length: P.repair.places }, (_, n) => ({ weld: n, job: n % 2 ? 'fitter' : 'seaman' }))].map((o) => ({ ...o, wear: { ...suit, job: o.job }, round: [[0, 0, 0, 'idle', 9]] }));
 
@@ -50,7 +58,8 @@ function sheet(z, a, size) {
 const DRY = new Set(['inspect', 'repair']), HERE = new Set(['afloat', 'closing', 'draining', 'inspect', 'repair', 'filling', 'opening']);
 
 /** group: the port; cranes: [right, left]. The right one fills the silos, the left one the cruise hatches ahead of the sail */
-export function createYard(stage, group, cranes) {
+export function createYard(stage, group, cranes, modern = false) {
+  const shore = modern ? [...SHORE, ...BASE] : SHORE;
   const K = shapes(), put = (geo, to, shadow = true) => { const m = new THREE.Mesh(geo, steelMat()); m.castShadow = m.receiveShadow = shadow; to.add(m); return m; }, v = new THREE.Vector3(), works = [], hull = new THREE.Group(); group.add(hull);
   // The tubes hang on their cranes all the time; between two boats they stand upright on the quay between its rails
   const lifts = [['n', cranes[0], 22], ['c', cranes[1], 22]].map(([k, crane, off]) => { const o = put(K.tube[k], crane.hook); o.position.y = -1.3 - SLING - TUBE[k].long; const home = { ...crane.reachTo(crane.side * 23.55, crane.state.z + off, crane.state.z), drop: T + 1.35 + SLING + TUBE[k].long }; crane.put(home); return { k, crane, tube: o, home, load: null, made: new Map(), n: -1, at: 0 }; });
@@ -76,7 +85,7 @@ export function createYard(stage, group, cranes) {
     if (far < 160) for (let n = dt * 90; n > Math.random(); n--) stage.effects.emit('tracer', v.x, v.y, v.z, rnd(-1.6, 1.6), rnd(-0.5, 2.2), rnd(-1.6, 1.6), rnd(0.03, 0.07), rnd(0.25, 0.8), 0, 1); if (Math.random() < dt * 2.5) stage.effects.emit('mist', v.x, v.y + 0.2, v.z, rnd(-0.2, 0.2), 0.7, rnd(-0.2, 0.2), 0.25, 2.2, 2.2, 0.22);
   }
   function crewed(dt, here, far) {
-    people ??= createPeople(SHORE.length + HANDS.length, { ship: 4711, kind: 'cargo' }); if (!people) return; if (!folk) { group.add(people); folk = { list: newFolk(Math.random, SHORE), deck: () => T }; crew = HANDS.map((f, i) => ({ ...newFolk(Math.random, [f])[0], n: SHORE.length + i, hand: f.hand, weld: f.weld, off: true })); }
+    people ??= createPeople(shore.length + HANDS.length, { ship: 4711, kind: 'cargo' }); if (!people) return; if (!folk) { group.add(people); folk = { list: newFolk(Math.random, shore), deck: () => T }; crew = HANDS.map((f, i) => ({ ...newFolk(Math.random, [f])[0], n: shore.length + i, hand: f.hand, weld: f.weld, off: true })); }
     people.visible = far < 420; if (!people.visible) return; folkStep(folk, {}, dt); const L = lifts.find((q) => q.n >= 0 && here), active = works.filter((o) => o.done < 1);
     for (const p of crew) { p.off = true; p.v = 0; if (p.hand !== undefined) { if (!L) continue; const at = TUBE[L.k].m[L.n], s = p.hand ? 1 : -1, x = s * 0.35 - at[0] * 0.28, z = at[2] + s * (TUBE[L.k].r + 1.5); p.off = false; if (p.was !== L.n) { p.was = L.n; p.z ||= z; if (p.fresh !== here) { p.fresh = here; p.x = x; p.z = z; } } const d = z - p.z; p.v = Math.abs(d) > 0.08 ? 1.2 : 0; p.z += clamp(d, -1.2 * dt, 1.2 * dt); p.x += (x - p.x) * Math.min(1, dt * 2); p.y = y + at[1] + 0.02; p.h = p.v ? (d > 0 ? PI : 0) : s > 0 ? 0 : PI; p.act = p.v ? 'walk' : p.hand ? 'reach' : 'come'; continue; }
       const o = active[p.weld]; if (!o?.stand || (o.deck && !o.deck.visible)) continue; p.off = false; [p.x, p.y, p.z] = o.stand; p.y += y; p.h = o.top ? 0 : (-o.side * PI) / 2; p.act = o.top ? 'fix' : o.under ? 'squat' : 'reach'; }
