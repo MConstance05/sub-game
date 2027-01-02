@@ -19,12 +19,12 @@ function fizzTexture() {
   c.width = c.height = S * 2;
   let seed = 77; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   for (let k = 0; k < 4; k++) {
-    const X = (k % 2) * S + S / 2, Y = (k >> 1) * S + S / 2, knots = Array.from({ length: 7 }, () => { const a = rnd() * 6.283, q = rnd() * S * 0.27; return [Math.cos(a) * q, Math.sin(a) * q, 18 + rnd() * 62]; });
+    const X = (k % 2) * S + S / 2, Y = (k >> 1) * S + S / 2, knots = Array.from({ length: 15 }, () => { const a = rnd() * 6.283, q = rnd() ** 0.6 * S * 0.3; return [Math.cos(a) * q, Math.sin(a) * q, 26 + rnd() * 50]; }); // many and wide apart: a few tight ones look like stars from further off
     for (let i = 0; i < 780; i++) {
-      const [kx, ky, kr] = knots[Math.floor(rnd() * 7)], a = rnd() * 6.283, q = Math.sqrt(-2 * Math.log(rnd() + 1e-4)) * kr * 0.62;
+      const [kx, ky, kr] = knots[Math.floor(rnd() * 15)], a = rnd() * 6.283, q = Math.sqrt(-2 * Math.log(rnd() + 1e-4)) * kr * 0.62;
       const x = kx + Math.cos(a) * q, y = ky + Math.sin(a) * q, r = 1.1 + rnd() ** 7 * 17;
       if (Math.hypot(x, y) > S / 2 - r - 6) continue;
-      g.save(); g.translate(X + x, Y + y); g.rotate((rnd() - 0.5) * 0.9); g.scale(1, 0.62 + rnd() * 0.3); // bigger ones are flattened by the water
+      g.save(); g.translate(X + x, Y + y); g.rotate((rnd() - 0.5) * 0.9); g.scale(1, r < 7 ? 0.9 + rnd() * 0.1 : 0.7 + rnd() * 0.25); // small ones are round, bigger ones are flattened by the water
       if (r < 3.2) { const v = 150 + rnd() * 105; g.fillStyle = `rgba(${v},${v},${v},${0.3 + rnd() * 0.5})`; g.beginPath(); g.arc(0, 0, r, 0, 6.3); g.fill(); g.restore(); continue; }
       const body = g.createLinearGradient(0, -r, 0, r); body.addColorStop(0, 'rgba(235,235,235,0.6)'); body.addColorStop(0.35, 'rgba(120,120,120,0.22)'); body.addColorStop(1, 'rgba(40,40,40,0.34)');
       g.fillStyle = body; g.beginPath();
