@@ -7,7 +7,7 @@ import { aimed, gaze, others } from './targets.js';
 import { createTopside } from './topside.js';
 import { LEVELS, SAILDOOR, TRUNKS, asideOf, inSwing, swung } from './hatches.js';
 import { openState } from '../damage/read.js';
-import { OUTWAYS, windowOf, zoneAt } from './zones.js';
+import { OUTWAYS, beside, windowOf, zoneAt } from './zones.js';
 import { canTriangles } from './deckshape.js';
 
 // The edge of a hatch in the deck down to the seat of its lid, [radius, height], as tools/boat/model/hull.py (people) builds it. It belongs to the hull, so nothing of the rooms may cover it: seen at a slant one looks over it into the trunk
@@ -36,6 +36,8 @@ export function createDeck(ship, env) {
     const q = [who.at[0] + (dx / l) * go, who.at[1], who.at[2] + (dz / l) * go]; if (who.stops(...q)) { aside = null; return; } who.at[0] = q[0]; who.at[2] = q[2];
   };
   const fixed = (t) => !t.door || ['jammed open', 'torn'].includes(openState(ship.state.me, `door.${t.door}`)), doorBy = (t) => (fixed(t) ? 0 : who.doors.get(t.door)?.open) || 0; // a door that swings where the ladder comes down, unless it will never swing again
+  // Out here no room is drawn until a hatch stands open. What lies under the nearest one is fetched and made ready before that, bit by bit, or somebody quick on the ladder would climb down into the dark
+  const under = () => { if (!ship.renderer || !top.at) return; const k = Object.keys(TRUNKS).reduce((a, b) => (Math.abs(TRUNKS[b].at[1] - top.at[2]) < Math.abs(TRUNKS[a].at[1] - top.at[2]) ? b : a)), t = `trunk.${k}`; ship.rooms.ready(ship.renderer, [t, ...beside(ship.rooms.portals, t)].filter((id) => id !== 'sail' && ship.rooms.finished(id))); };
   const close = (k) => { const t = TRUNKS[k], n = ([x, y, z]) => Math.hypot(x - t.at[0], z - t.at[1]) < 3 && y > t.foot - 0.5; return n(top.where && top.where !== 'swim' ? top.at : who.at) || !!env.about?.(n); };
   ship.ways.bars = (door) => Object.entries(TRUNKS).some(([k, t]) => t.door === door && hatches.ladders[k].bars); ship.ways.used = (door) => Object.entries(TRUNKS).some(([k, t]) => t.door === door && hatches.held(k));
   const sea = (x, z) => waveHeight(x, z, env.stage.time), shut = { ahead: 0, side: 0 };
@@ -111,7 +113,7 @@ export function createDeck(ship, env) {
     mask(renderer, cam) { all.visible = me.outdoors; for (const g of gaps) { const on = me.outdoors && g === was; g.mesh.visible = on; if (g.edge) g.edge.visible = on; const real = on && g.rim ? model?.userData.leaf?.(LIDS[g.rim]) : null; if (real) { g.real ??= put(new THREE.Mesh(real.geometry, plain), 2); g.real.position.copy(real.position); g.real.quaternion.copy(real.quaternion); } if (g.real) g.real.visible = !!real; if (g.leaf) { g.leaf.visible = on && !real; if (on) g.leaf.quaternion.setFromAxisAngle(V.set(...g.lid.axis), g.lid.angle * openOf(g) ** 2 * (3 - 2 * openOf(g))); } } if (me.outdoors) renderer.render(mask, cam); },
     // Draws everything there is to see: draw() the game's picture, paint() the rooms
     render(draw, paint, cam) {
-      const out = me.outdoors; was = model ? me.through(cam) : null; ship.over = false; if (!out && !was) { paint(); return; }
+      const out = me.outdoors; was = model ? me.through(cam) : null; ship.over = false; if (!out && !was) { paint(); return; } if (out && !was) under();
       let near = NEAR; if (!out && was.n[1] > 0) { V.set(0, 0, -1).applyQuaternion(cam.quaternion); const c = Math.max(0.3, V.y), h = was.mid[1] - 0.12 - cam.position.y; near = Math.max(NEAR, h * c - 0.5 * Math.sqrt(1 - c * c)); } me.world(cam, near); env.stage.under = false; draw(); if (!was) return; ship.over = true; try { paint(); } finally { ship.over = false; }
     },
     // Both ways once, before anybody goes out, so that the graphics card knows all it takes
