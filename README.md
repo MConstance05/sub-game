@@ -137,7 +137,7 @@ Every push to `main` runs the tests and publishes to GitHub Pages. Pull requests
 | `src/ui` | The in-game display and sound, and the guide to the ships and weapons (`guide.js`). Something new in the game needs an entry there and a model in `src/view/showcase.js` |
 | `src/dev` | The model viewer for development, never in the public game |
 | `test` | Tests in Node, and in `test/browser` one that plays the built game |
-| `tools` | Measuring speed and cost |
+| `tools` | Measuring speed and cost, people, models, and the places of the buildings on the islands (`tools/isles`) |
 | `docs` | Decisions, the map of the code, and reports |
 
 ### How players connect

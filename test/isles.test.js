@@ -54,3 +54,12 @@ test('every building stands on dry and level ground, and every island of a villa
   }
   assert.ok(houses > 300, `${houses} buildings`);
 });
+
+test('large works level their own ground, clear the village there and leave the rest alone', async () => {
+  const { buildTerrain: build, setWorks } = await import('../src/sim/terrain.js'), plain = build('small'), x = -971, z = -475, near = (a, b, r) => Math.hypot(a - x, b - z) < r; plain.use('large', 'islands');
+  setWorks((map, layout) => (map === 'large' && layout === 'islands' ? [{ x, z, reach: 300, at: (a, b, h) => (near(a, b, 120) ? 3.2 : h), sand: (a, b, s) => (near(a, b, 120) ? 0 : s), covers: (a, b) => near(a, b, 130) }] : []));
+  try {
+    const t = build('small'); t.use('large', 'islands'); for (const [a, b] of [[0, 0], [60, 30], [-70, 40]]) assert.ok(Math.abs(t.heightAt(x + a, z + b) - 3.2) < 0.01);
+    assert.ok(t.homes.every((h) => h.parts.every((p) => !near(p[1], p[2], 130)))); assert.ok(t.homes.length < plain.homes.length); for (const [a, b] of [[1826, -2259], [-1919, 2471], [-1746, -1500]]) assert.equal(t.heightAt(a, b), plain.heightAt(a, b));
+  } finally { setWorks(null); terrain.use('medium', 'classic'); }
+});

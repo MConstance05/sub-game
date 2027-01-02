@@ -228,7 +228,10 @@ export function createSeabed(terrain) { // group.userData.rocks lists every boul
     group.userData.far(null);
   };
   // How finely each of them is drawn: as coarsely as nobody can see. Where two meet, the finer one leaves out places along that edge, so there is never a gap
+  // Worked out again only when the camera has gone three metres, or something else is asked for
+  const seenFrom = new THREE.Vector3(); let seenAs = '';
   group.userData.far = (camera, quality = 'high', pixels = 800) => {
+    const as = camera ? quality + Math.round(pixels / 20) : ''; if (camera && as === seenAs && seenFrom.distanceToSquared(camera) < 9) return; seenAs = as; if (camera) seenFrom.copy(camera);
     const most = { high: 1.1, medium: 2, low: 3.2 }[quality] ?? 1.1;
     for (const o of lands) if (o) { const u = o.userData, { min, max } = o.geometry.boundingBox, d = camera ? Math.max(20, Math.hypot(Math.max(min.x - camera.x, 0, camera.x - max.x), Math.max(min.y - camera.y, 0, camera.y - max.y), Math.max(min.z - camera.z, 0, camera.z - max.z))) : 1e5, k = pixels / d / most, was = u.step; let now = u.off[1] * k < 1 ? 4 : u.off[0] * k < 1 ? 2 : 1; if (now > was && u.off[now === 4 ? 1 : 0] * k > 0.8) now = was; u.step = now; }
     for (let b = 0; b < across; b++) for (let a = 0; a < across; a++) { const o = lands[b * across + a]; if (!o) continue; const of = (x, z) => (x < 0 || z < 0 || x >= across || z >= across ? 4 : lands[z * across + x]?.userData.step ?? 4); cut(o, [of(a, b - 1), of(a, b + 1), of(a - 1, b), of(a + 1, b)]); }
