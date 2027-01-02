@@ -13,10 +13,11 @@ export const lapUniforms = () => ({ uLine: fours(), uStir: fours(), uLap: { valu
 
 // Foam as it lies on water that has been torn up: a web of white threads round cells of clear water, finer webs in it, closing to white where there is much of it.
 // Every sheet that carries foam along the hull asks for it at the same place in the water, so they all show one and the same web and none slides over another.
+// It is bent only by wide, blurred noise: sharp bends pull the threads together into stars.
 // w: metres to starboard, metres aft in the water (water_), much: how much of it there is, near_: 0 far away, where it is only a tint. The cells are in the fourth part of uNoise (water.js)
 export const WEBBED = /* glsl */ `
   float webbed(vec2 w, float much, float near_) {
-    vec2 b = vec2(texture2D(uNoise, w / 11.0).r, texture2D(uNoise, w / 13.0 + 0.4).r) - 0.5, q = w * vec2(1.0, 0.74) + b * 2.6; float part = texture2D(uNoise, w / 24.0 + 0.2).r * 0.6 + texture2D(uNoise, w / 7.3).b * 0.4, big = texture2D(uNoise, q / 21.0).a, small = texture2D(uNoise, vec2(0.8 * q.x - 0.6 * q.y, 0.6 * q.x + 0.8 * q.y) / 7.1 + b * 0.12).a, tiny = mix(0.45, texture2D(uNoise, vec2(0.6 * q.x + 0.8 * q.y, 0.6 * q.y - 0.8 * q.x) / 2.7).a * 0.75 + texture2D(uNoise, w / 1.1).b * 0.25, near_);
+    vec2 b = vec2(textureLod(uNoise, w / 23.0, 3.0).r, textureLod(uNoise, w / 27.0 + 0.4, 3.0).r) - 0.5, q = w * vec2(1.0, 0.74) + b * 3.0; float part = texture2D(uNoise, w / 24.0 + 0.2).r * 0.6 + texture2D(uNoise, w / 7.3).b * 0.4, big = texture2D(uNoise, q / 21.0).a, small = texture2D(uNoise, vec2(0.8 * q.x - 0.6 * q.y, 0.6 * q.x + 0.8 * q.y) / 7.1 + b * 0.12).a, tiny = mix(0.45, texture2D(uNoise, vec2(0.6 * q.x + 0.8 * q.y, 0.6 * q.y - 0.8 * q.x) / 2.7).a * 0.75 + texture2D(uNoise, w / 1.1).b * 0.25, near_);
     float m = clamp(much * (0.25 + 1.5 * part), 0.0, 1.0), wall = big * 0.44 + small * 0.33 + tiny * 0.23, cut = mix(0.86, 0.34, m);
     return mix(m * 0.5, smoothstep(cut, cut + 0.20, wall), near_) * smoothstep(0.02, 0.22, m);
   }`;
