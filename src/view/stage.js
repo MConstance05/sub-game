@@ -13,7 +13,7 @@ import { createSnow, createDrift } from './drift.js';
 import { hullPoint } from './hull.js';
 import { PODS, podAt, muzzle } from '../sim/pods.js';
 import { createSubmarine, createCanister, loadSubmarine, ARRAY_PORT } from './boat.js';
-import { SILOS, BUOYHATCH, DECOYS, SIZES, LANE } from '../sim/ports.js';
+import { SILOS, BUOYHATCH, DECOYS, SIZES, LANE, MINEDIP } from '../sim/ports.js';
 import { createTorpedo, createScrap, createScrapHeap } from './submarine.js';
 import { STAGE_AT, createIcbm, createStage, cutFree } from './ballistic.js';
 import { createPlumes } from './plumes.js';
@@ -83,6 +83,8 @@ const lerp3 = (out, a, b, t) => out.setRGB(a[0] + (b[0] - a[0]) * t, a[1] + (b[1
 const SALVO = WARSHIP.salvo;
 const STILL = { h: 0, x: 0, y: 0, z: 0 };
 const TRIMMED = /^[qA]/; // ships and aircraft, whose smallest parts are left out when they cannot be seen (small.js)
+// A tail that has just come out of a hull with lanes: the air and water that threw it out burst from the mouth with it. Comes back: how far behind the middle bubbles may appear yet, or they would come out of the steel beside the mouth
+const mouth = (fx, u, dt, t, dx, dy, dz, tail) => { const was = u.since ?? 0; u.since = was + dt; if (!LANE) return 99; if (was < CLEAR && u.since >= CLEAR && u.since < CLEAR + 0.5) fx.burst('bubble', 90, t.x - dx * tail, t.y - dy * tail, t.z - dz * tail, 3.5, 0.3, 1.7, { up: 2.2, alpha: 0.75, spread: 0.55 }); return u.since < CLEAR ? 0 : tail + (u.since - CLEAR) * 12; };
 const CLEAR = 1.05; // seconds after the order until the tail of a torpedo is out of its tube (HOLD.tube and slides in src/sim/ports.js)
 export class Stage {
   constructor(canvas, terrain) {
@@ -211,9 +213,9 @@ export class Stage {
     if (o.userData.hits !== undefined && e.sc?.length > o.userData.hits) this.scrapsFrom(o, e.sc.at(-1));
     o.userData.hits = e.sc?.length ?? 0;
     o.userData.hurt(e.sc, e.dt, e.xp); o.userData.pressed?.(e.dv ?? e.dm); const bays = [e.bay, ...(e.bays ?? []), ...(e.hs ?? [])].filter(Boolean); o.userData.ports(e.pt, bays, dt); o.userData.pod(e.pd, dt, e.pd ? this.camera.position.distanceTo(o.position) : 0);
-    for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts
+    for (const bay of bays) if (!bay[2] && bay[1] < 1 && e.y < -4) { // air trapped under the door streams out as it lifts, and only threads of it before that
       const [x, , z] = SILOS[bay[0]], p = (this.tmp7 ??= new THREE.Vector3());
-      for (let i = dt * 130 * (1.1 - bay[1]); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, SILOS[bay[0]][1] + 0.05 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
+      for (let i = dt * (LANE ? 12 + 240 * bay[1] * (1 - bay[1]) : 130 * (1.1 - bay[1])); Math.random() < i; i--) { p.set(x + (Math.random() - 0.5) * 2.2, SILOS[bay[0]][1] + 0.05 + bay[1] * 0.6, z + (Math.random() - 0.5) * 2.2).applyMatrix4(o.matrixWorld); this.effects.emit('bubble', p.x, p.y, p.z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.25 + Math.random() * 0.5, 3.5, 0.5, 0.75); }
     }
     this.leak(o, e, dt);
     const depth = -e.y;
@@ -635,9 +637,9 @@ export class Stage {
     const o = this.place('t' + t.i, createNeedle, t, seen), u = o.userData, fx = this.effects, lit = t.nd === 2, cp = Math.cos(t.p), dx = Math.sin(t.h) * cp, dy = Math.sin(t.p), dz = -Math.cos(t.h) * cp;
     u.animate(dt, lit); if (SIZES) o.scale.setScalar(SIZES.needle);
     const q = (u.last ??= { x: t.x, y: t.y, z: t.z }), len = Math.min(60, Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z)), j = (k) => (Math.random() - 0.5) * k;
-    u.trail += len * (lit ? 5 : 1.2); const n = Math.min(160, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
+    const free = mouth(fx, u, dt, t, dx, dy, dz, 3.1); if (!free) { Object.assign(q, { x: t.x, y: t.y, z: t.z }); return; } u.trail += len * (lit ? 5 : 1.2); const n = Math.min(160, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
     for (let i = 0; i < n; i++) { // a white column of gas that hangs in the water and slowly rises
-      const k = (i + Math.random()) / n, back = lit ? 1.5 : 5, x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back, w = lit ? 1.5 : 0.5;
+      const k = (i + Math.random()) / n, back = lit ? 1.5 : Math.min(free, 5), x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back, w = lit ? 1.5 : 0.5;
       if (y > -0.5) continue;
       if (lit && i % 9 === 0) fx.emit('cloud', x + j(0.8), y + j(0.8), z + j(0.8), j(2) + dx * 6, j(2) + dy * 6, j(2) + dz * 6, 1.4, 2.6, 1.5, 0.3);
       else fx.emit('bubble', x + j(w), y + j(w), z + j(w), j(3) + dx * (lit ? 14 : 0), j(3) + dy * (lit ? 14 : 0), j(3) + dz * (lit ? 14 : 0), 0.4 + Math.random() * 0.9, 1.6 + Math.random() * 1.6, 0.8, 0.65);
@@ -651,7 +653,7 @@ export class Stage {
     const o = this.place('t' + t.i, createNukeTorp, t, seen), u = o.userData, fx = this.effects, cp = Math.cos(t.p), sin = Math.sin(t.h), cos = Math.cos(t.h), dx = sin * cp, dy = Math.sin(t.p), dz = -cos * cp;
     u.animate(dt, t.nk === 2); if (SIZES) o.scale.setScalar(SIZES.nuketorp);
     const q = (u.last ??= { x: t.x, y: t.y, z: t.z, turn: 0, far: 0 }), len = Math.min(40, Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z)), j = (k) => (Math.random() - 0.5) * k, ux = -sin * dy, uy = cp, uz = cos * dy; // u: up across its body, (cos, 0, sin): to its right
-    u.since = (u.since ?? 0) + dt; if (LANE && u.since < CLEAR) { Object.assign(q, { x: t.x, y: t.y, z: t.z }); return; } // still in its tube: what it stirs up there stays there
+    const free = mouth(fx, u, dt, t, dx, dy, dz, 3.1); if (!free) { Object.assign(q, { x: t.x, y: t.y, z: t.z }); return; } // still in its tube: what it stirs up there stays there
     u.trail += len * 13; const n = Math.min(260, Math.floor(u.trail)); u.trail -= Math.floor(u.trail);
     for (let i = 0; i < n; i++) {
       const k = (i + Math.random()) / n, core = i % 3 === 0, a = q.turn + k * len * 1.5, arm = core ? Math.random() * 6.283 : (i & 1 ? 0 : Math.PI) + a + j(0.5), c = Math.cos(arm), s = Math.sin(arm), r = core ? 0.4 * Math.random() : 0.42, back = 5.6, x = q.x + (t.x - q.x) * k - dx * back, y = q.y + (t.y - q.y) * k - dy * back, z = q.z + (t.z - q.z) * k - dz * back; if (y > -0.6) continue;
@@ -661,7 +663,7 @@ export class Stage {
     q.turn += len * 1.5; q.far += len;
     for (; q.far > 0.45; q.far -= 0.45) if (t.y < -3) { const b = 5.4 + q.far; fx.emit('cloud', t.x - dx * b + j(0.4), t.y - dy * b + j(0.4), t.z - dz * b + j(0.4), j(0.5), 0.15, j(0.5), 0.7 + Math.random() * 0.5, 3 + Math.random() * 3, 0.7, 0.07); }
     for (let i = Math.min(40, dt * 420) + Math.random(); i >= 1; i--) { const a = Math.random() * 6.283, r = 0.5 * Math.random() ** 0.5, b = 4.9 + Math.random() * 0.9, w = 9 + Math.random() * 9, c = Math.cos(a) * r, s = Math.sin(a) * r; if (t.y < -1) fx.emit('bubble', t.x - dx * b + cos * c + ux * s, t.y - dy * b + uy * s, t.z - dz * b + sin * c + uz * s, dx * w + j(1.2), dy * w + j(1.2), dz * w + j(1.2), 0.09 + Math.random() * 0.2, 0.35 + Math.random() * 0.75, 0.9, 0.6); } // the white wash right behind its duct: lasts a moment, and joins it to the long trail
-    if (u.age < 1.5) for (let i = dt * 260 * (LANE ? 1.2 : 1) * (1.5 - u.age); Math.random() < i; i--) { const b = 5 * Math.random() ** 0.5 - (u.age > 0.3 ? 0 : 4), a = Math.random() * 6.283, r = 0.55 + Math.random() * 0.35; fx.emit('bubble', t.x - dx * b + cos * Math.cos(a) * r, t.y - dy * b + Math.sin(a) * r, t.z - dz * b + sin * Math.cos(a) * r, dx * 5 + j(3), 1 + j(2), dz * 5 + j(3), 0.25 + Math.random() * 0.8, 1.8 + Math.random() * 2, 0.9, 0.65); } // the air and water that threw it out of its tube come off it
+    if (u.age < 1.5) for (let i = dt * 260 * (LANE ? 1.2 : 1) * (1.5 - u.age); Math.random() < i; i--) { const b = Math.min(free, 5 * Math.random() ** 0.5 - (u.age > 0.3 ? 0 : 4)), a = Math.random() * 6.283, r = 0.55 + Math.random() * 0.35; fx.emit('bubble', t.x - dx * b + cos * Math.cos(a) * r, t.y - dy * b + Math.sin(a) * r, t.z - dz * b + sin * Math.cos(a) * r, dx * 5 + j(3), 1 + j(2), dz * 5 + j(3), 0.25 + Math.random() * 0.8, 1.8 + Math.random() * 2, 0.9, 0.65); } // the air and water that threw it out of its tube come off it
     if (u.shed) { u.shed = false; fx.burst('bubble', 70, t.x + dx * 5, t.y + dy * 5, t.z + dz * 5, 5, 0.3, 2, { up: 2, alpha: 0.7, spread: 0.8 }); } // the cap comes off its nose
     Object.assign(q, { x: t.x, y: t.y, z: t.z });
   }
@@ -798,7 +800,7 @@ export class Stage {
     if (far > 160 && m.age > 6) return; // a metre tall: nothing to see from here
     const o = this.place('n' + m.i, createMine, m, seen), open = clamp((m.age - 1.6) / 1.9, 0, 1), sway = this.time * 0.7 + m.i, fx = this.effects, j = (k) => (Math.random() - 0.5) * k;
     if (o.userData.open !== open) { o.userData.open = open; o.userData.pose(open); }
-    o.position.y += Math.sin(sway) * 0.03; o.rotation.x = Math.sin(sway * 0.8) * 0.025 + Math.max(0, 1 - m.age / 2.5) * 0.9; o.rotation.z = Math.cos(sway * 0.63) * 0.025; if (LANE && m.age < 1.5) { const k = clamp((m.age - 0.25) / 1.25, 0, 1); o.rotation.z += (Math.PI / 2) * (1 - k * k * (3 - 2 * k)); o.rotation.x *= k; } // it leaves lying along its tube, and then stands up
+    o.position.y += Math.sin(sway) * 0.03; o.rotation.x = Math.sin(sway * 0.8) * 0.025 + Math.max(0, 1 - m.age / 2.5) * 0.9; o.rotation.z = Math.cos(sway * 0.63) * 0.025; if (LANE && m.age < 2) { const k = clamp((m.age - 0.45) / 1.4, 0, 1); o.position.y -= Math.sin(sway) * 0.03 * (1 - k); o.rotation.z = o.rotation.z * k + (Math.PI / 2 - MINEDIP) * (1 - k * k * (3 - 2 * k)); o.rotation.x *= k; } // it leaves lying along its tube, and then stands up
     const rate = m.age < 1 ? 1.6 : m.age < 4 ? 0.7 : 0.03; // air shaken off as it leaves and as the ribs unfold
     for (let n = rate * dt * 60; Math.random() < n; n--) fx.emit('bubble', m.x + j(0.7), m.y + j(0.9), m.z + j(0.7), j(0.3), 0.5, j(0.3), 0.012 + Math.random() * 0.035, 1.5 + Math.random() * 1.5, 0.4, 0.7);
   }
@@ -869,10 +871,10 @@ export class Stage {
         if (t.nk) { this.drawNukeTorp(t, dt, seen); continue; }
         const o = this.place('t' + t.i, t.lt ? createLightTorpedo : createTorpedo, t, seen); if (t.lt) o.scale.setScalar(1.5); else if (SIZES) o.scale.setScalar(SIZES.torpedo);
         o.userData.animate(dt);
-        const u = o.userData; u.since = (u.since ?? 0) + dt; if (LANE && !t.lt && u.since < CLEAR) continue; u.trail += dt * 85;
+        const u = o.userData, free = t.lt ? 99 : mouth(fx, u, dt, t, Math.sin(t.h), 0, -Math.cos(t.h), 3.3); if (!free) continue; u.trail += dt * 85;
         while (o.userData.trail >= 1) {
           o.userData.trail -= 1;
-          const b = 4 + Math.random() * 3;
+          const b = Math.min(free, 4 + Math.random() * 3);
           fx.emit('bubble', t.x - Math.sin(t.h) * b, t.y + (Math.random() - 0.5), t.z + Math.cos(t.h) * b, (Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2, 0.35 + Math.random() * 0.7, 2 + Math.random() * 2, 0.8, 0.6);
         }
       }

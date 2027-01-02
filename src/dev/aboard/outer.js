@@ -2,6 +2,7 @@
 // game's own coat (hullMaterial), so water, wetness, light under water, dents and holes work on it as on today's boat.
 import * as THREE from 'three';
 import { hullMaterial, MAX_TEARS, takeCoat, takeLines } from '../../view/hull.js';
+import { takeOutline } from '../../view/lapping.js'; import { takeSteel } from '../../view/lapshader.js';
 import { takeModel, createPod, podKind } from '../../view/boat.js';
 import { hasTube, hasLid, tubeShape, coverShape, lidShape } from '../../view/silo.js';
 import { HOLD, LAUNCHER, DECK } from '../../sim/ports.js';
@@ -25,7 +26,7 @@ let shape = null;
 export const loadOuter = async () => (shape ??= slices(await readRoom(file)));
 export const FLOATS = next.floats;
 // The sea, the wet hull and the bow wave are made for today's hull. Where the next submarine takes its place they have to be told its lines, before the first boat is made
-export function takeSeaway() { const h = next.hull, { from, to, top, wide } = next.sail; takeLines(h); takeCoat(0.30); takeWet({ long: h.half * 2 + 2, over: 7.15, from: from - 1, to: to + 0.6 }, { fore: from, aft: to, foot: 7, top, half: (z) => wide * Math.sqrt(Math.max(0, Math.min(1, (z - from + 0.6) / 3))) * Math.min(1, Math.max(0, (to + 0.2 - z) / 8)) ** 0.75 }); layOut((z) => (z > -52 && z < 46 ? 7 : 0)); takeSea(h.half - 1.6, 114, FLOATS, bowFlow(shape.lines(), h.half - 1.6, FLOATS)); }
+export function takeSeaway() { const h = next.hull, { from, to, top, wide } = next.sail; takeLines(h); takeSteel({ ends: h.half - 0.5, sail: [from - 0.6, 3, to + 0.2, 8, wide], fin: [54, 60] }); takeOutline(shape.lines(), { kinds: null, under: 7.3 }); takeCoat(0.30); takeWet({ long: h.half * 2 + 2, over: 7.15, from: from - 1, to: to + 0.6 }, { fore: from, aft: to, foot: 7, top, half: (z) => wide * Math.sqrt(Math.max(0, Math.min(1, (z - from + 0.6) / 3))) * Math.min(1, Math.max(0, (to + 0.2 - z) / 8)) ** 0.75 }); layOut((z) => (z > -52 && z < 46 ? 7 : 0)); takeSea(h.half - 1.6, 114, FLOATS, bowFlow(shape.lines(), h.half - 1.6, FLOATS)); }
 const stumps = new Map(); // torn ends made ahead, while the back of a boat still bends; whichever piece has that end takes it
 const ease = (k) => k * k * (3 - 2 * k), V = new THREE.Vector3(), DOORS = new Set(['n', 'c', 'a', 's', 'd', 'm', 'p', 'r', 't', 'b', 'hatch', 'saildoor', 'bridge', 'mastdoor', 'uav']);
 
