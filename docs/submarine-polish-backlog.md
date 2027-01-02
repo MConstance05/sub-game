@@ -18,8 +18,6 @@ Small faults that hardly show in play are collected here and corrected together 
 - Crew: the last step of a runner who stops looks wide from close by; a helper's toe may touch the hip of the injured person while they kneel down.
 - Crew: a forearm and a leg go through the shower curtain beside the ladder of the berthing deck; two people may overlap for a moment in a doorway.
 - Crew: hands lie limp on the edge of a table after a jolt; in a fall the hips stay up a moment too long; a kneeling repairer's tool sometimes is in mid-air.
-- Crew: the name on the overalls is from the crew list, not the name a player typed (others see it).
-- Crew: getting from a ladder onto the deck or through a hatch is not yet a movement of its own.
 - Repairs: in the mess some parts move for a moment before a hand is on them; near z -17 hands are up to 13% of the time beside the part.
 - Repairs: heads of the team come close to, or into, bent cabinet metal.
 - Repairs: late in a repair both people stay stooped for long with nothing in their hands.

@@ -1773,7 +1773,7 @@ try {
   flight = eitherFlight(createFlight(stick), createJetFlight(stick));
   stage.setQuality(settings.quality);
   const bench = /^#bench/.test(location.hash);
-  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { act, terrain, playing, press, onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch, get eyes() { return eyes; } };
+  if (import.meta.env.DEV || import.meta.env.VITE_DEBUG || bench) window.game = { act, settings, terrain, playing, press, onMessage, playAs(s) { session = s; }, stage, hud, interp, play, frame, sendHelm, THREE, sound, sub: createSubmarine, dart: createDart, tails: { createTorpedo, createMissile, createBooster, createDrone, createMine }, get session() { return session; }, get round() { return round; }, pauseLoop() { stage.renderer.setAnimationLoop(null); }, idleState, onEvent, shows, guide, watch, get eyes() { return eyes; } };
   // The model viewer of the developers (src/dev), in builds made for that only: in the public one this is never true, and nothing of it is in there
   if ((import.meta.env.DEV || import.meta.env.VITE_DEBUG) && location.hash.startsWith('#inspect')) { loading.done(); await (await import('./dev/inspect.js')).start(window.game); } else {
   // Have the graphics card get everything ready before the menu opens, so that nothing stutters there or in play
