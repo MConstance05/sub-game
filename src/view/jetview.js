@@ -3,6 +3,7 @@
 // Nose at -z, up +y, true size. Every jet shares its shapes, textures and programs with the others.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { throughWater } from './seabed.js';
 import { glows } from './glow.js';
@@ -13,11 +14,12 @@ import file from '../assets/jet.glb?url';
 let model = null, noise = null;
 const LAMP_OUT = { redl: -0.32, grnl: 0.32 }; // metres
 const clamp = THREE.MathUtils.clamp, X = new THREE.Vector3(1, 0, 0), Q = new THREE.Quaternion();
-// renderer: how rough, how metallic and how shaded it is gets packed on its card (squeeze.js), a quarter of the memory. The colours stay as they are
+// renderer: how rough, how metallic and how shaded it is gets packed on its card (squeeze.js), a quarter of the memory, and so are the colours of its skin
 export async function loadJet(url = file, renderer = null) {
-  const { scene } = await new GLTFLoader().loadAsync(url); model = scene.getObjectByName('jet') ?? scene;
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url); model = scene.getObjectByName('jet') ?? scene;
   model.traverse((o) => { if (o.isMesh) for (const k of ['map', 'roughnessMap']) if (o.material[k]) o.material[k].anisotropy = k === 'map' ? 16 : 4; });
   const mats = new Set(); model.traverse((o) => { if (o.isMesh) mats.add(o.material); }); const was = [...new Set([...mats].map((m) => m.roughnessMap).filter(Boolean))], now = packAll(renderer, was), small = (t) => now[was.indexOf(t)] ?? t;
+  for (const m of mats) if (m.name === 'skin') [m.map] = packAll(renderer, [m.map], 'color'); // the picture on its skin; those of the bays and the cockpit are seen from very close
   for (const m of mats) { m.roughnessMap = small(m.roughnessMap); m.metalnessMap = small(m.metalnessMap); m.aoMap = small(m.aoMap); }
   // Where every point is while nothing has moved. The paint, the heat and the holes go by that, so that they stay on a part when it turns
   model.updateMatrixWorld(true); const M = new THREE.Matrix4(), v = new THREE.Vector3(), out = model.matrixWorld.clone().invert();

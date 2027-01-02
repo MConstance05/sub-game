@@ -18,6 +18,7 @@ import { skinOf, holeSheet, createHoles } from './shipholes.js';
 import { loadCiws, ciwsParts, partsOf, turnBarrels, TILT } from './ciws.js';
 import { within } from './small.js';
 import { WARSHIP } from '../sim/constants.js';
+import { packAll } from './squeeze.js';
 import file from '../assets/destroyer.glb?url';
 import { missing } from '../faults.js';
 
@@ -114,7 +115,8 @@ function worn(mat) {
   mat.customProgramCacheKey = () => key + '-worn'; return mat;
 }
 // Fetched while the loading screen is up
-export async function loadWarship() {
+// renderer: its paint is packed on that card (squeeze.js), a quarter of the memory
+export async function loadWarship(renderer = null) {
   if (kit) return;
   const [{ scene }] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(file), loadCiws().catch(missing('Close-in guns'))]); scene.traverse((o) => { if (o.isMesh) unpack(o.geometry); }); scene.updateMatrixWorld(true);
   const found = {}, fixed = {}, movers = [], hatches = []; let map = null, hatch = null;
@@ -127,7 +129,7 @@ export async function loadWarship() {
     if (name === 'body') map = o.material.map;
   });
   for (const [k, l] of Object.entries(found)) fixed[k] = l.length > 1 ? mergeGeometries(l.map((x) => { for (const a of Object.keys(x.attributes)) if (!['position', 'normal', '_piece'].includes(a)) x.deleteAttribute(a); return x; })) : l[0];
-  map.anisotropy = 8;
+  map.anisotropy = 8; [map] = packAll(renderer, [map], 'color');
   const plain = worn(throughWater(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))), bronze = throughWater(new THREE.MeshStandardMaterial({ color: 0x9c7f50, roughness: 0.35, metalness: 0.9 }));
   const dress = (o) => { o.traverse((m) => { if (m.isMesh) m.material = /propeller/.test(o.name) ? bronze : plain; }); return o; };
   const w = measure(fixed.body), pieces = {}; for (let id = 1; id <= 16; id++) pieces[id] = { body: cutOut(fixed.body, id), steel: ['fittings', 'details', 'fine'].map((n) => cutOut(fixed[n], id)).filter(Boolean) };
