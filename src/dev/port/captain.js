@@ -2,6 +2,7 @@
 import { bearingTo, clamp, SUB, wrapAngle } from '../../sim/constants.js';
 import { toWorld } from './site.js';
 import { P } from './numbers.js';
+import { portFor } from './rules.js';
 
 const C = P.captain, deep = (g, x, z) => g.terrain.heightAt(x, z);
 /** Nothing left that it could attack with. In a match where weapons come back by themselves that is never so */
@@ -16,7 +17,7 @@ function way(g, s, want) {
   for (let k = 0; k < 20; k++) { const a = wrapAngle(want + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.28); if (free(a)) return a; } return want;
 }
 export function captain(g, s, dt, order) {
-  const p = g.port; if (s.berth) { s.yard = null; s.yardIn = 0; return; } if (s.backing > 0) return; s.yardIn = (s.yardIn ?? 0) - dt; if (s.yardIn <= 0) { s.yardIn = 2; s.yard = wants(g, s) ? { a: s.yard?.a } : null; } if (!s.yard || pursued(g, s)) return;
+  const p = portFor(g, s); if (s.berth) { s.yard = null; s.yardIn = 0; return; } if (s.backing > 0) return; s.yardIn = (s.yardIn ?? 0) - dt; if (s.yardIn <= 0) { s.yardIn = 2; s.yard = wants(g, s) ? { a: s.yard?.a } : null; } if (!s.yard || pursued(g, s)) return;
   const taken = p.who !== null || p.st !== 'open', gate = toWorld(p.at, taken ? C.off : P.wait, taken ? C.aside : 0), wide = toWorld(p.at, C.off, 0), [far, out] = [gate, wide].map((q) => Math.hypot(q.x - s.x, q.z - s.z)), fx = Math.sin(p.at.hdg), fz = -Math.cos(p.at.hdg);
   const before = (s.x - p.at.x) * fx + (s.z - p.at.z) * fz > P.wait - 60, goal = before || out < 150 ? gate : wide; s.goal = null; if (s.yardIn > 1.9 || s.yard.a === undefined) s.yard.a = way(g, s, bearingTo(s.x, s.z, goal.x, goal.z));
   s.course = s.yard.a; s.rudCmd = clamp(wrapAngle(s.course - s.hdg) * 2, -1, 1); let low = -1e9; for (let f = -60; f <= 240; f += 40) low = Math.max(low, deep(g, s.x + Math.sin(s.hdg) * f, s.z - Math.cos(s.hdg) * f));

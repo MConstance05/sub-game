@@ -1,11 +1,11 @@
 // The port as everybody sees it: what stands still (build.js), what moves (gear.js), the water in the dock, and its lamps. Everybody works out by themselves what the cranes do;
 // from the host come the state, the height of the water, the gate and what is left of the defences
 import * as THREE from 'three';
-import { setDock, setLevel } from '../../view/docked.js';
+import { setDock, setLevel, setYards } from '../../view/docked.js';
 import { bake, lendLight } from '../../view/shiplight.js';
 import { createLamps } from '../../view/lamps.js';
 import { P } from './numbers.js';
-import { onSite, siteOf } from './site.js';
+import { nearest, onSite, sitesOf } from './site.js';
 import { buildGate, buildPort, HEAD, O, YARD } from './build.js';
 import { buildRoof } from './roof.js';
 import { buildTown } from './town.js';
@@ -28,7 +28,11 @@ function roofOf(kind) { const K = shapes(); if (!K.roofs[kind]) { const k = buil
 export function createPortView(stage) {
   let warming = false, group = null, gate = null, water = null, at = null, level = 0, shut = 0, arms = null, yard = null, cranes = [], near = [], close = [], roof = null; const room = new THREE.Object3D(), zones = new THREE.Vector4(1, 1, 1, 1), eye = new THREE.Vector3();
   const clear = () => { if (group) { stage.scene.remove(group); yard?.dispose(); } group = gate = water = at = arms = roof = yard = null; cranes = []; near = []; close = []; };
-  onSite((q) => setDock(q && { x: q.x, z: q.z, fx: q.fx, fz: q.fz, half: D.half, wide: D.wide, calm: [-P.ground.back, P.ground.out, P.ground.wide] }));
+  const cut = (q) => setDock(q && { x: q.x, z: q.z, fx: q.fx, fz: q.fz, half: D.half, wide: D.wide, calm: [-P.ground.back, P.ground.out, P.ground.wide] }); let others = [], stood = null;
+  const leave = () => { for (const o of others) stage.scene.remove(o.group); others = []; stood = null; };
+  onSite((list) => { cut(list[0] ?? null); setYards(list.map((q) => ({ ...q, yard: [-YARD.back, D.half + 8, YARD.wide + 4] }))); });
+  // The ports further away: only what stands still and is large, out of the same shapes, and their lamps. The nearest one is whole
+  function stand(list) { leave(); stood = list; const K = shapes(); others = list.map((q) => { const o = new THREE.Group(), r = roofOf(q.kind); o.position.set(q.x, 0, q.z); o.rotation.y = -q.hdg; for (const [geo, mat] of [[K.stone, stoneMat], [K.main, steelMat], [K.town[0], stoneMat], [K.town[1], steelMat], ...(r.parts ? [[r.parts[0], stoneMat], [r.parts[1], steelMat]] : [])]) put(geo, mat(), o, false); const g = new THREE.Mesh(K.gate, steelMat()); g.scale.setScalar(K.gate.userData.size ?? 1); o.add(g, createLamps(r.lamps)); stage.scene.add(o); return { q, group: o, gate: g }; }); }
   const put = (geo, mat, to, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(geo.userData.size ?? 1); m.castShadow = m.receiveShadow = shadow; to.add(m); return m; };
   const puff = (p) => { const fx = stage.effects, r = (k) => (Math.random() - 0.5) * k; fx.flash(p.x, p.y + 1, p.z, 9000, 0.4, 0xffd0a0); for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, v = 3 + Math.random() * 11; fx.emit('mist', p.x + r(1.5), p.y + Math.random() * 1.5, p.z + r(1.5), Math.cos(a) * v, Math.random() * 3, Math.sin(a) * v, 1 + Math.random() * 1.6, 2 + Math.random() * 3, 2.2, 0.4); } }; // what the motor of a missile blows out behind it
   function build(q) {
@@ -38,10 +42,12 @@ export function createPortView(stage) {
     water = stage.ocean.userData.dock(2 * D.half, 2 * D.wide); group.add(water, room); room.position.y = -LOW; stage.scene.add(group); coat.uWet.value = 0;
   }
   return {
-    clear, get group() { return group; }, get at() { return at; }, get cranes() { return cranes; }, get arms() { return arms; }, get yard() { return yard; },
-    /** po: { s: state, l: level, g: how far the gate is shut, a: what is left of the defences } of the newest picture of the match */
-    update(dt, po, pd = null) {
-      const q = po ? siteOf(stage.terrain) : null; if (!q) { if (group && !warming) clear(); return; } if (q !== at) { build(q); level = po.l; shut = po.g; }
+    clear() { clear(); leave(); }, get group() { return group; }, get at() { return at; }, get cranes() { return cranes; }, get arms() { return arms; }, get yard() { return yard; },
+    /** pos: for each port { s: state, l: level, g: how far the gate is shut, a: what is left of the defences } of the newest picture of the match; mine: what is being done to the boat of this player, in port i */
+    update(dt, pos, mine = null) {
+      const list = pos?.length ? sitesOf(stage.terrain) : null, c = stage.camera.position; if (!list?.length) { if (!warming) { if (group) clear(); if (others.length) leave(); } return; } if (list !== stood) stand(list);
+      let q = nearest(stage.terrain, c.x, c.z); if (at && q !== at && list.includes(at) && Math.hypot(at.x - c.x, at.z - c.z) < Math.hypot(q.x - c.x, q.z - c.z) + 150) q = at; const po = pos[q.i]; if (!po) return; if (q !== at) { build(q); cut(q); level = po.l; shut = po.g; } const pd = mine?.i === q.i ? mine : null;
+      for (const o of others) { o.group.visible = o.q !== q; o.gate.position.x = (1 - clamp(pos[o.q.i]?.g ?? 0, 0, 1)) * (2 * W - 0.15); }
       const k = Math.min(1, dt * 6); level += (po.l - level) * k; shut += (po.g - shut) * k; if (Math.abs(po.l - level) < 0.003) level = po.l; setLevel(level, level < D.floor + 0.05); water.visible = level > D.floor + 0.04; gate.position.x = (1 - clamp(shut, 0, 1)) * (2 * W - 0.15); coat.uLevel.value = level; coat.uWet.value = Math.max(level, coat.uWet.value - dt * 0.05);
       const far = group.worldToLocal(eye.copy(stage.camera.position)).set(Math.max(0, Math.abs(eye.x) - (eye.z > YARD.front ? YARD.wide : O)), Math.max(0, eye.y - 20), Math.max(0, -eye.z - HEAD, eye.z - YARD.back)).length(), [a, b] = SEEN[stage.quality] ?? SEEN.high; for (const o of near) o.visible = far < a; for (const o of close) o.visible = far < b; for (const c of cranes) { c.step(dt); c.detail(far < a, far < b); }
       arms.update(stage, dt, po.a, far); yard.update(dt, po, pd, level, far); lendLight(room, roof.light, zones, far);
@@ -49,6 +55,6 @@ export function createPortView(stage) {
     /** Under the loading screen: works out its shapes and its light, and has the graphics card build the programs, so that a round with a port begins without a stop */
     async warm() { if (group) return; warming = true; for (const k of [1, 2]) roofOf(k); build({ x: 0, z: 0, hdg: 0, fx: 0, fz: -1 }); const g = group; try { await stage.renderer.compileAsync(g, stage.camera, stage.scene); } finally { warming = false; if (group === g) clear(); } },
     /** What the host tells of its defences */
-    heard(e) { const s = arms && e.e === 'portShot' ? arms.shot(e) : null; if (s && s.k !== 'ciws') puff(s.from); return s; },
+    heard(e) { const s = arms && at && e.e === 'portShot' && e.p === at.i ? arms.shot(e) : null; if (s && s.k !== 'ciws') puff(s.from); return s; },
   };
 }

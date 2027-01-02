@@ -13,8 +13,11 @@ export function calmAt(x, z) {
   return STILL + (1 - STILL) * t * t * (3 - 2 * t);
 }
 export function inDock(x, z) { if (!dock.on) return false; const a = x - dock.at[0], b = z - dock.at[1]; return Math.abs(a * dock.at[2] + b * dock.at[3]) < dock.size[0] && Math.abs(b * dock.at[2] - a * dock.at[3]) < dock.size[1]; }
-/** Does the port stand on this spot of the sea floor? No stone lies there and no tree grows */
-export const built = (x, z) => { if (!dock.on) return false; const a = x - dock.at[0], b = z - dock.at[1]; return Math.abs(a * dock.at[2] + b * dock.at[3]) < dock.size[0] + 34 && Math.abs(b * dock.at[2] - a * dock.at[3]) < dock.size[1] + 34; };
+let yards = [];
+/** Every port of this ground, with the yard around its dock: [{ x, z, fx, fz, yard: [back, front, half the width] }] */
+export const setYards = (list) => { yards = list; };
+/** Does a port stand on this spot? No stone lies there and no tree grows */
+export const built = (x, z) => yards.some((q) => { const a = x - q.x, b = z - q.z, u = a * q.fx + b * q.fz; return u > q.yard[0] && u < q.yard[1] && Math.abs(b * q.fx - a * q.fz) < q.yard[2]; });
 export const DOCK_GLSL = !DOCKS ? '' : /* glsl */ `
   #ifndef DOCK_PARTS
   #define DOCK_PARTS

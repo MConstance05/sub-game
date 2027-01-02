@@ -9,10 +9,10 @@ import { P } from './numbers.js';
 
 const G = P.arms, r0 = Math.round, gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 /** Everything that stands there, whole and loaded: k what it is, hp 100 to 0, n missiles ready */
-export const arm = (at) => G.stand.map(([k, u, v], i) => ({ i, k, ...toWorld(at, u, v), y: P.dock.top + G.high[k], hp: 100, n: G[k].n ?? 0, wait: 0, back: 0 }));
+export const arm = (at) => G.stand.map(([k, u, v], i) => ({ i, p: at.i, k, ...toWorld(at, u, v), y: P.dock.top + G.high[k], hp: 100, n: G[k].n ?? 0, wait: 0, back: 0 }));
 const works = (w) => w.hp > 0, fit = (w) => 0.5 + w.hp / 200;
 const ready = (p, k, o) => p.arms.filter((w) => w.k === k && works(w) && w.wait <= 0 && (k === 'ciws' || w.n > 0)).sort((a, b) => gap(a, o) - gap(b, o))[0];
-const fired = (g, w, more) => g.emit({ e: 'portShot', w: w.i, ...more }), stopped = (g, m) => { m.dead = true; m.ot = g.time; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg ?? 0, ...(m.hyper && { hy: 1 }) }); g.emit({ e: 'guarded', k: 'missile', port: 1 }, [m.owner]); };
+const fired = (g, w, more) => g.emit({ e: 'portShot', p: w.p, w: w.i, ...more }), stopped = (g, m) => { m.dead = true; m.ot = g.time; g.emit({ e: 'boom', k: 'intercept', x: r0(m.x), y: r0(m.y), z: r0(m.z), h: m.hdg ?? 0, ...(m.hyper && { hy: 1 }) }); g.emit({ e: 'guarded', k: 'missile', port: 1 }, [m.owner]); };
 
 /** Weapons in the air that will come down on the port, without those from far above */
 export function inbound(g, p) {
@@ -76,7 +76,7 @@ export function fly(g, o, dt) {
 export function felt(g, p, ev) {
   const H = G.harm[ev.k]; if (!H) return; for (const w of p.arms) {
     if (!works(w)) continue; const d = Math.hypot(w.x - ev.x, w.z - ev.z, (w.y - ev.y) * 0.5); if (d > H[0]) continue;
-    w.hp = Math.max(0, w.hp - H[1] * (1 - 0.6 * (d / H[0]) ** 2)); if (w.hp > 0) continue; w.n = 0; g.emit({ e: 'portLost', w: w.i, x: r0(w.x), y: r0(w.y), z: r0(w.z) });
+    w.hp = Math.max(0, w.hp - H[1] * (1 - 0.6 * (d / H[0]) ** 2)); if (w.hp > 0) continue; w.n = 0; g.emit({ e: 'portLost', p: w.p, w: w.i, x: r0(w.x), y: r0(w.y), z: r0(w.z) });
   }
 }
 export const armsSeen = (p) => p.arms.map((w) => r0(w.hp));
