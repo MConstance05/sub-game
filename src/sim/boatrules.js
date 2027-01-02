@@ -7,3 +7,9 @@ export const begin = (g, s) => { rules?.begin(g, s); return s; };
 export const adrift = (g, dt) => { if (g.hulks?.length) rules.adrift(g, dt); };
 export const wrecksSeen = (g, near) => (g.hulks?.length ? { hk: rules.wrecks(g, near) } : null);
 export const harmOf = (s) => (s.dmg ? rules : null);
+
+// The naval port (src/dev/port/rules.js), in the same way: without rules of it there is none, `g.port` stays empty and nothing below does anything
+let port = null;
+export const setPort = (r) => { port = r; };
+export const foundPort = (g) => { port?.found(g); };
+export const portOf = (g) => (g.port ? port : null);

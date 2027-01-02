@@ -1,0 +1,57 @@
+// The naval port of the next submarine (src/dev/port), played in the real match rules
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../src/dev/aboard/sailnext.js'; // first: everything else works out its sizes from the boat
+import { P, STATE } from '../src/dev/port/numbers.js';
+import { wall } from '../src/dev/port/rules.js';
+import { siteOf, toPort, toWorld } from '../src/dev/port/site.js';
+import { yardWork } from '../src/dev/port/work.js';
+import { Game } from '../src/sim/game.js';
+import { LAYOUTS } from '../src/sim/layouts.js';
+import { buildTerrain } from '../src/sim/terrain.js';
+import { lose } from '../src/sim/losses.js';
+import { run, seeded } from './helpers.js';
+
+const terrain = buildTerrain('large');
+const loadout = { icbm: 3, deep: 2, missile: 8, hyper: 4, anti: 8, sam: 12, mine: 4, decoy: 6, rockets: 2, torpedo: 12, tomahawk: 4, needle: 2, nuketorp: 0 };
+const start = (more = {}) => { terrain.use('large', 'classic'); const g = new Game({ players: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], terrain, random: seeded(3), ffa: true, loadout, ...more }); g.time = 1; const a = g.subs.get('a'), b = g.subs.get('b'); return { g, a, b }; };
+const before = (g, s, off = 60) => { const w = toWorld(g.port.at, P.wait + off, 30); Object.assign(s, { x: w.x, z: w.z, y: -6, orderY: -5, v: 3, thr: 2, hdg: 1 }); };
+const until = (g, st, most = 300) => { for (let t = 0; t < most; t++) { if (g.port.st === st) return t; run(g, 1); } assert.fail(`never ${st}, still ${g.port.st}`); };
+const hit = (g, s, z, angle) => { const c = Math.cos(s.hdg), n = Math.sin(s.hdg), x = Math.sin(angle) * 6.4; g.strike(s, 20, 'b', 'torpedo', 1, { x: s.x + x * c - z * n, y: s.y + Math.cos(angle) * 6.4, z: s.z + x * n + z * c }); };
+
+test('every 8 km map has a place for the port, level under the dock and deep enough in front, the same each time; smaller maps have none', () => {
+  for (const kind of Object.keys(LAYOUTS)) {
+    terrain.use('large', kind); const q = siteOf(terrain); assert.ok(q, kind); assert.ok(Math.hypot(q.x, q.z) < 2600 && q.moved < 25, `${kind} ${q.moved}`); const H = (u, v) => { const p = toWorld(q, u, v); return terrain.heightAt(p.x, p.z); };
+    for (let u = -100; u <= 100; u += 20) for (const v of [-20, 0, 20]) assert.ok(H(u, v) < P.dock.floor && H(u, v) > -25, `${kind} ${u} ${v} ${H(u, v)}`); for (let u = 140; u <= 320; u += 20) for (const v of [-90, 0, 90]) assert.ok(H(u, v) < -17, `${kind} basin ${u} ${v} ${H(u, v)}`); assert.ok(H(600, 0) < -50, kind);
+    const again = buildTerrain('small'); again.use('large', kind); assert.deepEqual(siteOf(again), q); const [u, v] = toPort(q, ...Object.values(toWorld(q, 31, -7))); assert.ok(Math.abs(u - 31) < 1e-6 && Math.abs(v + 7) < 1e-6);
+  }
+  terrain.use('small'); assert.equal(siteOf(terrain), null);
+});
+test('who may have the dock: near, shallow, slow, and one at a time', () => {
+  const { g, a, b } = start(), ask = (s, m = {}) => { const was = g.port.who; g.events.length = 0; g.action(s.id, { a: 'port', do: 'ask', ...m }); return g.port.who !== was && g.port.who === s.id; };
+  assert.equal(ask(a), false); before(g, a); a.y = -60; assert.equal(ask(a), false); before(g, a); a.v = 12; assert.equal(ask(a), false); before(g, a); assert.equal(ask(a), true); before(g, b, 150); assert.equal(ask(b), false); assert.equal(g.port.next, 'b');
+  g.action('a', { a: 'port', do: 'leave' }); assert.equal(g.port.st, 'open'); assert.equal(a.berth, false); b.x += 9000; assert.equal(ask(a), false, 'the one who waited comes first'); run(g, P.first + 1); before(g, a); assert.equal(ask(a), true); g.action('b', { a: 'port', do: 'leave' }); assert.equal(g.port.st, 'lining');
+});
+test('afloat: it is filled up piece by piece, never above what it can carry, and a destroyed place stays empty', () => {
+  const { g, a } = start(); a.missiles -= 5; a.hatches.filter((q) => q.k === 'm').slice(0, 5).forEach((q) => { q.full = false; }); a.icbms -= 2; let n = 2; a.silos.forEach((q) => { if (q.k === 'n' && n-- > 0) q.full = false; }); a.decoys = 0; a.racks[0] = 1; lose(g, a, ['c0', 'n0']); const kind = a.hatches[0].k, most = { ...loadout };
+  before(g, a); g.action('a', { a: 'port', do: 'ask' }); const t = until(g, 'afloat'); assert.ok(t > 20 && t < 130, `${t} s to the quay`); assert.ok(Math.hypot(a.x - g.port.at.x, a.z - g.port.at.z) < 1); g.action('a', { a: 'rockets' }); assert.ok(!a.pod);
+  const first = a.missiles; run(g, 12); assert.ok(a.missiles > first || a.icbms > 0); until(g, 'leaving', 400); assert.equal(a.decoys, 6); assert.equal(a.racks[0], 12); assert.equal(a.hatches[0].full, false); assert.equal(a.missiles, most.missile - (kind === 'm')); assert.equal(a.icbms, 2); assert.equal(a.silos[0].full, false); assert.ok(a.razed.has('c0') && a.razed.has('n0'));
+  until(g, 'open'); assert.equal(a.berth, false); run(g, 5); assert.ok(a.alive && a.hull === 100, 'it gets away without touching anything');
+});
+test('the drained dock: water out, hull whole again step by step, destroyed things stay destroyed, water in, free', () => {
+  const { g, a } = start(); before(g, a); hit(g, a, -31, 1.2); hit(g, a, 20, -1.1); run(g, 1); lose(g, a, ['s1']); for (const h of a.dmg.holes) Object.assign(h, { area: 0.3, left: 0 }); a.dmg.health.set('pumps', 0).set('helm', 40); a.dmg.water.cruise = 150; a.dmg.touched = true; const hurt = a.hull, places = yardWork(a).length; assert.ok(hurt < 70 && places >= 2);
+  before(g, a); g.action('a', { a: 'port', do: 'ask', repair: true }); until(g, 'draining'); const y = a.y; until(g, 'inspect'); assert.equal(g.port.level, P.dock.floor); assert.ok(a.y < y - 0.8 && a.y > P.dock.floor + 6, `on the blocks at ${a.y}`); assert.ok(Math.abs(a.pitch) < 0.01 && Math.abs(a.roll) < 0.01); assert.ok(a.dmg.water.cruise < 1);
+  until(g, 'repair'); let was = a.hull; const seen = []; for (let t = 0; g.port.st === 'repair' && t < 200; t++) { run(g, 1); assert.ok(a.hull >= was - 1e-9); was = a.hull; seen.push(a.scars.length); } assert.ok(seen.length >= 30 && seen.length <= 121, `${seen.length}`); assert.ok(new Set(seen).size >= 2, 'the places go one after the other');
+  assert.equal(a.hull, 100); assert.deepEqual([a.scars, a.dents, a.dmg.holes], [[], [], []]); assert.ok(a.razed.has('s1')); assert.equal(a.dmg.health.get('pumps'), 0); assert.ok(!a.dmg.health.has('helm')); assert.ok(a.limit > 300, `${a.limit}`); until(g, 'open', 200); assert.equal(a.sea, 0); run(g, 5); assert.ok(a.alive && a.hull === 100);
+});
+test('leaving in a hurry from the drained dock: about half a minute, with what is done so far', () => {
+  const { g, a } = start(); before(g, a); hit(g, a, -31, 1.2); a.dmg.holes.forEach((h) => { h.left = 0; h.area = 0.3; }); g.action('a', { a: 'port', do: 'ask', repair: true }); until(g, 'repair'); run(g, 15); const half = a.hull; assert.ok(half > 80 && half < 100); g.action('a', { a: 'port', do: 'leave' }); const t = until(g, 'leaving'); assert.ok(t >= 27 && t <= 31, `${t}`); assert.equal(a.hull, half);
+});
+test('a boat lost in the dock gives it free after a while, and walls and gate stop whatever runs into them', () => {
+  const { g, a } = start(); before(g, a); g.action('a', { a: 'port', do: 'ask', repair: true }); hit(g, a, -31, 1.2); until(g, 'inspect');
+  const inWall = (u, v, y = -5) => { const p = toWorld(g.port.at, u, v); return wall(g, p.x, y, p.z); }; assert.ok(inWall(102, 0) && inWall(0, 20) && inWall(-105, 0), 'shut and walled in'); assert.ok(!inWall(0, 0) && !inWall(0, 40) && !inWall(0, 20, 6) && !inWall(200, 0));
+  g.hurt(a, 500, null, 'icbm'); assert.ok(!a.alive); run(g, 1); assert.equal(g.port.st, 'clear'); assert.ok(g.port.level < -10); until(g, 'open', 90); assert.equal(g.port.level, 0); assert.ok(!inWall(102, 0), 'the gate is open again');
+});
+test('what is told of it is small, whole numbers and plain lists', () => {
+  const { g, a, b } = start(); before(g, a); hit(g, a, -31, 1.2); g.action('a', { a: 'port', do: 'ask', repair: true }); until(g, 'repair'); run(g, 5); const own = g.snapshotFor('a'), other = g.snapshotFor('b'); assert.equal(STATE[own.po[0]], 'repair'); assert.ok(own.pd.p > 0 && own.pd.y.length); assert.equal(other.pd, undefined); assert.deepEqual(other.po, own.po); assert.ok(JSON.stringify(own.pd).length < 300); assert.deepEqual(JSON.parse(JSON.stringify(own.pd)), own.pd); void b;
+});
