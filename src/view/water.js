@@ -450,6 +450,7 @@ export function createOcean() {
           float fogK = 1.0 - exp(-pow(dist * uFogDensity * 0.85, 2.0));
           float up = smoothstep(0.0, 1.0, look.y);
           vec3 seen = murk(mix(col, mix(uFog, uUp, up * up), fogK), vW, uFog);
+          seen = mix(seen, murk(uFog, cameraPosition + look * 1500.0, uFog), exp(-max(look.y, 0.0) * 13.0) * smoothstep(15.0, 90.0, dist)); // at a flat angle it mirrors the water beside it, so it melts into that and has no edge at the horizon
           churn = texture2D(uNoise, p / 210.0 + uTime * 0.004).r * 0.45 + texture2D(uNoise, p.yx / 83.0 - uTime * 0.006).g * 0.33 + texture2D(uNoise, p / 29.0).b * 0.22;
           seen = mix(seen, vec3(0.20, 0.47, 0.54) * (0.45 + 1.1 * smoothstep(0.30, 0.70, churn)), min(1.0, uWhite * 1.3) * smoothstep(0.0, 0.30, churn + 0.12 - away * 0.62) * exp(-pow(dist / 950.0, 2.0))); // foam spreading over a deep blast, from below
           if (BLAST(uDeeps > 0)) { // the plume strikes from below: white froth bursts out along the underside, thickest at its running edge
