@@ -85,24 +85,25 @@ function cast(renderer, k, x, z, depths, slow = false, only = null) { // only: f
 }
 
 // For the screens of the outside cameras (aboard/cameras.js). Several take turns, and all cameras hang on one boat: so they share one light round the boat (at: its middle), made anew at most
-// sixteen times a second, half of the wide ones in turn. Made for the place of each camera, all ten had to be drawn for each of their pictures, five million triangles. Fewer rays don't do: the net on the hull is gone then
-function castFor(renderer, at, under, floor) {
+// sixteen times a second, half of the wide ones in turn. Made for the place of each camera, all ten had to be drawn for each of their pictures, five million triangles. Fewer rays don't do: the net on the hull is gone then.
+// slow: where pictures come slowly, the light round the boat and the wide one take turns here too, so that no single picture has to carry both
+function castFor(renderer, at, under, floor, slow) {
   const now = shared.uTime.value, far = shared.uWideAt.value, d = Math.max(-at.y, 0), sharp = d < (under ? 130 : 30), fresh = Math.abs(now - fed.at) > 1 || fed.under !== under || fed.level !== level; drew.at = -9; // the game's own picture begins anew after it
-  if (fresh || now - fed.at > 0.06) { fed.turn++;
-    cast(renderer, 'wide', at.x, at.z, under ? WIDE : WIDE.slice(0, 3), false, (i, x, z) => fresh || (i + fed.turn) % 2 === 0 || Math.hypot(far[i].x - x, far[i].y - z) > 40 || Math.abs(now - far[i].at) > 1);
-    if (sharp) { const fine = depthsAt(d, floor); cast(renderer, 'fine', at.x + (sunIn.x / sunIn.y) * d, at.z + (sunIn.z / sunIn.y) * d, fine, false, () => true); shared.uFineDeep.value.fromArray(fine); } Object.assign(fed, { at: now, under, level }); }
+  if (fresh || now - fed.at > 0.06) { const turns = slow && sharp && !fresh && fed.fine, both = !turns; fed.part = turns ? 1 - (fed.part ?? 0) : 0; if (both || fed.part) fed.turn++;
+    if (both || fed.part) cast(renderer, 'wide', at.x, at.z, under ? WIDE : WIDE.slice(0, 3), false, (i, x, z) => fresh || (i + fed.turn) % 2 === 0 || Math.hypot(far[i].x - x, far[i].y - z) > 40 || Math.abs(now - far[i].at) > 1);
+    if (sharp && (both || !fed.part)) { const fine = depthsAt(d, floor); cast(renderer, 'fine', at.x + (sunIn.x / sunIn.y) * d, at.z + (sunIn.z / sunIn.y) * d, fine, false, () => true); shared.uFineDeep.value.fromArray(fine); } Object.assign(fed, { at: now, under, level, fine: sharp }); }
   shared.uFineAt.value.w = sharp ? 1 : 0;
 }
 const depthsAt = (d, floor) => { const first = Math.max(0.8, d - 14), last = Math.max(d + 1, first + 7); return [first, (first + last) / 2, last, clamp(-floor, last + 5, last + 42)]; }; // the last of them on the sea floor, when that is near
 
 // Before each picture. screen: the middle of the boat, for the picture of one of its cameras. clear: 1 for an open sky, 0 when it is overcast; sun: how strong the direct light is, against the sun high in the sky
-export function drawSeaLight(renderer, camera, quality, { clear = 1, sun = 1, under = true, hue = null, floor = -400, screen = null } = {}) {
+export function drawSeaLight(renderer, camera, quality, { clear = 1, sun = 1, under = true, hue = null, floor = -400, screen = null, spread = false } = {}) {
   const e = shared.uEye.value, c = camera.position, near = under || c.y < 160, day = clear * sun; shared.uNet.value = shared.uFineAt.value.w = 0; shared.uShaftHue.value.setScalar(0);
   if (day <= 0.01 || !near || (under && e.y < -235)) return; const L = fit(quality), to = renderer.getRenderTarget(), auto = renderer.autoClear, alpha = renderer.getClearAlpha(); renderer.getClearColor(was); renderer.setClearColor(black, 0); renderer.autoClear = true;
   const d = Math.max(-e.y, 0), fine = depthsAt(d, floor);
   // From above only a little of it shows through the surface, and at a high frame rate it hardly changes from one picture to the next: then the last one is used again
   const now = shared.uTime.value, slow = !screen && slowly(now), still = drew.level === L && drew.under === under && Math.abs(now - drew.at) < (under ? 0.012 : 0.03) && Math.hypot(c.x - drew.x, c.z - drew.z) < 3 && Math.abs(d - drew.d) < 0.3;
-  if (screen) castFor(renderer, screen, under, floor); else if (still) shared.uFineAt.value.w = drew.fine; else {
+  if (screen) castFor(renderer, screen, under, floor, spread); else if (still) shared.uFineAt.value.w = drew.fine; else {
     const close = d < (under ? 130 : 30), again = slow && close && drew.fine && drew.at !== -9 /* a camera screen came between */ && drew.level === L && drew.under === under && Math.hypot(c.x - drew.x, c.z - drew.z) < 12 && Math.abs(d - drew.d) < 3, mine = again ? (pace.turn = 1 - pace.turn) : -1; // 0: only the wide one this time, 1: only the one round the boat
     if (mine !== 1) cast(renderer, 'wide', c.x * 0.6 + e.x * 0.4, c.z * 0.6 + e.z * 0.4, under ? WIDE : WIDE.slice(0, 3), slow); /* from above the water hides whatever lies deeper than this */ if (mine === 0) shared.uFineAt.value.w = drew.fine; else if (close) { const lean = Math.min(0.4, 26 / Math.max(1, Math.hypot(c.x - e.x, c.z - e.z))); /* a little towards the camera, for the sea floor in front of it */ cast(renderer, 'fine', e.x + (c.x - e.x) * lean + (sunIn.x / sunIn.y) * d, e.z + (c.z - e.z) * lean + (sunIn.z / sunIn.y) * d, fine); shared.uFineDeep.value.fromArray(fine); }
     Object.assign(drew, { level: L, under, at: now, fine: shared.uFineAt.value.w }, mine !== 0 && { x: c.x, z: c.z, d });
