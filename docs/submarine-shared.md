@@ -60,7 +60,7 @@ The rules keep `s.dmg` (form in the design, section 14.3). In the snapshot all o
 | --- | --- |
 | `w: { command: 0.18 }` | Share of each compartment under water, 0 to 1, only those that are wet. `levelOf(room, share)` gives the height |
 | `f: { command: 120 }` | Water coming in now, litres a second, before the pumps |
-| `h: [[n, room, z, a, area, left, kind, wall]]` | Breaches: number, compartment, distance along the hull, angle as in `sc`, square metres, share still open, `s` seep, `l` leak, `b` breach, and the bulkhead where it is one |
+| `h: [[n, room, z, a, area, left, kind, wall, by]]` | Breaches: number, compartment, distance along the hull, angle as in `sc`, square metres, share still open, `s` seep, `l` leak, `b` breach, the bulkhead where it is one (else 0), and what tore it (`WAYS` in `damage/tear.js`: `h` heavy, `n` needle, `m` mine, `s` small warhead, `c` collision or ground, `f` far blast). `n` is counted for the whole boat and never used twice. Closing one takes 12 s and 34 s more for each square metre |
 | `p: { 'pumps': 2 }` | Parts that aren't whole: 1 damaged, 2 disabled, 3 destroyed, 4 being mended and not working meanwhile, 5 being mended and still working |
 | `r: { 'motor': 1 }` | Reserves: 1 starting, 2 running, 3 used up |
 | `d: { 'door.…': 2 }` | Openings that aren't as usual. **Shut: 0, open: 1, jammed open: 2, jammed shut: 3, torn: 4, opening: 5, shutting: 6.** Usual for doors: shut. Hatches: shut |
@@ -196,7 +196,9 @@ What is asked: [submarine-requirements.md](submarine-requirements.md), section 9
 
 Everybody who draws something of it takes it from there and adds no edge, soot or hole of their own: the skin outside (`skin.py`/`coat.js`), the plate's thickness and torn metal (`wound.js`), the room (`soaked.js`), the machines (`ruin.js`), the water (`flood.js`), the patch. **What the rooms lose is cut by the same outline, and nothing black, floating or outlined stands for damage that isn't modelled.** A hole that an older version of the record describes still works.
 
-The example is the forward missile compartment. Until the owner has seen it, other rooms keep what they have.
+All compartments have it since 2 January 2027, after the owner approved the missile room and the mess. The wall of the room, the plate behind it and the patch follow the hull where it narrows (`slopeAt`).
+
+A boat that breaks: `damage/stump.js` makes each torn end from the place of the break alone, strips of both hulls, ribs, decks, pipes and cables; `outer.js` adds it when a boat is sliced, and the hull's material stops in a straight line where the strips begin (`uStump`). The rooms behind it are drawn by `damage/broken.js`.
 
 ### Loose things
 
