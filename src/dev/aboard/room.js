@@ -2,7 +2,7 @@
 // signal lamps. The light was worked out beforehand and lies in the points, four numbers for four groups of lamps (white, displays, red, battery lanterns): `light` mixes them, so
 // lamps can dim, flicker and fail for nothing. What shines back comes from a picture of the room taken in the room itself whenever the light changes.
 import * as THREE from 'three';
-import { takeOut } from './crew/chairs.js'; import { MOST_BITS } from '../damage/rend.js'; import { BENT, HURT, NOISE, RENT, SCORCH, SOAK, TEAR, soakUniforms } from '../damage/soaked.js'; // holes and water
+import { takeOut } from './crew/chairs.js';  import { MOST_BITS } from '../damage/rend.js'; import { BENT, HURT, NOISE, RENT, SCORCH, SOAK, TEAR, soakUniforms } from '../damage/soaked.js'; // holes and water
 
 const EMPTY = new Uint8Array(0);
 export const SURFACES = ['paint', 'steel', 'plastic', 'vinyl', 'floor', 'lagging', 'rubber', 'gloss', 'grille', 'cloth', 'wood', 'tread', 'polished', 'sheet', 'epoxy', 'grit', 'studs', 'quarry', 'plate'];
@@ -41,6 +41,7 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   const points = [at('position', 'position'), at('normal', 'normal', true), at('uv', 'uv'), at('color', 'aColor', false), at('light', 'aLight', true)], index = new THREE.BufferAttribute(data.a.index.array, 1), share = () => { const q = new THREE.BufferGeometry(); for (const [n, a] of points) q.setAttribute(n, a); q.setIndex(index); q.boundingSphere = ball; return q; }, ball = new THREE.Sphere(low.clone().add(high).multiplyScalar(0.5), low.distanceTo(high) / 2);
   if (!keep) for (const a of [...points.map((q) => q[1]), index]) a.onUpload(function () { this.array = EMPTY; }); // ten megabytes a room that only the graphics card needs from then on. If it loses them, the rooms are fetched again (rooms.js)
   const loose = (data.loose ?? []).map((c) => ({ c, list: takeOut(c, data.a.position.array, data.a.color.array, data.a.index.array) })); // chairs somebody pushes back
+  const things = data.adrift ?? []; // loose.js has taken them out already
   const solidShader = {
     vertexShader: `attribute vec4 aColor, aLight; varying vec3 vP, vN, vC; varying vec2 vU; varying vec4 vL; flat varying int vS; uniform float uPer[${SURFACES.length}]; ${NOISE} ${HURT} ${BENT}
     #ifdef TORN_OPEN
@@ -102,8 +103,11 @@ export function createRoom(data, surfaces, words, { screens = null, keep = true 
   const rents = new Map(), rent = (d, n) => { const q = new THREE.BufferGeometry(), put_ = (k, name, each, norm) => q.setAttribute(name, new THREE.BufferAttribute(d[k], each, norm)); put_('position', 'position', 3); put_('move', 'aMove', 3); put_('normal', 'normal', 4, true); put_('uv', 'uv', 2); put_('color', 'aColor', 4, false); put_('light', 'aLight', 4, true); put_('wear', 'aWear', 4, true); put_('bit', 'aBit', 1, false); q.setIndex(new THREE.BufferAttribute(d.index, 1)); q.boundingSphere = ball; for (const a of [...Object.values(q.attributes), q.index]) a.onUpload(function () { this.array = new this.array.constructor(0); });
     const m = new THREE.Mesh(q, new THREE.ShaderMaterial({ ...solidShader, defines: { TORN_OPEN: 1 }, side: THREE.DoubleSide, uniforms: { ...u, uFlat: { value: 0 }, uBits: { value: Array.from({ length: MOST_BITS * 2 }, (_, i) => new THREE.Vector4(0, i & 1 ? 0 : -99, 0, i & 1)) } } })); m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); rents.set(n, { m, bits: d.bits ?? [], pieces: d.pieces ?? [], uniforms: m.material.uniforms }); return rents.get(n); };
   if (keep) { const z = (T, k) => new T(3 * k); rent({ position: z(Float32Array, 3), move: z(Float32Array, 3), normal: z(Int8Array, 4), uv: z(Float32Array, 2), color: z(Uint8Array, 4), light: z(Uint8Array, 4), wear: z(Uint8Array, 4), bit: z(Uint8Array, 1), index: new Uint32Array([0, 1, 2]) }, 'warm'); } // its program is there before anybody is hit
+  // What can come loose: one list while all of it stands where it belongs, a mesh for each from then on
+  const calm = things.length ? share() : null, calmM = calm && new THREE.Mesh(calm, solid.material); if (calm) { const all = new Uint32Array(things.reduce((n, o) => n + o.list.length, 0)); let n = 0; for (const o of things) { all.set(o.list, n); n += o.list.length; } calm.setIndex(new THREE.BufferAttribute(all, 1)); calmM.frustumCulled = false; calmM.matrixAutoUpdate = false; g.add(calmM); }
+  const adrift = { things: things.map((o) => ({ ...o, list: undefined, held: true })), own: null, one: new THREE.Vector3(1, 1, 1), at: new THREE.Vector3(), place(list) { if (!calm) return; calmM.visible = !list; if (list && !this.own) this.own = things.map((o) => { const q = share(); q.setIndex(new THREE.BufferAttribute(o.list, 1)); const m = new THREE.Mesh(q, solid.material); m.frustumCulled = false; m.matrixAutoUpdate = false; g.add(m); return m; }); this.own?.forEach((m, i) => { m.visible = !!list; if (!list) return; m.matrix.compose(this.at.fromArray(list[i].p), list[i].q, this.one).multiply(back.makeTranslation(...things[i].mid.map((v) => -v))); m.matrixWorldNeedsUpdate = true; }); } };
   const handed = []; // shapes that only carried one list of numbers to the card
-  const me = { group: g, solid, rents,
+  const me = { group: g, solid, rents, adrift,
     // hole: from tear.js, d: what rend.js made of this room there. null takes it away
     tear(hole, d, i) { if (!d) { for (const k of [hole.n, `${hole.n} patch`]) { const q = rents.get(k); if (q) { g.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); rents.delete(k); } } u.uRent.value[i].set(0, 0, 0, 0); return null; } u.uRent.value[i].set(hole.z, hole.a, hole.reach, hole.far); u.uRound.value[i] = hole.R; this.stale = true; if (d.patch) rent(d.patch, `${hole.n} patch`).m.visible = false; return rent(d, hole.n); },
     // A loose chair, pushed back from its table by so many metres
