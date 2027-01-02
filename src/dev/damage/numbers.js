@@ -15,7 +15,7 @@ export const D = {
   doorKept: 16, // seconds a door stays open behind a repair team while it is dry there: its people come one after the other, and some seconds after the team of the rules
   doors: 2, held: 0.6, doorJam: 0.25, doorNear: 5, // seconds until doors shut after a breach; metres of water on one side that hold a door; chance and distance for one to jam
   dry: 10, // seconds after the water is gone until wet equipment runs again
-  plug: 60, twice: 1.8, pause: 5, patch: 6, // seconds for a square metre, one team; two teams at one job; after a hit beside them; a patch this near to a new hit opens again by half
+  plug: [12, 34], twice: 1.8, pause: 5, patch: 6, // seconds for any hole and for each square metre of it, one team; two teams at one job; after a hit beside them; a patch this near to a new hit opens again by half
   mend: { place: 10, mast: 10, valve: 10, pump: 10, steer: 18, launcher: 18, big: 25, desk: 8, door: 8 }, fetch: 4,
   battery: 180, motor: 8, motorSpeed: 6, hand: 6, byHand: 0.8, helm: 10, diesel: 15, emergencyPump: 5,
   crush: { every: 4, slow: 2, fast: 6, fold: 25, room: 3 }, command: 0.75, weakest: 150,
