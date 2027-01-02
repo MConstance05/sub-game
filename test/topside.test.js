@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import next from '../src/dev/boats/next.js';
 import { createTopside, STEPS, climberOf, packClimber } from '../src/dev/aboard/topside.js';
-import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS, ladderRoom } from '../src/dev/aboard/hatches.js';
+import { createHatches, CREW, LEVELS, SAILDOOR, TRUNKS, asideOf, inSwing, ladderRoom, swingOf, swung } from '../src/dev/aboard/hatches.js'; import { createMover } from '../src/dev/walk/mover.js';
 import { toWorld } from '../src/dev/aboard/sway.js';
 import { OUTWAYS, zoneAt } from '../src/dev/aboard/zones.js';
 import { canTriangles, deckShape } from '../src/dev/aboard/deckshape.js';
@@ -164,4 +164,15 @@ test('going under with somebody on the ladder: in the opening the sea takes them
 test('a dive that is called off leaves no hatch marked to slam: a wave over it later changes nothing', () => {
   const h = createHatches(), top = h.get('hatch.fore.top'); h.order('way.fore', true); for (let i = 0; i < 200; i++) h.step(DT); h.hold('fore', 'a'); h.crew(DT, { diving: true, hurry: true }); assert.ok(top.due); assert.equal(top.want, 1);
   h.crew(DT, { diving: false }); assert.equal(top.due, false); for (let i = 0; i < 120; i++) { h.crew(DT, {}); h.step(DT, () => 1); } assert.equal(top.want, 1); assert.equal(top.v, 1);
+});
+
+test('the lower lid swings down into the room: it waits for whoever stands in its way, and everybody there has a place to step aside to', () => {
+  for (const k of Object.keys(TRUNKS)) {
+    const [x0, x1, z0, z1] = swingOf(k), who = createMover(next, { at: [0.95, 2.9, -13.6] }); let n = 0, far = 0; for (let x = x0 - 0.2; x <= x1 + 0.2; x += 0.15) for (let z = z0 - 0.2; z <= z1 + 0.2; z += 0.15) { if (!inSwing(k, [x, 2.9, z]) || who.stops(x, 2.9, z)) continue; n++; const q = asideOf(k, [x, 2.9, z], who.stops); assert.ok(q, `${k}: nowhere to go from ${x.toFixed(2)}, ${z.toFixed(2)}`); far = Math.max(far, Math.hypot(q[0] - x, q[2] - z)); assert.ok(!inSwing(k, q) && !who.stops(...q)); } assert.ok(n > 20, k); assert.ok(far < 2.2, `${k} ${far}`);
+    for (const fps of [6, 30, 144]) for (const hurried of [false, true]) {
+      const h = createHatches(), low = h.get(`hatch.${k}.low`), dt = 1 / fps, go = (s, under) => { for (let t = 0; t < s - 1e-9; t += dt) { h.step(dt, () => -9, () => false, (q) => q === k && under, hurried); h.stepLadders(dt); } };
+      h.order(low.id, true); go(1, true); assert.ok(h.swing(k).moves && h.swing(k).waits && swung(low.v) < 0.12, 'the wheel turns, the lid waits'); go(1, false); assert.ok(swung(low.v) > 0.3); assert.ok(!h.swing(k).waits); assert.equal(h.ladders[k].v > 0, low.v > 0.72 + 0.28 * 0.001 && swung(low.v) > 0.6, 'no ladder while the lid is still coming'); go(3, false); assert.equal(h.ladders[k].v, 1); assert.ok(!h.swing(k).moves);
+      h.order(low.id, false); go(hurried ? 0.9 : 2, true); assert.equal(low.v, 1); go(5, true); assert.equal(low.v, 0, 'somebody who never moves does not keep it open for ever');
+    }
+  }
 });
