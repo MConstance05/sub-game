@@ -35,6 +35,7 @@ export function prepare(terrain) {
   if (!P.maps.includes(terrain.map) || sites.has(terrain.data)) return; const q = look(terrain), { data, n, size } = terrain, half = ((n - 1) * size) / 2; sites.set(data, q); if (!q) return;
   const far = G.out + G.slope + size; for (let j = Math.max(0, Math.floor((q.z - far + half) / size)); j <= Math.min(n - 1, (q.z + far + half) / size); j++) for (let i = Math.max(0, Math.floor((q.x - far + half) / size)); i <= Math.min(n - 1, (q.x + far + half) / size); i++) { const [u, v] = toPort(q, i * size - half, j * size - half), k = j * n + i; data[k] = levelled(u, v, data[k]); }
 }
+Object.assign(MAPS.large, { note: `A long hunt, rounds of ${P.minutes} minutes` }); MAPS.large.world.minutes = P.minutes; // the owner's word: time enough to use the port. Said here, because the page and the host of a match both read this file first
 let tell = null;
 /** The page hears of it each time the ground changes, before anything is put on it: cb(site or null) */
 export const onSite = (cb) => { tell = cb; };

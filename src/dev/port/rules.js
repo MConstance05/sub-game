@@ -7,10 +7,11 @@ import { siteOf, toPort, toWorld } from './site.js';
 import { refit, ROOMIDS, yardmend } from '../damage/rules.js';
 import { doneOf, finish, lacks, yardTime, yardWork } from './work.js';
 import { arm, armsSeen, defend, felt, fly, PORT } from './defence.js';
+import { captain as sail } from './captain.js';
 import { P, STATE } from './numbers.js';
 
 const D = P.dock, r1 = (v) => Math.round(v * 10) / 10 + 0, r2 = (v) => Math.round(v * 100) / 100 + 0, ease = (t) => t * t * (3 - 2 * t), towards = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
-const say = (g, s, ev) => g.emit({ e: 'port', ...ev }, [s.id]), alive = (g, p) => { const s = p.who && g.subs.get(p.who); return s?.alive ? s : null; }, to = (p, st) => { p.st = st; p.t = 0; };
+const say = (g, s, ev) => g.emit({ e: 'port', ...ev }, [s.id]), alive = (g, p) => { const s = g.subs.get(p.who); return s?.alive ? s : null; }, to = (p, st) => { p.st = st; p.t = 0; };
 const LOCKED = new Set(['closing', 'draining', 'inspect', 'repair', 'filling']), DRY = new Set(['draining', 'inspect', 'repair', 'filling']), INSIDE = new Set(['afloat', 'closing', 'draining', 'inspect', 'repair', 'filling', 'opening']);
 /** Gives a match its port, if its ground has one */
 export function found(g) { const at = siteOf(g.terrain); g.port = at ? { at, st: 'open', t: 0, level: 0, who: null, next: null, nextT: 0, want: false, work: null, p: 0, cargo: [null, null], mend: 0, arms: arm(at), foes: new Map(), tried: new Map() } : null; }
@@ -29,7 +30,7 @@ export function order(g, s, m) {
   const p = g.port; if (!p) return 'there is no port on this map'; const mine = p.who === s.id;
   if (m.do === 'ask') {
     if (mine) return null; const w = toWorld(p.at, P.wait, 0), d = Math.hypot(s.x - w.x, s.z - w.z);
-    if (d > P.ask) return 'too far from the port'; if (p.who || p.st !== 'open') { p.next ??= s.id; return `the dock is taken, about ${Math.ceil(busyFor(g, p) / 10) * 10} seconds`; } if (p.next && p.next !== s.id && p.nextT > 0) return 'another boat is waiting for the dock';
+    if (d > P.ask) return 'too far from the port'; if (p.who !== null || p.st !== 'open') { p.next ??= s.id; return `the dock is taken, about ${Math.ceil(busyFor(g, p) / 10) * 10} seconds`; } if (p.next !== null && p.next !== s.id && p.nextT > 0) return 'another boat is waiting for the dock';
     if (-s.y > P.deepest) return 'come up first'; if (Math.abs(s.v) > P.fastest) return 'slow down first'; if ([...g.subs.values()].some((o) => o !== s && o.alive && Math.hypot(o.x - p.at.x, o.z - p.at.z) < 150)) return 'another boat is in the way';
     Object.assign(p, { who: s.id, next: null, want: !!m.repair, quick: false, work: null, total: null, p: 0, cargo: [null, null], mend: 0 }); s.quietOn = false; s.arrayOn = false; s.plunging = false; s.berth = true; to(p, 'lining'); say(g, s, { st: 'lining' }); return null;
   }
@@ -40,7 +41,7 @@ export function order(g, s, m) {
   return 'no such order';
 }
 const needsYard = (s) => s.hull < SUB.hull || s.scars.length > 0 || s.dents.length > 0 || (s.dmg && (s.dmg.holes.length > 0 || s.dmg.folded.size > 0 || ROOMIDS.some((r) => s.dmg.strength[r] < 100)));
-function free(g, p) { const s = p.who && g.subs.get(p.who); if (s) { s.berth = false; s.sea = 0; s.orderY = -SUB.surfaceDepth; s.thr = 2; s.rudCmd = 0; if (s.alive) say(g, s, { st: 'open' }); } p.who = null; p.cast = null; p.nextT = P.first; to(p, 'open'); }
+function free(g, p) { const s = g.subs.get(p.who); if (s) { s.berth = false; s.sea = 0; s.orderY = -SUB.surfaceDepth; s.thr = 2; s.rudCmd = 0; if (s.alive) say(g, s, { st: 'open' }); } p.who = null; p.cast = null; p.nextT = P.first; to(p, 'open'); }
 
 // The two gangs: the crane with the large missiles, and people with everything small
 function load(g, p, s, dt) {
@@ -58,8 +59,8 @@ function yard(g, p, s, dt) {
 
 /** One step of the port, before the boats move */
 export function step(g, dt) {
-  const p = g.port; if (!p) return; defend(g, p, dt); p.t += dt; if (p.st === 'open') { if (p.next && (p.nextT = Math.max(0, p.nextT - dt)) === 0) p.next = null; return; }
-  const s = alive(g, p); if (!s && p.st !== 'clear') { const gone = p.who && g.subs.get(p.who); if (gone) { gone.berth = false; gone.sea = 0; } p.from = p.level; p.who = null; p.cargo = [null, null]; p.cast = null; to(p, 'clear'); }
+  const p = g.port; if (!p) return; defend(g, p, dt); p.t += dt; if (p.st === 'open') { if (p.next !== null && (p.nextT = Math.max(0, p.nextT - dt)) === 0) p.next = null; return; }
+  const s = alive(g, p); if (!s && p.st !== 'clear') { const gone = g.subs.get(p.who); if (gone) { gone.berth = false; gone.sea = 0; } p.from = p.level; p.who = null; p.cargo = [null, null]; p.cast = null; to(p, 'clear'); }
   if (p.st === 'clear') { p.level = p.from * (1 - ease(Math.min(1, p.t / P.fill))); if (p.t >= P.clear) { p.level = 0; p.nextT = P.first; to(p, 'open'); } return; }
   guard(g, p, s, dt); const was = p.st;
   if (p.st === 'afloat') { const busy = load(g, p, s, dt); if (p.cast != null) { if ((p.cast -= dt) <= 0) { p.cast = null; to(p, 'leaving'); } } else if (p.want) to(p, 'closing'); else { p.rest = busy || s.dmg?.health.size && [...s.dmg.health.values()].some((h) => h > 0 && h < 100) ? 0 : (p.rest ?? 0) + dt; if (p.rest > P.idle) { p.rest = 0; to(p, 'leaving'); } } }
@@ -101,9 +102,9 @@ export const shelters = (g, s) => P.safe && s.berth === true && INSIDE.has(g.por
 /** What everybody is told: the state, how high the water stands in the dock (l), how far the gate is shut (g), and the boat in it what is being done to it */
 export function seen(g, id) {
   const p = g.port; if (!p) return null; const own = p.who === id, s = own && g.subs.get(id);
-  return { po: { s: STATE.indexOf(p.st), l: r2(p.level), g: r2(gateShut(p)), a: armsSeen(p) }, ...(own && s ? { pd: { w: p.want ? 1 : 0, left: busyFor(g, p), ...(p.cargo.some(Boolean) && { c: p.cargo.map((c) => (c ? [c.k, r2(Math.min(1, c.t / P.load[c.k]))] : 0)) }), ...(p.st === 'repair' && p.work && { p: r2(p.p), y: p.work.map((o, i) => [r1(o.z), r2(o.a), r1(o.size), r2(doneOf(i, p.work.length, p.p))]) }) } } : {}) };
+  return { po: { s: STATE.indexOf(p.st), l: r2(p.level), g: r2(gateShut(p)), a: armsSeen(p) }, ...(own && s ? { pd: { w: p.want ? 1 : 0, left: busyFor(g, p), ...(p.cargo.some(Boolean) && { c: p.cargo.map((c) => (c ? [c.k, r2(Math.min(1, c.t / P.load[c.k]))] : 0)) }), ...(p.st === 'repair' && p.work && { p: r2(p.p), y: p.work.map((o, i) => [r1(o.z), r2(o.a), r1(o.size), r2(doneOf(i, p.work.length, p.p))]) }) } } : { pd: null }) };
 }
 /** For pictures and trials: the boat at once in the dock, in this state, so many seconds into it */
 export function moorNow(g, s, { st = 'afloat', t = 0, repair = false }) { const p = g.port; Object.assign(p, { who: s.id, want: repair, work: null, total: null, p: 0, cargo: [null, null], quick: false, from: D.floor, cast: null, rest: 0, level: ['inspect', 'repair', 'filling'].includes(st) ? D.floor : 0 }); s.berth = true; to(p, st); p.t = t; const w = toWorld(p.at, st === 'lining' ? P.wait + 120 : st === 'entering' ? P.wait : 0, 0); Object.assign(s, { x: w.x, z: w.z, y: restY(s, p.level), hdg: p.at.hdg, v: 0, vy: 0, pitch: 0, roll: 0, rud: 0 }); }
 const blast = (g, ev) => felt(g, g.port, ev);
-setPort({ found, step, tow, order, holds, wall, shelters, seen, fly, blast, PORT });
+setPort({ found, step, tow, order, holds, wall, shelters, seen, fly, blast, captain: (g, s, dt) => sail(g, s, dt, order), PORT });

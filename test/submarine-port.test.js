@@ -3,15 +3,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/dev/aboard/sailnext.js'; // first: everything else works out its sizes from the boat
 import { P, STATE } from '../src/dev/port/numbers.js';
+import { captain as sail } from '../src/dev/port/captain.js';
 import { moorNow, wall } from '../src/dev/port/rules.js';
 import { siteOf, toPort, toWorld } from '../src/dev/port/site.js';
 import { yardWork } from '../src/dev/port/work.js';
 import { planFlight } from '../src/sim/flight.js';
+import { PRACTICE } from '../src/sim/constants.js';
 import { Game } from '../src/sim/game.js';
 import { LAYOUTS } from '../src/sim/layouts.js';
 import { buildTerrain } from '../src/sim/terrain.js';
 import { lose } from '../src/sim/losses.js';
-import { run, seeded } from './helpers.js';
+import { receiver, run, seeded } from './helpers.js';
 
 const terrain = buildTerrain('large');
 const loadout = { icbm: 3, deep: 2, missile: 8, hyper: 4, anti: 8, sam: 12, mine: 4, decoy: 6, rockets: 2, torpedo: 12, tomahawk: 4, needle: 2, nuketorp: 0 };
@@ -54,7 +56,7 @@ test('a boat lost in the dock gives it free after a while, and walls and gate st
   g.hurt(a, 500, null, 'icbm', true); assert.ok(!a.alive); run(g, 1); assert.equal(g.port.st, 'clear'); assert.ok(g.port.level < -10); until(g, 'open', 90); assert.equal(g.port.level, 0); assert.ok(!inWall(102, 0), 'the gate is open again');
 });
 test('what is told of it is small, whole numbers and plain lists', () => {
-  const { g, a, b } = start(); before(g, a); hit(g, a, -31, 1.2); g.action('a', { a: 'port', do: 'ask', repair: true }); until(g, 'repair'); run(g, 5); const own = g.snapshotFor('a'), other = g.snapshotFor('b'); assert.equal(STATE[own.po.s], 'repair'); assert.ok(own.pd.p > 0 && own.pd.y.length); assert.equal(other.pd, undefined); assert.deepEqual(other.po, own.po); assert.ok(JSON.stringify(own.pd).length < 300); assert.deepEqual(JSON.parse(JSON.stringify(own.pd)), own.pd); void b;
+  const { g, a, b } = start(); before(g, a); hit(g, a, -31, 1.2); g.action('a', { a: 'port', do: 'ask', repair: true }); until(g, 'repair'); run(g, 5); const own = g.snapshotFor('a'), other = g.snapshotFor('b'); assert.equal(STATE[own.po.s], 'repair'); assert.ok(own.pd.p > 0 && own.pd.y.length); assert.equal(other.pd, null); assert.deepEqual(other.po, own.po); assert.ok(JSON.stringify(own.pd).length < 300); assert.deepEqual(JSON.parse(JSON.stringify(own.pd)), own.pd); void b;
 });
 
 // A missile as the match has it in the air, that will come down there
@@ -76,4 +78,16 @@ test('many at once get through more often, what they hit is destroyed for good, 
   const { g, a } = moored(); g.random = seeded(5); const n = landed(g, Array.from({ length: 40 }, (_, i) => send(g, { tx: g.port.at.x + (i % 5) * 20 - 40, tz: g.port.at.z + (i % 7) * 12 - 36 })), 40); assert.ok(n >= 3 && n < 40, `${n} of 40 at once`); assert.equal(a.hull >= 0 && a.alive, true);
   const lost = []; g.emit({ e: 'boom', k: 'nuclear', x: g.port.at.x, y: 0, z: g.port.at.z }); assert.ok(g.port.arms.every((w) => w.hp === 0)); run(g, 60); assert.ok(g.port.arms.every((w) => w.hp === 0 && w.n === 0)); lost.push(landed(g, [send(g)], 30)); assert.deepEqual(lost, [1]); assert.ok(a.alive);
   assert.deepEqual(g.snapshotFor('b').po.a, [0, 0, 0, 0, 0, 0]);
+});
+test('a captain of the computer with a badly hurt boat, or nothing left to fire, goes to the dock by itself and comes back whole; one that is hunted does not', () => {
+  for (const kind of Object.keys(LAYOUTS)) {
+    terrain.use('large', kind); const g = new Game({ players: [{ id: 'a', name: 'A' }], targets: PRACTICE.targets.slice(0, 1), terrain, random: seeded(4), loadout }), bot = [...g.subs.values()].find((s) => s.target), a = g.subs.get('a'); g.time = 1; const w = toWorld(g.port.at, 1700, 500); Object.assign(bot, { x: w.x, z: w.z, y: -40, hull: 40 }); const f = toWorld(g.port.at, 2600, -2600); Object.assign(a, { x: f.x, z: f.z, y: -20, v: 0, thr: 1 }); a.alive = true;
+    let asked = null, done = null; for (let t = 0; t < 900 && done === null; t++) { g.over = null; run(g, 1); a.hull = 100; Object.assign(a, { x: f.x, z: f.z }); if (asked === null && bot.berth) asked = t; if (asked !== null && !bot.berth) done = t; assert.ok(bot.alive, `${kind}: lost on the way at ${t} s`); }
+    assert.ok(asked !== null && asked < 500, `${kind}: ${asked}`); assert.ok(done !== null && bot.hull > 95, `${kind}: ${done} ${bot.hull}`);
+    bot.hull = 40; g.torpedoes.push({ id: 9999, owner: 'a', target: bot.id, x: bot.x + 300, y: bot.y, z: bot.z, hdg: 0, v: 0, age: 0, run: 0, pitch: 0, load: 0 }); bot.yardIn = 0; sail(g, bot, 0.1, () => assert.fail('asked')); assert.equal(bot.yard, null, 'not with a torpedo behind it');
+  }
+});
+test('rounds on a map with a port last as long as the owner has said', async () => { const { MAPS } = await import('../src/sim/maps.js'); assert.equal(MAPS.large.world.minutes, 25); });
+test('the page hears that the boat has left: nothing of the dock stays behind in what it is told', () => {
+  const { g, a } = start(), look = receiver(g, 'a'); before(g, a); assert.ok(!look().pd); g.action('a', { a: 'port', do: 'ask' }); run(g, 0.2); assert.ok(look().pd); g.action('a', { a: 'port', do: 'leave' }); run(g, 0.2); assert.ok(!look().pd);
 });

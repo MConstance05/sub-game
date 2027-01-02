@@ -888,7 +888,7 @@ export class Game {
     if (this.time < 0) return;
     portOf(this)?.step(this, dt);
     for (const s of this.subs.values()) {
-      if (s.target && s.alive) { command(this, s, dt); if (s.dmg) harmOf(s).captain(this, s, dt); else s.orderY = Math.max(s.orderY, 25 - crushDepthOf(s.hull)); } // no captain goes deeper than the hull can stand
+      if (s.target && s.alive) { if (!s.berth) command(this, s, dt); if (s.dmg) harmOf(s).captain(this, s, dt); else s.orderY = Math.max(s.orderY, 25 - crushDepthOf(s.hull)); portOf(this)?.captain(this, s, dt); } // no captain goes deeper than the hull can stand
       this.moveSub(s, dt);
     }
     adrift(this, dt);

@@ -12,6 +12,7 @@ export const P = {
   repair: { base: 25, point: 1, hole: 5, least: 30, most: 120, places: 4 }, mend: 10,
   load: { m: 5, h: 5, n: 15, d: 15, torpedo: 6, sam: 0.5, anti: 0.5, decoy: 1, mine: 3, buoy: 2, rockets: 10, pod: 2 }, inDry: 0.5, // seconds for each; the cranes are half as quick in the drained dock
   warn: 1500, // from how far off the port hears who comes near, for the boat in its dock
+  captain: { hurt: 45, whole: 90, mends: 85, shy: 1400, off: 700, aside: 350, slow: 600, deep: 60 }, // the computer's: hull at which it goes there, and goes on going there; below which it asks for the dry dock; how near an enemy may be; where it waits while the dock is taken
   // Its defences. stand: [kind, u, v] of each on the quays. cares: how near to the middle of the dock something must come down. harm: [how far, how much at the centre] of each kind of blast
   arms: {
     stand: [['sam', 62, 21], ['sam', -62, -21], ['abm', -88, 21], ['abm', 30, -21], ['ciws', 98, -21], ['ciws', -102, 0]], high: { sam: 3, abm: 4, ciws: 4 }, cares: 260, caresNuke: 900, angry: 40,

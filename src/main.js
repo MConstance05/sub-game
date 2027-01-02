@@ -510,7 +510,7 @@ function noteContacts(m) {
     if (c.id) { play.contacts.set(c.k, { ...c, calm: true, war: isNavy(c.id), seen: now, lost: false, name: SORTS[c.id] }); play.lines.delete(c.k); live.add(c.k); if (play.lock === c.k) play.lock = null; continue; }
     const heard = c.l === 1 && !c.sat && m.me?.alive;
     play.contacts.set(c.k, { ...c, seen: now, lost: false, ...(heard ? { fix: plot(c, now), name: `Contact ${play.names.get(c.k)}` } : {}), ...(allied(c.k) && { calm: true, friend: true, name: round.players.find((p) => p.id === c.k).name }) });
-    live.add(c.k);
+    live.add(c.k); if (c.sl && play.lock === c.k) play.lock = null; // it lies in the port, where nobody can aim at it
   }
   // Enemy mines whose exact place you know can be targeted like a submarine
   if (m.me?.alive) for (const q of m.mn) if (q.l === 2 && !q.o) { const k = `m${q.i}`; play.contacts.set(k, { k, mine: true, l: 2, x: q.x, y: q.y, z: q.z, h: 0, v: 0, hull: 100, seen: now, lost: false }); live.add(k); }
@@ -538,7 +538,7 @@ function suggestTarget(me) {
   const score = (c) => Math.hypot(c.x - me.x, c.z - me.z) / 1000 + (c.l === 1 ? 3 : 0) + (c.mine ? 6 : 0) + (c.buoy ? 6 : 0) + (c.war ? 1.2 : 0) + Math.abs(wrapAngle(bearingTo(me.x, me.z, c.x, c.z) - me.h)) * 0.2 - (c.l === 2 ? (100 - c.hull) * 0.009 : 0);
   let best = null, low = Infinity;
   for (const c of play.contacts.values()) {
-    if (c.lost || c.calm || (c.ship && (!c.war || c.hull <= 0))) continue;
+    if (c.lost || c.calm || c.sl || (c.ship && (!c.war || c.hull <= 0))) continue;
     const s = score(c) - (c.k === play.suggest ? 0.25 : 0); // do not flicker between two equal targets
     if (s < low) { low = s; best = c.k; }
   }
@@ -556,7 +556,7 @@ function lockSuggested() {
 // X takes the target you are looking at. Pressed again without looking elsewhere it steps on through everything whose
 // place or direction you know: submarines and destroyers first, then buoys and mines, then merchant ships. Shift steps back
 function switchTarget() {
-  const me = interp.latest?.me, list = [...play.contacts.values()].filter((c) => !c.calm && !(c.ship && c.hull <= 0));
+  const me = interp.latest?.me, list = [...play.contacts.values()].filter((c) => !c.calm && !c.sl && !(c.ship && c.hull <= 0));
   if (!me?.alive || !list.length) { refuse('No target detected'); return; }
   const way = (c) => bearingTo(me.x, me.z, c.x, c.z), off = (c) => Math.abs(wrapAngle(way(c) - stage.view.yaw)), kind = (c) => (c.mine ? 1 : c.ship && !c.war ? 2 : 0);
   const v = stage.view, looked = !play.stepped || Math.abs(wrapAngle(v.yaw - play.stepped)) > 0.06; play.stepped = v.yaw;
