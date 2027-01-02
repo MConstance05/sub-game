@@ -98,9 +98,11 @@ export function wall(g, x, y, z) {
 /** Nobody in the dock can be hurt, if the owner wants it so */
 export const shelters = (g, s) => P.safe && s.berth === true && INSIDE.has(g.port?.st);
 
-/** What everybody is told: [state, how high the water stands in the dock, how far the gate is shut], and the boat in it what is being done to it */
+/** What everybody is told: the state, how high the water stands in the dock (l), how far the gate is shut (g), and the boat in it what is being done to it */
 export function seen(g, id) {
   const p = g.port; if (!p) return null; const own = p.who === id, s = own && g.subs.get(id);
-  return { po: [STATE.indexOf(p.st), r2(p.level), r2(gateShut(p))], ...(own && s ? { pd: { w: p.want ? 1 : 0, left: busyFor(g, p), ...(p.cargo.some(Boolean) && { c: p.cargo.map((c) => (c ? [c.k, r2(Math.min(1, c.t / P.load[c.k]))] : 0)) }), ...(p.st === 'repair' && p.work && { p: r2(p.p), y: p.work.map((o, i) => [r1(o.z), r2(o.a), r1(o.size), r2(doneOf(i, p.work.length, p.p))]) }) } } : {}) };
+  return { po: { s: STATE.indexOf(p.st), l: r2(p.level), g: r2(gateShut(p)) }, ...(own && s ? { pd: { w: p.want ? 1 : 0, left: busyFor(g, p), ...(p.cargo.some(Boolean) && { c: p.cargo.map((c) => (c ? [c.k, r2(Math.min(1, c.t / P.load[c.k]))] : 0)) }), ...(p.st === 'repair' && p.work && { p: r2(p.p), y: p.work.map((o, i) => [r1(o.z), r2(o.a), r1(o.size), r2(doneOf(i, p.work.length, p.p))]) }) } } : {}) };
 }
+/** For pictures and trials: the boat at once in the dock, in this state, so many seconds into it */
+export function moorNow(g, s, { st = 'afloat', t = 0, repair = false }) { const p = g.port; Object.assign(p, { who: s.id, want: repair, work: null, total: null, p: 0, cargo: [null, null], quick: false, from: D.floor, cast: null, rest: 0, level: ['inspect', 'repair', 'filling'].includes(st) ? D.floor : 0 }); s.berth = true; to(p, st); p.t = t; const w = toWorld(p.at, st === 'lining' ? P.wait + 120 : st === 'entering' ? P.wait : 0, 0); Object.assign(s, { x: w.x, z: w.z, y: restY(s, p.level), hdg: p.at.hdg, v: 0, vy: 0, pitch: 0, roll: 0, rud: 0 }); }
 setPort({ found, step, tow, order, holds, wall, shelters, seen });

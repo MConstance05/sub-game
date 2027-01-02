@@ -2,6 +2,7 @@
 // These shaders write display colours directly, matching how three.js applies fog.
 import * as THREE from 'three';
 import { MUFFLE, TIDE } from '../sim/constants.js';
+import { DOCKS, DOCK_GLSL, calmAt, dock, dockUniforms, inDock } from './docked.js';
 import { CLOSINGS, CLOSING_GLSL, closingUniforms } from './closingsea.js';
 import { RISING_GLSL, risingUniforms } from './risingsea.js';
 import { nearUniforms, carriedUniforms, shadeUniforms, NEAR_GLSL } from './nearshader.js';
@@ -20,6 +21,10 @@ const WAVES = [
   return { x: Math.cos(dir) * k, z: Math.sin(dir) * k, a, w: Math.sqrt(9.81 * k), len };
 });
 export function waveHeight(x, z, t) {
+  if (dock.on) { if (inDock(x, z)) return dock.size[2]; const c = calmAt(x, z); if (c < 1) return c * rolls(x, z, t); }
+  return rolls(x, z, t);
+}
+function rolls(x, z, t) {
   const s = swellAt(x, z, t), k = 1 + 1.2 * Math.min(1, Math.max(0, s.g / GREAT.high)); let h = s.h;
   for (const w of WAVES) h += k * w.a * Math.sin(w.x * x + w.z * z + w.w * t);
   return h;
@@ -27,6 +32,10 @@ export function waveHeight(x, z, t) {
 
 // How high the sea stands over a place as it is drawn: the waves carry the water to and fro as well (see surface below), and the smallest are only shading
 export function floatsAt(x, z, t) {
+  if (dock.on) { if (inDock(x, z)) return dock.size[2]; const c = calmAt(x, z); if (c < 1) return c * rides(x, z, t); }
+  return rides(x, z, t);
+}
+function rides(x, z, t) {
   const s = swellAt(x, z, t), k = 1 + 1.2 * Math.min(1, Math.max(0, s.g / GREAT.high)); let px = x, pz = z, h = 0;
   for (let n = 0; n < 3; n++) { let sx = 0, sz = 0; h = 0; for (const w of WAVES) { if (w.len < 11) continue; const q = w.x * px + w.z * pz + w.w * t, c = (1.5 * w.a * Math.cos(q) * w.len) / 6.28319; h += w.a * Math.sin(q); sx += w.x * c; sz += w.z * c; } px = x - sx * k; pz = z - sz * k; }
   return s.h + h * k;
@@ -48,14 +57,14 @@ const DEEPS_GLSL = `const int DEEPS = ${DEEPS}; uniform int uDeeps; uniform vec4
 const f = (v) => v.toFixed(6), phase = (w) => `float q = ${f(w.x)} * p.x + ${f(w.z)} * p.y + ${f(w.w)} * uTime;`;
 // Where the water that belongs at p stands now. Points move sideways as well as up, which gives sharp crests and broad troughs. fade: 0 far
 // out, where the net is too coarse for waves. Anything that lies on the sea has to use this too, or it would not lie on it
-export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
+export const SURFACE_GLSL = /* glsl */ `uniform float uTime; ${DOCK_GLSL}${SWELL_GLSL} ${DEEPS_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
   vec3 surface(vec2 p, float fade) {
     vec3 w = vec3(p.x, 0.0, p.y); float h = 0.0; vec2 s = vec2(0.0);
     ${WAVES.filter((w) => w.len > 11).map((w) => { const k = Math.hypot(w.x, w.z); return `{ ${phase(w)} h += ${f(w.a)} * sin(q); s += vec2(${f(w.x / k)}, ${f(w.z / k)}) * ${f(w.a * 1.5)} * cos(q); }`; }).join('\n')}
     if (uWaves > 0) { vec4 M = swell(p); float k = 1.0 + 1.2 * clamp(M.w, 0.0, 1.0); h *= k; s = s * k + M.yz / max(fade, 0.05); w.y = M.x; }
     w.y += h * fade; w.xz += s * fade; if (uClosings > 0) w.y += closing(p); if (uRisings > 0) w.y += rising(p);
     if (uRings > 0) w.y += ringing(p).x * smoothstep(120.0, 60.0, distance(p, cameraPosition.xz)); // farther off the net is too coarse for them, and only their slopes show
-    for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }
+    for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; vec4 M = uMounds[i], S = uShocks[i], T = uTorn[i]; float r = distance(p, M.xy), q = r / M.w; w.y += M.z * exp(-pow(abs(q), 3.0)) + shock(r, S.z, S.w).x + shock(r, S.z, T.x).x * T.y; }${DOCKS ? '\n    if (uDockIs.w > 0.5) { w = mix(vec3(p.x, 0.0, p.y), w, calmAt(p)); if (byDock(p)) w.y += uDockIs.z; }' : ''}
     return w;
   }`;
 const slope = WAVES.map((w) => `{ ${phase(w)} float k = ${f(w.a)} * (1.0 - smoothstep(${f(w.len * 14)}, ${f(w.len * 60)}, dist)); g += vec2(${f(w.x)}, ${f(w.z)}) * k * cos(q) * (1.0 + 0.45 * sin(q)); crest += k * sin(q); }`).join('\n');
@@ -100,6 +109,7 @@ export const shared = {
   uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   ...waveUniforms, // the waves from nuclear blasts
   ...nearUniforms(), // light from fires, flashes and lamps (nearlight.js)
+  ...dockUniforms(), // a dock with a level of its own (docked.js)
   ...seaLightUniforms(), // the light under water (sealight.js)
   ...driftUniforms(), // the boats that stir the water (drift.js)
   ...groundUniforms(), // the sea floor (ground.js)
@@ -338,9 +348,9 @@ export function createOcean() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared,
     vertexShader: /* glsl */ `
-      varying vec3 vW; varying vec2 vP; ${SURFACE_GLSL}
+      varying vec3 vW; varying vec2 vP; ${DOCKS ? 'uniform float uSeaDock; ' : ''}${SURFACE_GLSL}
       void main() {
-        vec2 p = (modelMatrix * vec4(position, 1.0)).xz; vP = p; vW = surface(p, 1.0 - smoothstep(500.0, 2600.0, length(position.xz)));
+        vec2 p = (modelMatrix * vec4(position, 1.0)).xz; vP = p; vW = surface(p, 1.0 - smoothstep(500.0, 2600.0, length(position.xz)));${DOCKS ? ' if (uSeaDock < 0.5 && byDock(p)) vW.y -= uDockIs.z;' : ''}
         gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -349,8 +359,8 @@ export function createOcean() {
       #else
         #define BLAST(x) (x)
       #endif
-      varying vec3 vW; varying vec2 vP;
-      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp, uBent; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL}
+      varying vec3 vW; varying vec2 vP;${DOCKS ? ' uniform float uSeaDock;' : ''}
+      uniform vec4 uMarks[5], uBooms[4]; uniform float uScale, uTime, uUnder, uFogDensity, uLight; uniform vec3 uSun, uFog, uUp, uBent; uniform sampler2D uNormals, uRipple, uNoise; ${DEEPS_GLSL} uniform vec4 uDeepGlows[DEEPS], uSlams[DEEPS]; ${SWELL_GLSL} ${CREST_GLSL} ${SHOCK_GLSL} ${CLOSING_GLSL} ${RISING_GLSL} ${DOCK_GLSL}
       float hair(float d, float w, float px) { return smoothstep(px + 0.8, px - 0.2, abs(d) / max(w, 1e-4)); }
       ${SKY}
       ${MURK}
@@ -361,13 +371,13 @@ export function createOcean() {
       float lane(float a, float r, float y) { float k = log2(max(r, 2.0) / 100.0), l = floor(k), f = smoothstep(0.1, 0.9, k - l), n = 6.98 * exp2(l); a /= 6.2832; vec2 da = vec2(dFdx(a), dFdy(a)); da -= floor(da + 0.5); vec2 gx = vec2(da.x * n, dFdx(y)), gy = vec2(da.y * n, dFdy(y)), two = vec2(2.0, 1.0); // its own slopes, or a line shows where the lanes split
         return (mix(textureGrad(uNoise, vec2(a * floor(n + 0.5) + l * 0.37, y), gx, gy).r, textureGrad(uNoise, vec2(a * floor(n * 2.0 + 0.5) + (l + 1.0) * 0.37, y), gx * two, gy * two).r, f) - 0.5) / sqrt(f * f + (1.0 - f) * (1.0 - f)) + 0.5; }
       ${CHOP_GLSL}
-      void main() {
+      void main() {${DOCKS ? '\n        if (inDock(vP)) { if (uSeaDock < 0.5) discard; } else if (uSeaDock > 0.5) discard;' : ''}
         bool froth = false; if (uUnder > 0.5 && BLAST(uDeeps > 0)) for (int i = 0; i < DEEPS; i++) { if (i >= uDeeps) break; if (uSlams[i].y > 0.0 && distance(vW.xz, uMounds[i].xy) < uSlams[i].x * 1.7) froth = true; } // where a plume has struck it is white, and shows from further off
         if (uUnder > 0.5 && !froth && seen(vW) < 0.004) { gl_FragColor = vec4(murk(vec3(0.0), vW, uFog), 1.0); return; } // lost in the dark
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 v = toCam / dist;
         vec2 p = vP, g = vec2(0.0); float crest = 0.0;
         ${slope}
-        float surf = 0.0, solid = 0.0; vec3 foamy = vec3(0.86, 0.92, 0.95);
+${DOCKS ? '        { float c = calmAt(p); g *= c; crest *= c; }\n' : ''}        float surf = 0.0, solid = 0.0; vec3 foamy = vec3(0.86, 0.92, 0.95);
         if (BLAST(uWaves > 0)) { // the waves of nuclear blasts (waves.js), all of them in one map. Foam follows whichever is the stronger there, and where two are alike it loses its direction
           float t = uSeaSpan.z; vec4 M = swell(p), Ma = swell(p + vec2(t, 0.0)), Mb = swell(p - vec2(t, 0.0)), Mc = swell(p + vec2(0.0, t)), Md = swell(p - vec2(0.0, t)), C = crests(p);
           vec2 rise = vec2(Ma.x - Mb.x, Mc.x - Md.x) / max(vec2(2.0 * t + Ma.y - Mb.y, 2.0 * t + Mc.z - Md.z), 0.4 * t); float lift = clamp(M.w, 0.0, 1.2), high = max(M.x - M.w * ${GREAT.high.toFixed(1)}, 0.0);
@@ -504,6 +514,7 @@ export function createOcean() {
   const calm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, fog: false, uniforms: shared, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, defines: { CALM: 1 } });
   const m = new THREE.Mesh(geo, calm);
   m.userData.stormy = mat;
+  if (DOCKS) m.userData.dock = (long, wide) => { const w = new THREE.Mesh(new THREE.PlaneGeometry(wide, long, 8, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, fog: false, uniforms: { ...shared, uSeaDock: { value: 1 } }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, defines: { CALM: 1 } })); w.frustumCulled = false; w.renderOrder = 5; return w; }; // the water in the dock: the same sea, with the same program
   m.userData.choose = () => { const v = (k) => shared[k].value; m.material = v('uWaves') > 0 || v('uDeeps') > 0 ? mat : calm; if (m.userData.over) m.userData.over.geometry = m.geometry; }; // over: the light that lies on it, which has to be on the same net in the same frame
   m.frustumCulled = false;
   m.renderOrder = 5; let fine = null;

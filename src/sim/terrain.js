@@ -48,7 +48,7 @@ function rawHeight(x, z, { islands, seamounts, canyons, shift: [sx, sz] }) {
 
 // The sea floor of a match. use() changes it to another map, and WORLD with it. Everybody keeps the same object, so whoever holds it sees the
 // new ground at once. Only what was made from it, such as meshes and charts, has to be made again
-// The port of the next submarine levels the ground it stands on (src/dev/port/site.js). In the public game nobody does
+// The port of the next submarine levels the ground it stands on (port/site.js). In the public game nobody does
 let ground = null;
 export const setGround = (f) => { ground = f; };
 

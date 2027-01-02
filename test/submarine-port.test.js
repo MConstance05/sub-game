@@ -53,5 +53,5 @@ test('a boat lost in the dock gives it free after a while, and walls and gate st
   g.hurt(a, 500, null, 'icbm'); assert.ok(!a.alive); run(g, 1); assert.equal(g.port.st, 'clear'); assert.ok(g.port.level < -10); until(g, 'open', 90); assert.equal(g.port.level, 0); assert.ok(!inWall(102, 0), 'the gate is open again');
 });
 test('what is told of it is small, whole numbers and plain lists', () => {
-  const { g, a, b } = start(); before(g, a); hit(g, a, -31, 1.2); g.action('a', { a: 'port', do: 'ask', repair: true }); until(g, 'repair'); run(g, 5); const own = g.snapshotFor('a'), other = g.snapshotFor('b'); assert.equal(STATE[own.po[0]], 'repair'); assert.ok(own.pd.p > 0 && own.pd.y.length); assert.equal(other.pd, undefined); assert.deepEqual(other.po, own.po); assert.ok(JSON.stringify(own.pd).length < 300); assert.deepEqual(JSON.parse(JSON.stringify(own.pd)), own.pd); void b;
+  const { g, a, b } = start(); before(g, a); hit(g, a, -31, 1.2); g.action('a', { a: 'port', do: 'ask', repair: true }); until(g, 'repair'); run(g, 5); const own = g.snapshotFor('a'), other = g.snapshotFor('b'); assert.equal(STATE[own.po.s], 'repair'); assert.ok(own.pd.p > 0 && own.pd.y.length); assert.equal(other.pd, undefined); assert.deepEqual(other.po, own.po); assert.ok(JSON.stringify(own.pd).length < 300); assert.deepEqual(JSON.parse(JSON.stringify(own.pd)), own.pd); void b;
 });
