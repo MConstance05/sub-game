@@ -7,7 +7,6 @@ import { ZONES } from '../aboard/zones.js';
 import { pressureAt } from '../../boats/shape.js';
 import { NOISE, CUT } from './soaked.js';
 import { shared } from '../../view/water.js';
-import { createEscape } from './escape.js';
 
 export const B = { near: 130, deep: 15, pieces: 3, push: 0.35, fine: 16 }; // (fine: metres from the eye up to which the small things in a room are drawn) metres to an end that still shows its rooms; how far into a piece they are drawn; pieces at once; depth a little farther off, so that the skin wins where it lies close
 const SEEN = new THREE.Frustum(), INV = new THREE.Matrix4(), SIZE = new THREE.Matrix4(), E4 = new THREE.Matrix4(), V = new THREE.Vector3(), E = new THREE.Vector3(), HOLE = ZONES.filter((z) => !z.out), none = [];
@@ -20,7 +19,7 @@ export function roomsOf([a, b], holes, eye, most = B.near) {
 /** The light that the sea lets into an open boat at a height y */
 export const daylight = (v, y, much = 1) => v.set(0.34, 0.62, 0.66).multiplyScalar(5.5 * much * Math.max(0.05, Math.exp(Math.min(0, y) / 90)) * (0.25 + 0.75 * shared.uLight.value));
 export function createBroken(stage) {
-  const escape = createEscape(stage), ids = new WeakMap(), open = new WeakSet(); let next_ = 1; const idOf = (o) => { if (!ids.has(o)) ids.set(o, next_++); return ids.get(o); };
+  const open = new WeakSet();
   const mark = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); mark.frustumCulled = false; mark.renderOrder = -9.94; mark.visible = false; stage.scene.add(mark);
   const cam = new THREE.PerspectiveCamera(), scene = new THREE.Scene(), cut = { value: new THREE.Vector4(-99, 99, 0, 0) }, sea = { value: new THREE.Vector4(0, 0, 0, 0) }, day = { value: new THREE.Vector3() }; cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; let ship = null, list = none, busy = false, lit = 0;
   const core = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uCut: cut, uSea: sea, uDay: day }, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -42,13 +41,12 @@ export function createBroken(stage) {
     } finally { for (const [g, v] of held) g.visible = v; [renderer.autoClear, renderer.toneMappingExposure, ship.watch.group.visible] = was; busy = false; }
   };
   return {
-    get list() { return list; }, scene, core, escape,
+    get list() { return list; }, scene, core,
     /** Once for each picture. hulks: lost boats that are still whole, as the host tells of them */
-    step(s, hulks = none, dt = 0) {
+    step(s, hulks = none) {
       ship = s; list = []; const all = []; lit += 1;
       for (const p of stage.breakup.pieces()) if (p.o) all.push({ o: p.o, age: p.age, squash: p.squash > 0.3 ? 0.72 : 0, holes: none }); for (const w of stage.wrecks) if (w.o && !w.crush) all.push({ o: w.o, age: w.t, squash: 0.6, holes: none });
       for (const h of hulks) { const o = stage.objects.get(`hk${h.i}`); if (o?.visible) all.push({ o, age: 99, squash: 0, hulk: true, holes: (h.dv?.h ?? none).filter((q) => q[2] >= 0.08 && !q[4]).map(([z, a, area]) => { const R = pressureAt(next, z); return { z, a, at: [Math.sin(a) * R, Math.cos(a) * R, z], r: Math.max(0.16, Math.sqrt(area / Math.PI) * 2) }; }) }); }
-      escape.step(dt, all.filter((p) => p.o.userData.water?.uCut).map((p) => { const c = p.o.userData.water.uCut.value; return { key: idOf(p.o), seed: Math.round(p.o.position.x * 10) + Math.round(p.o.position.z * 10) * 31, o: p.o, at: [...[c.x, c.y].filter((z) => Math.abs(z) < 90).map((z) => [0, 0, z, 7]), ...p.holes.filter((h) => h.r > 0.45).slice(0, 2).map((h) => [...h.at, h.r])] }; }));
       if (!ship) { mark.visible = false; return; }
       for (const p of all) { const c = p.o.userData.water?.uCut?.value; if (!c) continue; p.cut = [c.x, c.y]; p.o.updateMatrixWorld(); V.copy(stage.camera.position); p.o.worldToLocal(V); p.zones = roomsOf(p.cut, p.holes, V); if (p.o.userData.water.uOpen) p.o.userData.water.uOpen.value = 0; if (!p.zones.length) continue; E.setFromMatrixPosition(p.o.matrixWorld); p.y = E.y; p.far = V.length(); p.near = Math.max(1, Math.min(...p.holes.map((h) => Math.hypot(V.x - h.at[0], V.y - h.at[1], V.z - h.at[2])), p.far)); p.power = p.age < 14 ? (Math.sin(lit * 0.9 + Math.sin(lit * 0.37) * 3) > -0.2 ? 0.16 : 0.02) * (1 - p.age / 14) : 0; list.push(p); }
       list.sort((p, q) => p.far - q.far); list.length = Math.min(list.length, B.pieces); 
@@ -57,7 +55,7 @@ export function createBroken(stage) {
       for (const id of [...fill.keys()]) if (!ship.rooms.made.has(id)) { scene.remove(fill.get(id)); fill.delete(id); } mark.visible = list.length > 0;
     },
     /** Its program is made before anybody needs it */
-    warm(renderer) { escape.warm(renderer); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.001, 0.001), core); scene.add(m); m.frustumCulled = false; for (const q of fill.values()) q.visible = false; const was = renderer.autoClear; renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = was; scene.remove(m); m.geometry.dispose(); },
-    dispose() { escape.dispose(); stage.scene.remove(mark); mark.geometry.dispose(); mark.material.dispose(); core.dispose(); },
+    warm(renderer) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.001, 0.001), core); scene.add(m); m.frustumCulled = false; for (const q of fill.values()) q.visible = false; const was = renderer.autoClear; renderer.autoClear = false; renderer.render(scene, cam); renderer.autoClear = was; scene.remove(m); m.geometry.dispose(); },
+    dispose() { stage.scene.remove(mark); mark.geometry.dispose(); mark.material.dispose(); core.dispose(); },
   };
 }

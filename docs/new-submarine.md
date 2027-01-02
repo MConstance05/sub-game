@@ -215,13 +215,18 @@ At the surface somebody on foot leaves the boat by the forward escape trunk, the
 | File | What |
 |---|---|
 | `src/dev/aboard/hatches.js` | The hatches: what may be opened or shut now and why not, how long it takes, what the crew shuts before a dive, where the sea comes in (`inlets`). Kept by the captain's page |
+| `src/dev/aboard/divegate.js` | What stands between the order to dive and the dive |
 | `src/dev/aboard/topside.js` | The person: ladders, deck, grating in the sail, bridge, sea. Their place is kept in the boat's metres, so a turning or pitching boat can't slide away under them. No page, no three.js |
 | `src/dev/aboard/deckshape.js` | The shape of the deck and of the sail, the same sums as `section`, `at` and `sail` in `hull.py`. Whoever changes those changes this too |
 | `src/dev/aboard/deck.js` | Camera and picture. Inside and outside are drawn one over the other only while somebody can look through an open hatch |
 | `src/dev/aboard/outside.js` | Joins it to the match: orders, the crew before a dive, other people |
 | `tools/boat/model/trunks.py` | The trunks, the inside of the sail, and `way_out`, the hatch as the room below sees it |
 
-Rules: the sea over a hatch keeps it shut, and a stream too strong keeps it open. Water over the deck drags by its depth and the square of its speed; from about 6 m/s the bow throws water over the fore deck. Space or C holds on, which carries several times as much but allows no walking. Who is swept off swims, and can climb back by the steps in either side (z -25.45 and 25.85) while the boat makes less than 4 m/s; after 75 seconds or 260 m they are lost, and the player goes on as another of the crew. Before a dive the crew shuts the hatches after 4 seconds, and waits up to 16 with the one nearest to somebody who is still on deck. A dive that is ordered from the crew begins only when they are shut, after 26 seconds at the latest (`HOLDS` in `outside.js`); a player who takes her down by hand waits for nothing.
+Rules: the sea over a hatch keeps it shut, and a stream too strong keeps it open. Water over the deck drags by its depth and the square of its speed; from about 6 m/s the bow throws water over the fore deck. Space or C holds on, which carries several times as much but allows no walking. Who is swept off swims, and can climb back by the steps in either side (z -25.45 and 25.85) while the boat makes less than 4 m/s; after 75 seconds or 260 m they are lost, and the player goes on as another of the crew. 
+
+**Who moves a hatch.** One press is one action and can't be turned round for 0.6 s. Whoever is on a ladder holds that way: nothing of it shuts, whoever asks, except the upper hatch once they are below it on the way down. A lower hatch under a shut upper one may stand open at any depth; the crew shuts it after 25 s with nobody near. The after ladder and the reactor door swing in the same place, so they take turns.
+
+**Before a dive** (`divegate.js`) everybody is told, all free hatches shut together, and the one nearest to somebody outside stays open for them for up to 9 s. The boat goes down as soon as the last upper hatch is shut and nobody is outside, and after 12 s in any case. With everything shut she dives in the same step. From the order until the hatches are shut it takes 3 s with nobody outside and less than 8 s when somebody by the hatch climbs down at once (tests, all three ways). Flooding the tanks (Shift C at the helm) waits for nobody and says so first.
 
 An open trunk fills when the sea reaches its upper hatch; its lower hatch then stays shut until the trunk is drained. The ladder of the after trunk slides up while the reactor door beside it is open. A new boat starts with every hatch shut. Under a shut lid the eyes stay below its hand wheel, and at the front of the bridge one stands on the step there, 0.34 m higher, and looks over the windscreen.
 
