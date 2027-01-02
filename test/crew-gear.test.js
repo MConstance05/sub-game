@@ -31,3 +31,10 @@ test('whoever lies there without knowing it holds up neither leg nor arm', () =>
     for (const n of ['calf_l', 'calf_r']) { const y = f.ofBone(n).y; assert.ok(y > 0 && y < 0.14, `${kind}: ${n} ${y.toFixed(2)} m over the deck`); } for (const n of ['lowerarm_l', 'lowerarm_r']) assert.ok(f.ofBone(n).y < 0.27, `${kind}: ${n}`);
   }
 });
+test('whoever reels back and falls never has a shoe in the deck', () => {
+  for (const warm of [100, 107, 115, 122, 130]) { const { f, body } = person(); f.play('walk', { over: 0.2 }); let z = 0, v = -1.15; for (let i = 0; i < warm + 100; i++) { const t = (i - warm) / 60; if (i === warm) f.play('idle', { over: 0.5 }); if (t >= 0) { v = t < 0.5 ? 1.5 * (1 - t / 0.5) : 0; f.quick = t < 0.5; f.stoop = t < 0.5 ? 0.8 : 0; if (t >= 0.5 && !f.down.on && !f.stepping) f.down.fall([0, 0, z + 0.44], Math.PI, { kind: 'back', g: 1 }); } z += v / 60; Object.assign(f, { x: 0, z, vx: 0, vz: v }); body.speed(t < 0 ? f.paces(1.15, 0, -1.15, 1 / 60) : 1); f.step(1 / 60); f.advance(1 / 60); body.pose(true); if (t >= 0 && t < 1.3) for (const n of ['ball_l', 'ball_r']) assert.ok(f.ofBone(n).y > 0.03, `${n} ${f.ofBone(n).y.toFixed(3)} at ${t.toFixed(2)} s`); } assert.ok(f.down.on); }
+});
+test('a load bends the trunk to the other side, hard work bends the knees, and both end when nobody asks for them', () => {
+  const { f, body } = person(), go = (o) => { for (let i = 0; i < 120; i++) { Object.assign(f, o); f.step(1 / 60); f.advance(1 / 60); body.pose(true); } return [f.ofBone('neck_01').x - f.ofBone('pelvis').x, f.ofBone('pelvis').y]; }; f.play('idle', { over: 0 });
+  const [x0, y0] = go({}), [xr] = go({ load: { side: 1, kg: 22 } }), [xl] = go({ load: { side: -1, kg: 22 } }), [, y1] = go({ effort: 1 }), [x2, y2] = go({}); assert.ok(xr < x0 - 0.02 && xl > x0 + 0.02, `${x0} ${xr} ${xl}`); assert.ok(y1 < y0 - 0.03, `${y0} ${y1}`); assert.ok(Math.abs(x2 - x0) < 0.02 && Math.abs(y2 - y0) < 0.015, `${x2} ${y2}`);
+});

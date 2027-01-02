@@ -217,6 +217,10 @@ The example is the forward missile compartment. Until the owner has seen it, oth
 
 40 to 55 are up and to be seen in the whole boat, the others are in their berths or behind doors. The repair teams and the stations of the game are never cut. No corridor has anybody who just stands there.
 
+**Who wakes.** Sleepers and people off duty get up when their own compartment is in danger: a hole that is still open, water, a machine torn apart less than 90 s ago, or water next door with the door between open (`threats()` in `crew/teams.js`). They go to an emergency place that is safe or to a dry compartment, and back about 25 s after it is over. Sleepers elsewhere sleep on. Of those behind drawn curtains, who are not drawn, some come out while nobody looks into that room and fewer than 54 are up. So the way from the berths to the doors stays passable in a torn room.
+
+**Weight and effort.** Whoever lays hands on a thing says for every picture what it costs, and it fades when nobody does: `f.load = { side: -1 left or 1 right, kg }` (the trunk leans to the other side, full at 22 kg) and `f.effort` 0 to 1 (hips up to 6 cm lower, feet apart, heavier breath). Neither changes how fast anybody walks.
+
 ### Weaker computers
 
 `aboard/scale.js` gives one object, worked out from the chosen graphics quality: how far people move in every picture, how many loose things and drops, how often screens and cameras are drawn, size of reflections. **High stays as it is, or better.** Everybody who adds something that can be had in less reads it from there; nobody asks for the quality by themselves.
