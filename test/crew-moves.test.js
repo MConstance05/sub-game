@@ -18,9 +18,9 @@ const sound = (r) => { each(r, 'seatGo', 0, 'travels while seated'); each(r, 'ju
 
 // The owner: forty to fifty-five of the crew up and about, the others resting or at work out of sight
 const few = (r) => assert.ok(r.about.least >= 40 && r.about.most <= 55, `${r.about.least} to ${r.about.most} are about`);
-test('on an ordinary day people come on duty and go to rest in turns, and about fifty are up', async () => { const r = await run('day', '--unseen', '--seconds', '300'); assert.deepEqual([r.own.climbs, r.own.eye, r.own.drawn], [true, true, false], 'whoever plays sees their own body on a ladder'); assert.ok(r.own.others > 0); few(r); assert.ok(r.about.changes >= 4, `${r.about.changes} changes`); assert.deepEqual(r.lost, []); });
+test('on an ordinary day people come on duty and go to rest in turns, and about fifty are up', async () => { const r = await run('day', '--unseen', '--seconds', '300'); few(r); assert.ok(r.about.changes >= 4, `${r.about.changes} changes`); assert.deepEqual(r.lost, []); });
 test('an emergency sends everybody who is up to their place on foot, and home again', async () => {
-  const r = await run('alarm', '--seconds', '110', '--alarm', '7.3', '--over', '50'); few(r); sound(r); each(r, 'behind', 0.01, 'an arm reaches behind the back');
+  const r = await run('alarm', '--seconds', '110', '--alarm', '7.3', '--over', '50'); few(r); sound(r); assert.deepEqual([r.own.climbs, r.own.eye, r.own.drawn], [true, true, false], 'whoever plays sees their own body on a ladder'); assert.ok(r.own.others > 40); each(r, 'behind', 0.01, 'an arm reaches behind the back');
   each(r, 'hinge', 0.01, 'an elbow bends sideways'); for (const p of r.away) assert.ok(!p.none && p.stuck < 8, `${p.id} is stuck (${p.phase})`);
 });
 test('a boat that leans and is hit moves nobody over the floor in their seat, or into anybody', async () => { sound(await run('sea', '--seconds', '45', '--roll', '18', '--jolt', '7')); });
