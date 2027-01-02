@@ -47,7 +47,7 @@ const APART = 1; // the layer on which one thing at a time is drawn
 const mail = new MessageChannel(), turns = []; mail.port1.onmessage = () => turns.shift()?.();
 const pause = () => new Promise((next) => { if (document.hidden) { turns.push(next); mail.port2.postMessage(0); } else setTimeout(next); });
 
-export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, survey, waterline, deepNuke, orbital }) {
+export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, survey, waterline, deepNuke, orbital, airCrash }) {
   const spare = new THREE.Group(), gl = renderer.getContext(); // the spare things are kept for good: a program is thrown away once nothing uses it
 
   // Until the graphics card has done all it was given. The browser hands work over without waiting, and a click would have to wait behind it
@@ -67,7 +67,7 @@ export function createWarmUp({ renderer, scene, camera, ocean, effects, echoes, 
       () => [1, 2, 3].map((k) => { const boat = createSubmarine(); boat.userData.pod([1, 1, 0, 0.3, k === 1 ? 1 : 0, k]); return boat; }), // what else the launcher in the deck can be
       () => { const half = createSubmarine(); half.userData.slice(-99, 0); return [half]; }, // with the torn ends of a boat that has broken in two
       () => [createSeaRocket(), createCanister(), createIcbm('regular'), createIcbm('deep'), createSail(), createScrap(), createTorpedo(), createNeedle(), createNukeTorp(), createBooster(), createMissile('cruise'), createMissile('tomahawk'), createHyper(), createCapsule(), createCapsule('cap'), createCapsule('tube'), createSalvoRocket(), createDart('anti'), createDart('sam'), createDart('shield'), createDart('slim'), createRound(), createDecoy(), createArray()],
-      () => [hurtShip()], warships, carriers, homesWarm, decksWarm, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm,
+      () => [hurtShip()], warships, carriers, homesWarm, decksWarm, () => [createContainer(), createTowed(), createBait(), createTether(), createPlane(), createHeli(), createLightTorpedo(), createHellfire(), createBuoy(), createWhale()], jetsWarm, () => airCrash.warm(),
       () => [...effects.samples(), ...echoes.samples(), ...survey.samples(), createDrone(), createMine()],
     ]) { spare.add(...make(), new THREE.Group()); await pause(); }
     spare.traverse((o) => { o.visible = true; });

@@ -37,7 +37,7 @@ export function jetsWarm() {
 function wings(stage, o, q, d) {
   const u = o.userData, torn = q.wo ?? 0, new_ = u.torn === undefined ? 0 : torn & ~u.torn; u.torn = torn; if (!new_) return; const fx = stage.effects;
   for (const i of [0, 1]) { const w = new_ & (1 << i) && u.view.wing(i); if (!w) continue; const side = i ? 1 : -1, away = rand(9, 17) * side, p = w.at, v = [d[0] * q.v * 0.7 - d[2] * away, d[1] * q.v * 0.7 + rand(5, 12), d[2] * q.v * 0.7 + d[0] * away];
-    stage.debris.push({ o: stage.scene.add(w.o).children.at(-1), size: 1, big: true, burns: 7, tumble: [rand(1.2, 2), rand(0.3, 0.8) * side, rand(3.5, 5.5) * side], x: p.x, y: p.y, z: p.z, vx: v[0], vy: v[1], vz: v[2], h: q.h, p: q.p, r: q.r, t: 0 });
+    if (!stage.airCrash.wing(q, i, v)) stage.debris.push({ o: stage.scene.add(w.o).children.at(-1), size: 1, big: true, burns: 7, tumble: [rand(1.2, 2), rand(0.3, 0.8) * side, rand(3.5, 5.5) * side], x: p.x, y: p.y, z: p.z, vx: v[0], vy: v[1], vz: v[2], h: q.h, p: q.p, r: q.r, t: 0 });
     for (let n = 0; n < 40; n++) fx.emit('tracer', p.x + j(3), p.y + j(1), p.z + j(3), v[0] + j(60), v[1] + j(50), v[2] + j(60), rand(0.08, 0.24), rand(0.3, 0.9), 0, 1); for (let n = 0; n < 16; n++) fx.emit('soot', p.x + j(3), p.y + j(1.5), p.z + j(3), v[0] * 0.85 + j(12), v[1] * 0.85 + j(10), v[2] * 0.85 + j(12), rand(0.8, 2.2), rand(0.8, 2), 2, 0.55); }
 }
 // Two aircraft touch: a burst of sparks and scraps, and with a full hit one ball of fire for both
@@ -82,8 +82,9 @@ export function drawJet(stage, q, dt, seen) {
     bays: q.do === 1 ? 1 : 0, side: q.do === 2 ? 1 : 0, pitch: clamp(cp * 0.85 + nod * 0.3, -1, 1), roll: q.fa ? 0.6 : clamp(cr * 0.8 + roll * 0.3, -1, 1), yaw: q.fa ? 0.3 : cy, load: wet, loadL: wing(1), loadR: wing(-1), night: dark, ...(q.ld !== undefined && { stores: { kind: KINDS[q.ld], left: q.mw, heat: q.hm } }) }, dt);
   u.view.shield(q.shield, SHIELD); u.view.details.visible = within(u, far, 380); u.lamps.visible = !q.fa && !q.lo && !q.ed && !q.wo && !(q.sc && worn(q.sc) > 0.55); // hurt, it goes dark
   if (!q.fa && q.bu > 0.25 && q.y < 160) shine(q.x - d[0] * 11, q.y - d[1] * 11, q.z - d[2] * 11, 0xff9a50, 34, 1.3 * q.bu * (0.85 + 0.3 * Math.random()), q.shield ?? false); // its flames light the deck and the sea under it, but not what a raised deflector covers
-  if (q.fa) { // it tumbles down in flames, and leaves a rope of black smoke
-    stage.plumes.lay(o, q.x - d[0] * 5, q.y - d[1] * 5, q.z - d[2] * 5, ...d, 'burnt'); o.rotation.z += (u.spin = (u.spin ?? 0) + dt * (q.wo === 2 ? -5.6 : q.wo ? 5.6 : 4.2)); // the side without a wing goes down first
+  if (q.fa) { // it comes down in flames, and leaves a rope of black smoke. Which way it turns the host says (src/sim/fall.js)
+    if (stage.airCrash.falling(q, o, dt)) { stage.plumes.stop(o); return; }
+    stage.plumes.lay(o, q.x - d[0] * 5, q.y - d[1] * 5, q.z - d[2] * 5, ...d, 'burnt');
     return;
   }
   for (const i of [0, 1]) if (q.ed & (1 << i)) { // a dead engine smokes. The flames in it belong to the model

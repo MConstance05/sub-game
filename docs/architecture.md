@@ -64,6 +64,7 @@ Where things are and which lines not to cross, for whoever starts working here. 
 | How the islands look | Ground `view/seabed.js`, trees and stones `view/plants.js`, buildings and lanes `view/homes.js`, surf `view/water.js`, shadows `view/sunshade.js` | the pictures of the visual skill |
 | Something large that changes the ground | `setWorks` in `sim/terrain.js`, `keepClear` in `view/plants.js`. Both before the first map | `isles` test |
 | Work on the carrier's deck | `sim/flightdeck.js` (who may move when), `sim/decktugs.js` (tugs, and `YARD`: where they wait), `sim/deckway.js` (how wheels and tow bars follow a way), `sim/deckroom.js` (who needs which piece of deck). Drawn by `view/deckops.js` and `view/hangar.js`; carts that only look busy: `view/decktraffic.js` | `flightdeck`, `deckway` tests |
+| How an aircraft falls and hits the sea | `sim/fall.js` (the way down, `crash` with speed and angle), `view/aircrash.js` (what it breaks into, fire, floating, sinking), `view/airwreck.js` (pieces cut out of the models), `view/crashwater.js` (spray, foam, waves). Pictures and film: `crash.mjs` of the visual skill | `fall` test |
 | A computer captain | `sim/captains.js`, `PRACTICE.captains` | `game` tests |
 
 ## What to run

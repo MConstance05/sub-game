@@ -765,7 +765,7 @@ function happen(e) {
     }
     case 'airFight': sound.report(); hud.note(`Your helicopter is in a gunfight with ${who(e.by)}'s helicopter<small>J moves it away</small>`, 'ribbons', 4500, 'warn'); break;
     case 'doorGun': stage.doorGun(e); sound.gatling(sound.at(e.x, e.y, e.z, 1500)); break;
-    case 'crash': stage.crash(e); sound.boom(sound.at(e.x, e.y, e.z, 2400), e.k === 'heli' ? 0.7 : 1); if (e.w) sound.splash(sound.at(e.x, 0, e.z, 1500)); break;
+    case 'crash': stage.crash(e); if (e.fa !== 5) sound.boom(sound.at(e.x, e.y, e.z, 2400), e.k === 'heli' ? 0.7 : 1); if (e.w) sound.splash(sound.at(e.x, 0, e.z, 1500)); break;
     case 'count': sound.report(); break;
     case 'bay': sound.bay(); break;
     case 'pod': sound.bay(); if (e.w) hud.note('Canister launcher coming up<small>It waits for your aim. Hold 7 again to fold it away</small>', 'ribbons', 4500, 'good'); else if (e.k) hud.note(`${POD[e.k]} coming up<small>It looks round and fires by itself. Stay on the surface. 7 folds it away</small>`, 'ribbons', 4500, 'good'); break;
