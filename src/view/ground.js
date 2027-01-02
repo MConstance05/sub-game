@@ -66,9 +66,11 @@ const BAKE = /* glsl */ `
   void main() { float e = 1.0 / 1024.0; vec2 u = vAt * 0.5 + 0.5, m = made(u); vec2 s = vec2(made(u + vec2(e, 0.0)).x, made(u + vec2(0.0, e)).x) - m.x; gl_FragColor = vec4(m, clamp(s / e * (uStone > 0.5 ? 0.045 : 0.05) + 0.5, 0.0, 1.0)); }`;
 export async function bakeGround(renderer) {
   const u = { uStone: { value: 1 } }, mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: u, vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BAKE });
-  const scene = new THREE.Scene(), eye = new THREE.Camera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; scene.add(quad); await renderer.compileAsync(scene, eye);
-  const was = renderer.getRenderTarget(); for (const [name, stone] of [['uRock', 1], ['uGrit', 0]]) {
-    const t = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8 });
+  const scene = new THREE.Scene(), eye = new THREE.Camera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false; scene.add(quad);
+  const [rock, grit] = [0, 1].map(() => new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8 }));
+  // A picture needs another program than the screen does, so it is asked for with the picture in place. Otherwise the drawing below asks for it, and the page stands still until it is there
+  let was = renderer.getRenderTarget(); renderer.setRenderTarget(rock); const ready = renderer.compileAsync(scene, eye); renderer.setRenderTarget(was); await ready;
+  was = renderer.getRenderTarget(); for (const [name, stone, t] of [['uRock', 1, rock], ['uGrit', 0, grit]]) {
     u.uStone.value = stone; renderer.setRenderTarget(t); renderer.render(scene, eye); shared[name].value = t.texture;
   }
   renderer.setRenderTarget(was); quad.geometry.dispose(); mat.dispose();
