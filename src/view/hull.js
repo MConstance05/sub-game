@@ -105,7 +105,7 @@ const WETTED = /* glsl */ `
           if (uLap.x > 0.0) { vec2 line; lineAt(vHull.xz, line, lapStir); lapOn = uLap.x; lapHigh = vSeaPos.y - line.x; lapMark = line.y; }
           vec4 wet = wetAt(vHull); if (wet.r + wet.g + wet.b > 0.01) {
           bool sail = vHull.y > 6.04 && vHull.z > -23.6 && vHull.z < -9.0, wing = vPaint.z > 2.5 && vPaint.z < 3.5, fin = wing && vHull.z > 38.0 && abs(vHull.x) < 0.6; // the fins and the sail stand upright: there the water runs straight down, not round the hull
-          float down = sail || fin ? 13.0 - vHull.y : wing ? abs(vHull.x) : abs(atan(vHull.x, vHull.y)) * 5.6, along = vHull.z + (vHull.x > 0.0 ? 57.0 : 0.0), flat_ = sail || fin ? 0.0 : wing ? 1.0 : smoothstep(4.6, 5.8, vHull.y);
+          float down = sail || fin ? 13.0 - vHull.y : wing ? abs(vHull.x) : abs(atan(vHull.x, vHull.y)) * 5.6, along = vHull.z + (vHull.x > 0.0 ? 57.0 : 0.0) - LAPSOFT * 0.5 * uLap.y * down, flat_ = sail || fin ? 0.0 : wing ? 1.0 : smoothstep(4.6, 5.8, vHull.y);
           if (fin) { float out_ = max(vSeaPos.y - uSeaAt, 0.0); wet.g *= exp(-out_ * 0.32); } // the hull below it may still be deep, but its top has been out for a while
           vec2 at = vec2(along, down); float broad = texture2D(uNoise, at / 21.0).r, close = texture2D(uNoise, at / 6.3 + 0.4).g; wetGrain = texture2D(uNoise, at / 3.1).b;
           damp = smoothstep(-0.06, 0.30, wet.r - (broad * 0.55 + close * 0.30 + wetGrain * 0.15) * 0.86 + 0.06) * smoothstep(0.0, 0.05, wet.r);

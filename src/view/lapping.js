@@ -47,7 +47,7 @@ const material = () => new THREE.ShaderMaterial({
       float side = c.w, over = smoothstep(0.75, 0.30, side), D = max(c.x, 0.0) / max(side, 0.30); // over: the steel lies flat under the water here, so that it runs thin over it
       vec3 to = cameraPosition - vW; float dist = length(to), close = exp(-dist / 320.0), px = clamp(dist * 0.0009, 0.01, 0.6); vec3 v = to / dist;
       // Slow whirls carry the foam about: the pattern is turned a little, here one way and there the other
-      vec2 p = q.xz; float t = uTime, w1 = texture2D(uNoise, p / 31.0 + vec2(0.0, t * 0.006)).r - 0.5, w2 = texture2D(uNoise, p.yx / 17.0 - vec2(t * 0.009, 0.0)).g - 0.5; vec2 e = p + vec2(w1, w2) * (5.0 + 3.0 * s.y) + vec2(sin(t * 0.23 + p.y * 0.31 + w1 * 6.0), cos(t * 0.19 + p.x * 0.6 + w2 * 6.0)) * 0.55;
+      vec2 p = vec2(q.x, water_(q.z)); float t = uTime, w1 = texture2D(uNoise, p / 31.0 + vec2(0.0, t * 0.006)).r - 0.5, w2 = texture2D(uNoise, p.yx / 17.0 - vec2(t * 0.009, 0.0)).g - 0.5; vec2 e = p + vec2(w1, w2) * (5.0 + 3.0 * s.y) + vec2(sin(t * 0.23 + p.y * 0.31 + w1 * 6.0), cos(t * 0.19 + p.x * 0.6 + w2 * 6.0)) * 0.55;
       float n1 = texture2D(uNoise, e / 14.0).r, n2 = texture2D(uNoise, e / 5.3 + n1 * 0.05).g, n3 = mix(0.5, texture2D(uNoise, e.yx / 2.1 + n1 * 0.05).b, close), n4 = mix(0.5, texture2D(uNoise, p / 0.71 + w1).r * 0.6 + texture2D(uNoise, p.yx / 0.29 + w2).g * 0.4, exp(-dist / 70.0)), pat = n1 * 0.20 + n2 * 0.30 + n3 * 0.24 + n4 * 0.26, web = smoothstep(0.075 + px * 0.10, 0.0, abs(texture2D(uNoise, e / 21.0 + (vec2(n3, n4) - 0.5) * 0.025).r - 0.5)) * 0.8 + smoothstep(0.085 + px * 0.16, 0.0, abs(texture2D(uNoise, e.yx / 9.0 + 0.37 + (vec2(n4, n3) - 0.5) * 0.03).g - 0.5)) * 0.7;
       float lap = lapAt(q.xz, s.x), live = clamp(0.30 + 0.9 * s.x + 0.7 * s.y, 0.0, 1.3) * mix(0.35, 1.0, calm);
       // The seam against the steel is widest where a wave has just run down again. Outside it threads drift off and thin out
@@ -61,8 +61,10 @@ const material = () => new THREE.ShaderMaterial({
       float back = pow(max(dot(-v.xz, normalize(uSun.xz)) * 0.5 + 0.5, 0.0), 2.0), fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, v), 0.0), 5.0), nh = max(dot(N, normalize(uSun + v)), 0.0); vec3 col = mix((vec3(0.012, 0.085, 0.135) + vec3(0.012, 0.17, 0.165) * (0.24 + slope) * (0.35 + 0.65 * back)) * uAir, skyColor(normalize(m)), min(fres, 0.6)) + vec3(1.0, 0.93, 0.78) * uKey * pow(nh, 400.0) * 0.7;
       float milk = clamp((seam * 0.30 * live * (1.0 - 0.6 * over) + drift * 0.16 * live + min(wash, 0.8) * 0.16) * (0.5 + n1), 0.0, 0.4); // fine bubbles just under it
       #ifdef LAPSOFTER
-      float soft_ = exp(-pow(D / (0.35 + 1.5 * n1 * n1 + 0.5 * n2 + 1.2 * s.x + px), 1.3)) * (1.0 - 0.5 * over), lace_ = pat * 0.75 + n4 * 0.25; milk = clamp(milk + soft_ * (0.18 + 0.60 * n1), 0.0, 0.68);
-      foam = max(foam, smoothstep(0.66 - 0.22 * soft_ - 0.12 * s.x, 0.86 - 0.18 * soft_, lace_) * soft_ * 0.85);
+      float soft_ = exp(-pow(D / (0.35 + 1.5 * n1 * n1 + 0.5 * n2 + 1.2 * s.x + px), 1.3)) * (1.0 - 0.5 * over); milk = clamp(milk + soft_ * (0.18 + 0.60 * n1), 0.0, 0.68);
+      float rub = uLap.y * exp(-D / 0.45) * (1.0 - 0.5 * over), fine_ = mix(0.5, texture2D(uNoise, vec2(p.y / 2.9, D / 0.9 + n2 * 0.5)).g * 0.6 + texture2D(uNoise, vec2(p.y / 0.8, D / 0.34 + n3 * 0.5)).b * 0.4, close); // rubbed along the skin: fine bubbles, drawn out
+      foam = max(foam, smoothstep(0.62 - 0.24 * rub, 0.84 - 0.20 * rub, fine_) * rub * 0.75); milk = clamp(milk + 0.22 * rub, 0.0, 0.72);
+      foam = max(foam * 0.6, webbed(p, soft_ * (0.55 + 0.5 * s.x), close) * smoothstep(0.0, 0.3, soft_) * 0.9);
       foam *= smoothstep(-0.55, -0.10, c.x + (n3 - 0.5) * 0.3); milk *= smoothstep(-0.55, -0.10, c.x + (n3 - 0.5) * 0.3); bodied *= smoothstep(-0.55, -0.10, c.x + (n3 - 0.5) * 0.3); // the net lies a little nearer to the eye than the sea: what of it lies over the steel would end in a straight line there
       #endif
       vec3 white = mix(vec3(0.50, 0.64, 0.71), vec3(0.94, 0.98, 0.98), clamp(0.55 + (n2 + n3 - 1.0) * 1.1, 0.0, 1.0)) * uAir; for (int i = 0; i < ${NEAR_MOST}; i++) { if (i >= uNear) break; vec4 l = uNearAt[i]; vec3 o = l.xyz - vW; float k = dot(o, o) / (l.w * l.w); if (k < 1.0) white += sqrt(uNearCol[i].rgb) * (1.0 - k) * (1.0 - k) / (1.0 + 14.0 * k) * 0.35; }
@@ -75,8 +77,8 @@ export function createLapping(scene) {
   const g = new THREE.PlaneGeometry(38, 138, 19, 55).rotateX(-Math.PI / 2), all = [], nets = Array.from({ length: NETS }, () => { const m = new THREE.Mesh(g, material()); m.frustumCulled = false; m.renderOrder = 5.14; m.visible = false; scene.add(m); return m; });
   return {
     // Once a frame for a boat near the surface. calm: 0 while it bursts out and falls back, which has water of its own (subsea.js). b: what is remembered about it, u: the uniforms of its paint, o: where it is drawn, place(s, L): where on the sea s metres ahead and L to starboard is
-    follow(b, u, o, { sp, sin, cos, v, far, pour, dt, place, calm }) {
-      const on = clamp((SEEN - far) / 200, 0, 1) * calm, k = (b.lap ??= { sea: new Float32Array(POSTS * 2), mark: new Float32Array(POSTS * 2), stir: new Float32Array(POSTS * 2), run: new Float32Array(POSTS * 2), fresh: true }); u.uLap.value.set(on, clamp((v - 4) / 6, 0, 1)); if (!on) { k.fresh = true; return; }
+    follow(b, u, o, { sp, sin, cos, v, gone = 0, far, pour, dt, place, calm }) {
+      const on = clamp((SEEN - far) / 200, 0, 1) * calm, k = (b.lap ??= { sea: new Float32Array(POSTS * 2), mark: new Float32Array(POSTS * 2), stir: new Float32Array(POSTS * 2), run: new Float32Array(POSTS * 2), fresh: true }); u.uLap.value.set(on, clamp((v - 4) / 6, 0, 1), gone); if (!on) { k.fresh = true; return; }
       const x0 = o.position.y;
       for (let i = 0; i < POSTS; i++) { const z = i * STEP - 56, s = -z, wide = Math.max(1, radiusAt(clamp(z, -53, 55)) * 0.9), high = x0 + sp * s, line = u.uLine.value[i], stir = u.uStir.value[i], gush = pour(z);
         for (let n = 0; n < 2; n++) { const j = i * 2 + n, [x, y] = place(s, n ? wide : -wide), sea = floatsAt(x, y, shared.uTime.value) + lowWave(x, y) + riseAt(x, y), on_ = sea - high; // on_: how far up the hull it stands

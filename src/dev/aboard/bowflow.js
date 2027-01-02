@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { shared, waveHeight, SURFACE_GLSL, SEEN, SKY } from '../../view/water.js';
 import { lowWave } from '../../view/risingsea.js';
 import { NEAR_GLSL, NEAR_MOST } from '../../view/nearshader.js';
+import { WEBBED } from '../../view/lapshader.js';
 
 const ROWS = 105, COLS = 97, FROM = -24, TO = 98, WIDE = 44, K = 0.60, M = 6, AHEAD = 3.2, BOATS = 3; // rows along, from metres ahead of the stem to metres behind it; the crest: how fast it opens, how round its front is, how far ahead it stands
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, R = Math.random, j = (k) => (R() - 0.5) * k;
@@ -59,7 +60,7 @@ const material = () => new THREE.ShaderMaterial({
       vW = vec3(w.x, a.y + f.x, w.y); float top = aHull.x < -50.0 ? -50.0 : (uBoat * vec4(position.x, aHull.x, position.z + uPlaceZ, 1.0)).y; vHow = vec4(f.x, f.y, f.z, vW.y - top); vQ = vec3(q, aHull.x < -50.0 ? 0.0 : 1.0);
       vec4 mv = viewMatrix * vec4(vW, 1.0); gl_Position = projectionMatrix * mv; float dist = length(mv.xyz), by = (0.10 + min(dist * 0.0016, 1.5)) * dist / max(abs(cameraPosition.y - vW.y), dist * 0.06) * smoothstep(-0.25, 0.25, vHow.w); vec4 z = projectionMatrix * vec4(mv.xyz * (1.0 - min(by / dist, 0.3)), 1.0); gl_Position.z = z.z / z.w * gl_Position.w; }`.replace('uniform vec4 uPlace;', 'uniform vec4 uPlace; uniform float uPlaceZ;'),
   fragmentShader: /* glsl */ `
-    varying vec3 vW, vN; varying vec4 vHow; varying vec3 vQ; uniform sampler2D uNoise, uRipple; uniform vec4 uFlow, uPlace; uniform float uSurge, uDry, uTime, uUnder, uFogDensity; uniform vec3 uSun, uFog; ${SKY} ${SEEN} ${NEAR_GLSL} ${FOAM}
+    varying vec3 vW, vN; varying vec4 vHow; varying vec3 vQ; uniform sampler2D uNoise, uRipple; uniform vec4 uFlow, uPlace; uniform float uSurge, uDry, uTime, uUnder, uFogDensity, uPlaceZ; uniform vec3 uSun, uFog; ${SKY} ${SEEN} ${NEAR_GLSL} ${FOAM} ${WEBBED}
     float quiet(float s, float o) { float w = clamp(0.8 + 0.27 * (s - 6.0), 0.5, 8.5) * 1.35; return s < 4.0 ? 0.0 : o < w * 1.35 ? 1.0 : 0.55 * exp(-o / (w * 1.4)); } // the most foam there can be beside the hull
     void main() {
       if (uUnder > 0.5) discard; float s = vQ.x, L = abs(vQ.y), h = vHow.x, e = vHow.y, o = vHow.z, on = step(0.5, vQ.z), deep = on > 0.5 ? vHow.w : 9.0; if (deep < -0.9) discard; float bare = deep; deep = max(deep, 0.0); // the hull itself hides what is inside it
@@ -82,11 +83,12 @@ const material = () => new THREE.ShaderMaterial({
       float over = (1.0 - uDry) * push * on * smoothstep(5.0, 16.0, s) * smoothstep(1.5, -2.5, o) * (0.30 + 0.45 * n0), much = clamp(max(max(crest * 1.05, heavy), max(max(left_, fringe), over)), 0.0, 1.0);
       // On a steep face the pattern goes along the face, or it is drawn out into stripes. The crest keeps its place, so nothing jumps there
       float a_ = L / ${(K * K).toFixed(3)} / sqrt(${(M * M).toFixed(1)} + L * L / ${(K * K).toFixed(3)}), x1 = e / (e > 0.0 ? mix(9.6, 2.9, smoothstep(1.0, 8.5, L)) : 5.0), rise = uFlow.x / (1.0 + pow(L / 17.0, 2.2)) * (1.0 - exp(-x1 * x1)); vec2 face = vec2(1.0, -a_ * sign(vQ.y)) / sqrt(1.0 + a_ * a_) * sign(e) * rise * 0.60;
-      float foam = froth_(vec2(gone / 1.15, vQ.y) + face, much, dist), high_ = gHigh;
+      // Along the side it is the web that the water beside the hull and on its paint shows too (WEBBED): one mass that lies still in the sea
+      float beside = smoothstep(9.0, 20.0, s), foam = froth_(vec2(gone / 1.15, vQ.y) + face, max(crest * 1.05, much * (1.0 - 0.9 * beside)), dist), high_ = mix(gHigh, 0.12 + 0.34 * n2 + 0.34 * n3 + 0.16 * n4, beside); foam = max(foam, webbed(vec2(vQ.y, gone + uPlaceZ), much * 1.05 * beside, close) * 0.95);
       // The skin of water over the nose gets thinner and thinner, and where it ends it gathers into a thin, uneven white line
-      float line = on * uDry * exp(-pow(deep / (0.07 + 0.10 * n2 + 0.05 * push + dist * 0.0006), 2.0)) * smoothstep(0.26, 0.50, n1 * 0.4 + n3 * 0.6 + 0.10 * push) * smoothstep(0.0, 0.03, deep), threads = on * uDry * smoothstep(0.05, 0.0, abs(n2 * 0.6 + n3 * 0.4 - 0.5)) * smoothstep(0.9, 0.1, deep) * 0.30; foam = clamp(max(foam, max(line * 0.95, threads)), 0.0, 1.0);
+      float line = on * uDry * exp(-pow(deep / (0.07 + 0.10 * n2 + 0.05 * push + dist * 0.0006), 2.0)) * smoothstep(0.26, 0.50, n1 * 0.4 + n3 * 0.6 + 0.10 * push) * smoothstep(0.0, 0.03, deep) * smoothstep(16.0, 7.0, s), threads = on * uDry * smoothstep(0.05, 0.0, abs(n2 * 0.6 + n3 * 0.4 - 0.5)) * smoothstep(0.9, 0.1, deep) * 0.30; foam = clamp(max(foam, max(line * 0.95, threads)), 0.0, 1.0);
       ${WHITE('high_ - 0.5')}
-      float milk = clamp(much * 0.62 * (0.5 + n1), 0.0, 0.62); col = mix(col, vec3(0.10, 0.36, 0.40) * uAir, milk); // air beaten into it
+      float milk = clamp(much * mix(0.62, 0.42, beside) * (0.5 + n1), 0.0, 0.62); col = mix(col, vec3(0.10, 0.36, 0.40) * uAir, milk); // air beaten into it
       float body = smoothstep(0.03, 0.42, h + (pat - 0.5) * 0.22 * smoothstep(1.0, 0.2, h)), glass = on > 0.5 ? (1.0 - exp(-deep * 1.25)) * mix(1.0, 1.25, fres) : 1.0, alpha = 1.0 - (1.0 - foam * 0.96) * (1.0 - max(body, milk) * glass); alpha *= uFlow.w * smoothstep(${TO.toFixed(1)}, ${(TO - 20).toFixed(1)}, s + (n0 - 0.5) * 14.0) * smoothstep(${WIDE.toFixed(1)}, ${(WIDE - 9).toFixed(1)}, L); alpha *= smoothstep(-0.16, 0.10, bare + (n3 - 0.5) * 0.34 + (n4 - 0.5) * 0.14); /* this sheet lies a little nearer to the eye than the sea, so it would reach up the steel and stop there in a straight line: it ends ragged, and the paint goes on with foam of its own (lapshader.js) */ if (alpha < 0.008) discard;
       gl_FragColor = vec4(mix(hazeAt(-v), mix(col, white, foam), exp(-pow(dist * uFogDensity, 2.0))), alpha);
     }`,

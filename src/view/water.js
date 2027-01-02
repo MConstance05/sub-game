@@ -9,6 +9,7 @@ import { mirrorUniforms, MIRROR_GLSL } from './mirrorshader.js';
 import { seaLightUniforms, SHAFT_GLSL } from './sealightshader.js';
 import { groundUniforms, GROUND_GLSL } from './groundshader.js';
 import { driftUniforms, KEELS } from './driftshader.js';
+import { STEEL } from './lapshader.js';
 import { waveUniforms, swellAt, GREAT, SWELL_GLSL, CREST_GLSL } from './waves.js';
 export { GREAT, GREAT_GLSL, SWELL_GLSL, AFLOAT_GLSL, seaUniforms, greatAt, startGreat, startTide, clearWaves, moveWaves, drawWaves, warmWaves, useTerrain, waves, rolling, crestOf, wayOf, landfalls } from './waves.js'; // take them from here: the two files need each other, and this one has to come first
 
@@ -182,13 +183,16 @@ function noiseTexture(size = 512) {
     };
   };
   const soft = [4, 9, 18, 37, 74, 149].map((c, i) => layer(c, 11 + i * 97)), sharp = [5, 11, 23, 47, 95].map((c, i) => layer(c, 701 + i * 53)), fine = [32, 64, 128].map((c, i) => layer(c, 1301 + i * 31));
+  // Cells with walls between them, for the foam along the next submarine (WEBBED in lapshader.js): 1 on a wall, 0 in the middle of a cell
+  let cell = null; if (STEEL.soft) { let q = 4711; const many = 22, at = Float32Array.from({ length: many * many * 2 }, () => (q = (q * 16807) % 2147483647) / 2147483647); cell = (x, y) => {
+    const u = (x / size) * many, v = (y / size) * many, i = Math.floor(u), j = Math.floor(v); let a = 9, b = 9; for (let n = -1; n < 2; n++) for (let m = -1; m < 2; m++) { const k = (((j + n + many) % many) * many + ((i + m + many) % many)) * 2, d = Math.hypot(i + m + at[k] - u, j + n + at[k + 1] - v); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return 1 - Math.min(1, (b - a) / 0.75); }; }
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     let r = 0, g = 0, b = 0, k = 1;
     for (const l of soft) { r += l(x, y) * k; k *= 0.56; }
     k = 1; for (const l of sharp) { g += (1 - Math.abs(l(x, y)) * 1.7) * k; k *= 0.5; }
     k = 1; for (const l of fine) { b += l(x, y) * k; k *= 0.7; }
     const i = (y * size + x) * 4;
-    data[i] = Math.min(255, Math.max(0, 128 + r * 105)); data[i + 1] = Math.min(255, Math.max(0, g * 118 - 25)); data[i + 2] = Math.min(255, Math.max(0, 128 + b * 100)); data[i + 3] = 255;
+    data[i] = Math.min(255, Math.max(0, 128 + r * 105)); data[i + 1] = Math.min(255, Math.max(0, g * 118 - 25)); data[i + 2] = Math.min(255, Math.max(0, 128 + b * 100)); data[i + 3] = cell ? cell(x, y) * 255 : 255;
   }
   const t = new THREE.DataTexture(data, size, size);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
