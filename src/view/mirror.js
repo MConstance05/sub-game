@@ -28,7 +28,7 @@ export function drawMirror(renderer, scene, camera, time, quality) {
 
   // The camera turned over in the plane of the sea, and turned over again within its own picture, so that nothing in it is inside out. What lies below the sea is cut off by its near side
   cam.matrixWorld.copy(m.makeTranslation(0, 2 * level, 0)).multiply(flip).multiply(camera.matrixWorld).multiply(flip); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.position.setFromMatrixPosition(cam.matrixWorld);
-  cam.projectionMatrix.copy(camera.projectionMatrix); cam.near = camera.near; cam.far = camera.far; plane.set(UP, 0.6 - level).applyMatrix4(cam.matrixWorldInverse); clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+  cam.fov = camera.fov; cam.aspect = camera.aspect; cam.near = camera.near; cam.far = camera.far; cam.updateProjectionMatrix(); /* not a copy: who looks out of a boat sees the sea through a near side that is cut at a slant already */ plane.set(UP, 0.6 - level).applyMatrix4(cam.matrixWorldInverse); clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
   const e = cam.projectionMatrix.elements; corner.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clip.multiplyScalar(2 / clip.dot(corner)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
 
   renderer.getDrawingBufferSize(size); const w = Math.max(2, Math.round(size.x * share)), h = Math.max(2, Math.round(size.y * share)), dots = renderer.getPixelRatio(), alpha = renderer.getClearAlpha();
