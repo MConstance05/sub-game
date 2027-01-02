@@ -22,7 +22,18 @@ const AFT = [
 // Deck 1 goes on over the auxiliary machinery, and on deck 2 a walkway leads outside the turbines and round behind the gearbox
 const FLOORS = [...closer.floors.filter((f) => f.id !== 'd1.auxiliary'), ...[{ id: 'd1.auxiliary', y: D1, from: 28, to: 39 }, { id: 'd2.engine.side', y: D2, from: 40.9, to: 46.7, x: [3.1, 5.6] }, { id: 'd2.engine.beside', y: D2, from: 46.7, to: 49.9, x: [1.85, 5.6] }, { id: 'd2.engine.aft', y: D2, from: 49.9, to: 50.95 }, { id: 'd2.engine.stern', y: D2, from: 50.95, to: 51.85, x: [1.75, 5.6] }].map((f) => ({ thick: 0.06, beams: 0.3, ...f }))];
 
-export default {
+// This boat from above for the panel of the hatches (src/ui/deck.js). The hatches there are drawn larger than they are and spread out to be seen and clicked, so the rows set the scale along the boat: KNOTS says which metre
+// lies where in the drawing. Across, the hull is as wide as it was for the boat before
+const KNOTS = [[-65, 12], [-45, 54], [-41, 64], [-36.7, 68], [-25.95, 146], [-22, 160], [-9.2, 206], [-4.3, 221], [16.7, 382], [31, 392], [65, 496]], onPanel = (z) => { const i = Math.max(1, KNOTS.findIndex((k) => k[0] >= z)), [a, b] = [KNOTS[i - 1], KNOTS[i]]; return b[1] - (b[1] - a[1]) * (b[0] - z) / (b[0] - a[0]); };
+const above = ({ hull: { radius: R, nose: N, tail: T }, sail, drive, fins }) => {
+  const M = 79, X = 39 / R, n = (v) => +v.toFixed(1), at = (x, z) => `${n(M + x * X)} ${n(onPanel(z))}`, ring = (l) => `M${[...l, ...l.slice().reverse().map(([x, z]) => [-x, z])].map(([x, z]) => at(x, z)).join('L')}Z`, path = (d, c = 'hull') => `<path class="${c}" d="${d}"/>`;
+  const wide = (z) => (z < N.from ? R * (1 - ((N.from - z) / N.long) ** N.bend) ** (1 / N.bend) : z > T.from ? R * (1 - T.taper * ((z - T.from) / T.long) ** T.bend) : R), cut = (from, to, k) => Array.from({ length: k + 1 }, (_, i) => from + (to - from) * i / k);
+  const [d0, d1] = drive.duct, s = (sail.to - sail.from) / 2, m = (sail.to + sail.from) / 2, blade = sail.wide * 1.1, pairs = (id) => [1, -1].map((q) => { const f = fins.find((e) => e.id === id); return path(`M${f.shape.map(([z, x]) => at(q * Math.max(x, wide(z)), z)).join('L')}`); }).join('');
+  return pairs('bow') + pairs('planes') + path(ring([0, 0.15, 0.4, 0.8, 1.3, 2, 3, 4.5, 6.5, 9, 12, 17].map((d) => N.from - N.long + d).concat(cut(T.from, d0, 12)).map((z) => [wide(z), z])))
+    + path(ring([[drive.radius * 0.9, d0], [drive.radius, d0 + 0.8], [drive.radius * 0.86, d1 - 0.2]])) + path(ring(cut(0, 1, 14).map((u) => u ** 1.8).map((t) => [blade * 2.6 * Math.sqrt(t) * (1 - t) ** 0.8, m - s + 2 * s * t])))
+    + path(`M${at(0, 57)}V${n(onPanel(59.7))}M${M - 17} 434.5H${M + 17}V451.5H${M - 17}Z`, 'fine');
+};
+const next = {
   ...closer, id: 'next', floats: 4.7, /* metres under the sea its middle lies while it is at the surface: 1.7 m of the round hull and all of the deck stand out, as on the real boats of this kind */ sail: { from: -22, to: -9.2, wide: 1.6, top: 13.6 }, name: 'New multipurpose submarine (in development)',
   // as in src/boats/multipurpose.js. The torpedo tubes come out of the skin a metre ahead of their places, where the bow is thinner
   lies: { tube: 3.5, cruise: 4.2, silo: 0.6, anti: 2.1, sam: 2.1, buoy: 1.9, mine: 0.8 }, drone: { x: 4.25, y: -1.4, z: -31.25, out: 0.277, down: 0 }, thrown: { way: [0.9986, 0.052, 0], deep: 0.6, middle: [0, 6.35, 20.74] }, array: [7.98, 0, 60.2], splay: 0.25,
@@ -50,3 +61,5 @@ export default {
     { id: 'engine', name: 'Engine control, with the second helm', at: [1.1, D2, 39.75], facing: Math.PI / 2, orders: ['steer', 'depth', 'engine'], pose: 'stand', use: 'switches' }],
   along,
 };
+next.above = above(next);
+export default next;
