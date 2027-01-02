@@ -36,6 +36,7 @@ export function keepFeet(p, sway, holds, dt, { travels = false } = {}) {
   f.slump = f.knock > 0.15 ? f.knock * 0.8 : clamp(hard - 0.8, 0, 0.6) * 0.5; if (p.shaken > 0) p.shaken -= dt; void shake;
   // On the way down they reach for an edge or a rail, and rest the other hand on the knee that is up; they let go once they stand again
   if (p.falls && !p.up && p.caught > 0 && (p.caught -= dt) <= 0 && p.backs && p.backs.now < p.backs.far - 0.02) p.caught = 0.01; else if (p.falls && !p.up && p.caught <= 0 && p.caught !== -9 && (p.caught = -9)) for (const s of ['l', 'r']) f.hands[s] = keeps(p) === s ? CLUTCH.low[s] : holds.near(p, s, f.size, 1.0) ?? (s === 'l' ? ONKNEE : null);
+  if (p.falls) f.lean = Math.min(f.lean, -6); // the trunk upright: bent over the work they had, the arms would have no room before them
   if (p.falls && p.up && p.falls < 0.45 && (f.hands.l || f.hands.r)) { f.hands.l = f.hands.r = null; p.prop = null; }
   if (p.falls) { p.falls -= dt; if (p.falls <= 0 && !p.up) { p.up = true; p.falls = 0.9; f.play('idle', { over: 0.85 }); } else if (p.falls <= 0) p.falls = 0; if (p.falls) return true; }
   const on = hard > (p.holds ? 0.45 : 0.8) || p.shaken > 0; if (sits || f.climbs || f.lies) { if (on && f.sits && !f.lies && f.rise < 0.02) { f.lean = clamp(f.lean, -2, 8); f.hands.l = SEAT.l; f.hands.r = SEAT.r; p.holds = 'seat'; return true; } if (p.holds) { p.holds = null; f.hands.l = f.hands.r = null; p.left = 0; } return false; }
