@@ -6,7 +6,7 @@ import { USUAL } from '../boats/index.js';
 import { radiusAt as thick } from '../boats/shape.js';
 import { throughWater } from './seabed.js';
 import { wetUniforms, WET_GLSL, GRID } from './wetshader.js';
-import { LAP_GLSL, LAPPED } from './lapshader.js';
+import { LAP_GLSL, LAPPED, STEEL } from './lapshader.js';
 import { SKY } from './water.js';
 
 export const HULL_RADIUS = USUAL.hull.radius, MAX_SCARS = 6, MAX_DENTS = 8, MAX_TEARS = 8;
@@ -162,6 +162,7 @@ export function hullMaterial(options, share, parts = false, coat = null) {
   const mat = throughWater(new THREE.MeshStandardMaterial({ ...options, side: THREE.DoubleSide }));
   const u = share ?? { uScars: { value: Array.from({ length: MAX_SCARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDents: { value: Array.from({ length: MAX_DENTS }, () => new THREE.Vector4(0, 0, 0, 0)) }, uDeep: { value: new Array(MAX_DENTS).fill(0) }, uDented: { value: 0 }, uCrush: { value: 0 }, uFold: { value: new THREE.Vector2(-4, 55) }, uBurn: { value: 0 }, uCut: { value: new THREE.Vector2(...WHOLE) }, uBend: { value: new THREE.Vector2() }, uPress: { value: new THREE.Vector3() }, uHull: { value: new THREE.Matrix4() }, uSail: { value: 0 }, uOpen: { value: 0 }, uStump: { value: 0 }, uTear: { value: Array.from({ length: MAX_TEARS }, () => new THREE.Vector4(0, 0, 0, 0)) }, ...wetUniforms() };
   mat.defines.OWN_LIGHT = parts === 'inside' ? '0.55' : '0.3';
+  if (coat && STEEL.soft) Object.assign(mat.defines, { LAPSOFT: '1.0', LAPSOFTER: 1 });
   if (parts === 'inside') mat.defines.INSIDE = 1;
   const old = parts === 'inside' || parts === 'loose', skin = !old, water = mat.onBeforeCompile;
   mat.userData.damage = u;
