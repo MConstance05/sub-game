@@ -105,15 +105,17 @@ export function createSubSea(stage) {
       const fresh = Number.isNaN(was[0]), bow = at(d, 47), mid = at(d, 0), press = Math.min((v * v) / (2 * G), 3.9) * soft(1.5, 7, v); // press: metres of water that pile up against whatever goes first
 
       // The water on it
+      // How far it has gone, astern counted back. The next submarine goes by where it is drawn: the foam along it lies still in the sea then, as the sea's own does
+      const ahead = front && b.x !== undefined ? (p.x - b.x) * sin - (p.z - b.z) * cos : v * dt; b.gone = ((b.gone ?? 0) + (Math.abs(ahead) < 12 ? ahead : v * dt)) % 34000; b.x = p.x; b.z = p.z;
       if (u) {
         if (u.uSeaAt) { let low = 0; if (rings.length && mid < 14) for (const s of [40, 20, 0, -25]) low = Math.min(low, lowWave(...place(s, 7))); u.uSeaAt.value = at(still, 0) + p.y + low * 1.3 - 3 * Math.min(1, -low) - 7 * soft(0, 1, b.own ?? 0); } b.wet ??= createWetness(); u.uWetMap.value = b.wet.map; u.uWetOn.value = 1;
         const nose = clamp((6.2 - Math.max(bow, 0)) / 4, 0, 1) * (bow > -2 ? 1 : 0); b.due = (b.due ?? 9) + dt; if (b.due > (far < 150 ? 0 : Math.min(0.12, far / 6000))) b.wet.update(o.updateMatrixWorld() ?? o.matrixWorld, time, Math.min(b.due, dt ? 1 : 0), (z) => press * nose * soft(-26, -47, z) + (z > -24 && z < -21 && mid > 5 ? press * 0.35 : 0), 0.7 + 0.06 * v), b.due = 0; // far off it is worked out less often
-        if (above) { lapping.follow(b, u, o, { sp, sin, cos, v, far, dt, place, calm: 1 - soft(0, 1, b.own ?? 0), pour: (z) => b.wet.pourAt(z) }); const lee = far < 900 ? soft(11, 6, mid) : 0; if (lee > 0.02) lees.push({ far, lee, x: p.x, z: p.z, sin, cos }); } else u.uLap.value.x = 0;
+        if (above) { lapping.follow(b, u, o, { sp, sin, cos, v, gone: b.gone ?? 0, lift: flow?.lift ? (z) => flow.lift(b, z) : undefined, far, dt, place, calm: 1 - soft(0, 1, b.own ?? 0), pour: (z) => b.wet.pourAt(z) }); const lee = far < 900 ? soft(11, 6, mid) : 0; if (lee > 0.02) lees.push({ far, lee, x: p.x, z: p.z, sin, cos }); } else u.uLap.value.x = 0;
       }
 
       // Bow waves and wakes: the hull's own, and one for the sail or the masts when the deck is under
       const deck = at(d, 16) - 5.95; b.boil = Math.max(0, (b.boil ?? 0) - dt / 3.5); for (let i = 0; i < N; i++) if (!fresh && dt > 0 && Math.abs(d[i]) < WIDE[i] + 0.5) { const w = (was[i] - still[i]) / dt; if (w > 0.8) b.boil = Math.max(b.boil, clamp((w - 0.8) / 7, 0, 1)); }
-      b.gone = ((b.gone ?? 0) + v * dt) % 34000; const lies = (s) => { const q = at(d, STEM - s), r = at(WIDE, STEM - s); return clamp((q + r * 0.9) / (r * 0.5 + 0.1), 0, 1) * clamp((r + 1.3 - q) / 1.6, 0, 1); }; // 0 where it hangs clear, and where it is well under
+      const lies = (s) => { const q = at(d, STEM - s), r = at(WIDE, STEM - s); return clamp((q + r * 0.9) / (r * 0.5 + 0.1), 0, 1) * clamp((r + 1.3 - q) / 1.6, 0, 1); }; // 0 where it hangs clear, and where it is well under
       if (Math.min(...d) < 7.6) {
         const hull = (b.hull ??= { stem: STEM, long: LONG, draught: 8, screws: flow ? -0.02 : -0.01, flare: 0.1, calm: 0.4, white: 8, tall: flow ? 0 : 0.74, kick: flow ? 0 : 0.45, arms: flow ? 0 : 2.3, half: (s) => at(b.half, STEM - s) }), dip = clamp((bow + 4.5) / 6, 0, 1) * clamp((6.8 - bow) / 2.2, 0, 1);
         if (flow) { if (above && far < 1300) flow.follow(b, o, { v, bow, gone: b.gone, far, dt: fresh ? 0 : dt, place, few, time, sin, cos }); } else if (press > 0.15 && dip > 0.05 && above && far < 1300) pushing.push({ far, high: press * 1.12 * dip, stem: STEM, size: 1, run: b.gone, place, half: (s) => at(b.half, STEM - s), v });
