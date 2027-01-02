@@ -4,7 +4,7 @@ import { CHAIRS } from './crew/chairs.js';
 import { takeLoose } from './loose.js';
 import * as THREE from 'three';
 import { ZONES, portalsOf, seen, beside, zoneAt } from './zones.js';
-import { createRoom, readRoom } from './room.js';
+import { createRoom, readRoom } from './room.js'; import { coarseness } from '../../view/coarse.js';
 import { createPanels } from './panels.js';
 import { makeReady } from './ready.js';
 import { faults } from '../../faults.js';
@@ -15,6 +15,7 @@ export function inWorker(u, more = {}) { if (!worker) { worker = new Worker(new 
 // Unpacked beside the page, not at the moment the graphics card asks for it. The picture is turned over here, because the card does not do that with a picture that is already unpacked
 export async function loadWords(id) { const i = await createImageBitmap(await (await fetch(WORDS[id])).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(i); t.addEventListener('dispose', () => i.close()); t.format = THREE.RedFormat; /* only how much ink there is, no colour: a quarter of the memory, 16 MB less for each room, and the same picture to the last point */ t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; return t; }
 export const loadZone = async (id, apart = true) => { const [data, words] = await Promise.all([apart ? inWorker(FILES[id], { zone: id }) : readRoom(FILES[id]).then((r) => ({ ...r, adrift: takeLoose(id, r) })), loadWords(id)]); return { data, words }; };
+const SMALL = { medium: 7, low: 5 }; // metres up to which small fittings are drawn on slower computers, instead of 9
 const MOST = 2, AHEAD = 2, AT_ONCE = 2; // rooms kept although nobody is near them (each some 25 MB); how many rooms further than those in view are fetched beforehand; how many at the same time
 const VEIL = { white: [0.16, 0.165, 0.155], night: [0.030, 0.014, 0.013], reserve: [0.085, 0.02, 0.012] };
 export function createRooms(boat, surfaces, state, { first = {}, onMade = () => {}, onGone = () => {} } = {}) { // first: rooms that are there already
@@ -32,7 +33,7 @@ export function createRooms(boat, surfaces, state, { first = {}, onMade = () => 
       clock = t; M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); const now = (me.see = seen(portals, eye, M.elements, (d) => open(d) > 0.02)), here = (me.here = zoneAt(...eye)?.id ?? me.here), want = new Set([...now.keys(), ...(here ? beside(portals, here) : []), ...[...now.keys()].flatMap((id) => beside(portals, id))]); /* also what lies behind the rooms in view, so that nothing is missing when doors in a row open */ me.near = want;
       const order = [...want]; for (let k = 1, last = order; k < AHEAD; k++) { last = [...new Set(last.flatMap((id) => beside(portals, id)))].filter((id) => !order.includes(id)); order.push(...last); } for (const id of order) want.add(id); for (const id of order) if (coming.size < AT_ONCE || now.has(id)) fetchIt(id); cover(now);
       let one = false, drew = false; for (const o of made.values()) { const w = now.get(o.id); o.room.group.visible = !!w; if (want.has(o.id)) o.age = t; if (!w) { if (o.fresh && !one && want.has(o.id)) { one = true; if (!o.handed) o.handed = o.room.hand(renderer, [o.panels?.texture]); else if (o.room.mirror(renderer, true)) o.fresh = false; } continue; } // made ready one by one, before somebody sees it
-        o.fresh = false; o.room.mirror(renderer); if (!drew && o.panels?.update(t, renderer)) drew = true; const [x0, y0, x1, y1] = w, sx = 2 / (x1 - x0), sy = 2 / (y1 - y0); own.set(sx, 0, 0, -((x0 + x1) / 2) * sx, 0, sy, 0, -((y0 + y1) / 2) * sy, 0, 0, 1, 0, 0, 0, 0, 1).multiply(M); frustum.setFromProjectionMatrix(own); o.room.cull(frustum, cam.position); }
+        o.fresh = false; o.room.mirror(renderer); if (!drew && o.panels?.update(t, renderer)) drew = true; const [x0, y0, x1, y1] = w, sx = 2 / (x1 - x0), sy = 2 / (y1 - y0); own.set(sx, 0, 0, -((x0 + x1) / 2) * sx, 0, sy, 0, -((y0 + y1) / 2) * sy, 0, 0, 1, 0, 0, 0, 0, 1).multiply(M); frustum.setFromProjectionMatrix(own); o.room.cull(frustum, cam.position, SMALL[coarseness.quality]); }
       const idle = [...made.values()].filter((o) => !want.has(o.id) && !first[o.id]).sort((a, b) => a.age - b.age); while (idle.length > MOST) me.drop(idle.shift().id); return now;
     },
     // For pictures from the sea: which of these can be drawn now. The others are fetched and made ready bit by bit

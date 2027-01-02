@@ -12,5 +12,5 @@ test('a whole boat shows only what lies behind its holes', () => {
   assert.deepEqual(roomsOf([-99, 99], [], at(20, 0, 0)), []); const h = [{ z: -17, a: 1.2, area: 1 }]; assert.deepEqual(roomsOf([-99, 99], h, at(20, 2, -17)), ['control', 'mess'], 'between two decks'); assert.deepEqual(roomsOf([-99, 99], h, at(-20, 2, -17)), [], 'from the other side');
 });
 test('of a piece only what belongs to it is drawn, and on slower computers only what one can look into', () => {
-  assert.deepEqual(stretches([-99, 20], [], undefined), [[-102, 23]]); assert.deepEqual(stretches([-2, 99], [], 6), [[-5, 4], [93, 102]]); assert.deepEqual(stretches([-99, 99], [{ z: -17 }], 6), [[-23, -11]]);
+  assert.deepEqual(stretches([-99, 20], [], undefined), [[-102, 23, true]]); assert.deepEqual(stretches([-2, 99], [], 6), [[-5, 4], [93, 102]]); assert.deepEqual(stretches([-99, 99], [{ z: -17 }], 6), [[-23, -11]]);
 });
