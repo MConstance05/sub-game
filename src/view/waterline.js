@@ -22,13 +22,13 @@ export function createWaterline(renderer) {
         if (uSplit > 0.5) {
           float wave = vN.x < 0.0 ? mix(uWave.y, uWave.x, -vN.x) : mix(uWave.y, uWave.z, vN.x);
           float x = vN.x * uAspect;
-          h = uLine.x + vN.x * uLine.y + vN.y * uLine.z - wave + 0.07 * sin(x * 3.1 + uTime * 3.3) + 0.04 * sin(x * 7.3 - uTime * 4.7);
-          if (h < 0.0) { // under water: only the dark lip where the surface climbs the glass
-            gl_FragColor = vec4(0.0, 0.05, 0.08, 0.55 * smoothstep(-0.10, 0.0, h));
+          h = uLine.x + vN.x * uLine.y + vN.y * uLine.z - wave + 0.035 * sin(x * 2.3 + uTime * 2.6) + 0.018 * sin(x * 5.9 - uTime * 4.1) + 0.05 * (texture2D(uNormals, vec2(x * 0.16 + uTime * 0.05, uTime * 0.07)).b - 0.5);
+          if (h < 0.0) { // under water: only the dark lip where the surface climbs the glass. The two halves run into each other over a finger of water, never along a line
+            gl_FragColor = vec4(0.0, 0.05, 0.08, 0.35 * smoothstep(-0.16, 0.0, h));
             return;
           }
-          edge = exp(-h * 14.0);
-          bend.y += edge * 0.013;
+          edge = exp(-h * 9.0);
+          bend.y += edge * 0.022;
         }
         if (uWet > 0.0) {
           vec2 p = vec2(vN.x * uAspect, vN.y); float e = 0.02, f = film(p);
@@ -36,8 +36,8 @@ export function createWaterline(renderer) {
           bend += g * 0.042; shine = clamp(g.y - g.x, 0.0, 1.0) * 0.22 * uWet;
         }
         vec3 c = texture2D(uAir, clamp(uv + bend, 0.001, 0.999)).rgb;
-        c = c * (1.0 + uAdapt) + (shine + vec3(0.55, 0.8, 0.85) * edge * 0.28) * uDaylight;
-        gl_FragColor = vec4(c, uSplit > 0.5 ? clamp(h / max(fwidth(h), 0.0001), 0.0, 1.0) : 1.0);
+        c = c * (1.0 + uAdapt) + (shine + vec3(0.55, 0.8, 0.85) * edge * 0.10) * uDaylight;
+        gl_FragColor = vec4(c, uSplit > 0.5 ? smoothstep(0.0, 0.055, h) : 1.0);
       }`,
   }));
   quad.frustumCulled = false;

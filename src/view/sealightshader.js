@@ -37,7 +37,7 @@ export const FIELD_GLSL = /* glsl */ `
     vec2 q = cameIn(w, d), a = abs(q - uWideAt[0].xy) / uWideAt[0].z, b = abs(q - uFineAt.xy) / uFineAt.z; float least = d * ${WATER.blur.toFixed(4)};
     gx = broad(gx, least, vec2(1.0, 0.0)); gy = broad(gy, least, vec2(0.0, 1.0)); float far = smoothstep(0.48, 0.40, max(a.x, a.y)), near = uFineAt.w * smoothstep(0.49, 0.40, max(b.x, b.y)) * smoothstep(uFineDeep.w + 14.0, uFineDeep.w + 4.0, d) * smoothstep(uFineDeep.x - 7.0, uFineDeep.x - 2.0, d), k = 1.0;
     if (near < 1.0) k = mix(1.0, netWide(q, d, gx, gy), far); if (near <= 0.0) return vec3(k);
-    vec2 o = normalize(uBent.xz + 1e-4) * min(0.05 + d * 0.006, 0.22); // blue is bent a little more than red, which gives the bright lines their coloured edges
+    vec2 o = normalize(uBent.xz + 1e-4) * min(d * 0.0022, 0.07); // blue is bent a little more than red, a third of a degree: a breath of colour at the sharpest lines, no rainbow
     float haze = near < 1.0 ? k : netWide(q, d, max(abs(gx), vec2(0.9, 0.0)), max(abs(gy), vec2(0.0, 0.9))); // light that the water has scattered a little lies softly round every line
     vec3 f = vec3(netFine(q - o, d, gx, gy), netFine(q, d, gx, gy), netFine(q + o, d, gx, gy)); f = mix(f, vec3(haze), 0.2) + 0.16 * max(f - 2.0, 0.0); // but where it is gathered most it stays sharp
     return mix(vec3(k), f, near);
