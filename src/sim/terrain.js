@@ -53,11 +53,11 @@ function rawHeight(x, z, { islands, seamounts, canyons, shift: [sx, sz] }) {
 let works = null;
 export const setWorks = (f) => { works = f; };
 
-// The sea floor of a match. use() changes it to another map, and WORLD with it. Everybody keeps the same object, so whoever holds it sees the
-// new ground at once. Only what was made from it, such as meshes and charts, has to be made again
 // Two flat triangles to a cell, split the way the sea floor is drawn, so that what is seen, hit and lit by sonar is one surface
 const between = (a, b, c, d, u, v) => (u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v));
 
+// The sea floor of a match. use() changes it to another map, and WORLD with it. Everybody keeps the same object, so whoever holds it sees the
+// new ground at once. Only what was made from it, such as meshes and charts, has to be made again
 export function buildTerrain(map = USUAL) {
   let data, n, size, half, last, index, tiles, across; const made = new Map(); // floors already worked out, so that coming back to one takes no time
   const heightAt = (x, z) => {
