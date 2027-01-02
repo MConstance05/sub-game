@@ -1,6 +1,7 @@
 // Help from above. A radio buoy floats up from the boat and links it with aircraft: a radar plane that circles over the
 // place for a while, and a helicopter that hunts with a sonar on a cable, drops torpedoes and fires missiles. Whoever they are looking for can
 // destroy the buoy, which cuts the link, or shoot the aircraft down with surface-to-air missiles.
+import { sheltered } from './boatrules.js';
 import { WINGCRAFT, BUOY, AWACS, HELI, JET, SAM, WARSHIP, WORLD, ICBM, PRACTICE, SUB, ANTI, QUIET, clamp, wrapAngle, bearingTo } from './constants.js';
 import { factsOf, noBuoy, noSam } from './orders.js';
 import { inTurn, room } from './losses.js';
@@ -234,7 +235,7 @@ function strikeSurface(g, q, dt) {
   const F = HELI.hellfire; if ((q.dartIn = Math.max(0, q.dartIn - dt)) > 0 || q.darts <= 0) return;
   const can = (o, h) => { const d = Math.hypot(o.x - q.x, o.z - q.z); return d < F.range && d > F.near && !g.terrain.lineBlocked(q.x, q.y, q.z, o.x, h, o.z) ? d : null; };
   let best = null, low = Infinity;
-  for (const o of g.subs.values()) if (o.alive && !g.sameSide(o.id, q.owner) && o.id !== q.owner && -o.y <= F.awash) { const d = can(o, 5); if (d !== null && d < low) { best = o; low = d; } }
+  for (const o of g.subs.values()) if (o.alive && !g.sameSide(o.id, q.owner) && o.id !== q.owner && !sheltered(g, o) && -o.y <= F.awash) { const d = can(o, 5); if (d !== null && d < low) { best = o; low = d; } }
   if (!best) for (const o of g.traffic) if (o.kind === 'ship' && !o.lost && o.y > -5 && (o.war ? !g.sameSide(o.cid, q.owner) && !(q.home && !q.home.group) : o === q.mark)) { const d = can(o, 12); if (d !== null && d < low) { best = o; low = d; } }
   if (!best) return;
   const off = wrapAngle(bearingTo(q.x, q.z, best.x, best.z) - q.hdg); // it has to face it

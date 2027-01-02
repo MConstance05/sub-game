@@ -6,13 +6,14 @@ import { setPort } from '../../sim/boatrules.js';
 import { siteOf, toPort, toWorld } from './site.js';
 import { refit, ROOMIDS, yardmend } from '../damage/rules.js';
 import { doneOf, finish, lacks, yardTime, yardWork } from './work.js';
+import { arm, armsSeen, defend, felt, fly, PORT } from './defence.js';
 import { P, STATE } from './numbers.js';
 
 const D = P.dock, r1 = (v) => Math.round(v * 10) / 10 + 0, r2 = (v) => Math.round(v * 100) / 100 + 0, ease = (t) => t * t * (3 - 2 * t), towards = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 const say = (g, s, ev) => g.emit({ e: 'port', ...ev }, [s.id]), alive = (g, p) => { const s = p.who && g.subs.get(p.who); return s?.alive ? s : null; }, to = (p, st) => { p.st = st; p.t = 0; };
 const LOCKED = new Set(['closing', 'draining', 'inspect', 'repair', 'filling']), DRY = new Set(['draining', 'inspect', 'repair', 'filling']), INSIDE = new Set(['afloat', 'closing', 'draining', 'inspect', 'repair', 'filling', 'opening']);
 /** Gives a match its port, if its ground has one */
-export function found(g) { const at = siteOf(g.terrain); g.port = at ? { at, st: 'open', t: 0, level: 0, who: null, next: null, nextT: 0, want: false, work: null, p: 0, cargo: [null, null], mend: 0, fire: 0 } : null; }
+export function found(g) { const at = siteOf(g.terrain); g.port = at ? { at, st: 'open', t: 0, level: 0, who: null, next: null, nextT: 0, want: false, work: null, p: 0, cargo: [null, null], mend: 0, arms: arm(at), foes: new Map(), tried: new Map() } : null; }
 export const restY = (s, level) => Math.max(level - SUB.surfaceDepth, D.floor + D.block + boatOf(s).hull.radius);
 const gateShut = (p) => (p.st === 'closing' ? p.t / P.gate : p.st === 'opening' ? 1 - p.t / (p.quick ? P.hurry : P.opens) : LOCKED.has(p.st) ? 1 : 0);
 export { gateShut };
@@ -57,7 +58,7 @@ function yard(g, p, s, dt) {
 
 /** One step of the port, before the boats move */
 export function step(g, dt) {
-  const p = g.port; if (!p) return; p.t += dt; if (p.st === 'open') { if (p.next && (p.nextT = Math.max(0, p.nextT - dt)) === 0) p.next = null; return; }
+  const p = g.port; if (!p) return; defend(g, p, dt); p.t += dt; if (p.st === 'open') { if (p.next && (p.nextT = Math.max(0, p.nextT - dt)) === 0) p.next = null; return; }
   const s = alive(g, p); if (!s && p.st !== 'clear') { const gone = p.who && g.subs.get(p.who); if (gone) { gone.berth = false; gone.sea = 0; } p.from = p.level; p.who = null; p.cargo = [null, null]; p.cast = null; to(p, 'clear'); }
   if (p.st === 'clear') { p.level = p.from * (1 - ease(Math.min(1, p.t / P.fill))); if (p.t >= P.clear) { p.level = 0; p.nextT = P.first; to(p, 'open'); } return; }
   guard(g, p, s, dt); const was = p.st;
@@ -72,10 +73,9 @@ export function step(g, dt) {
   s.sea = p.level; if (p.st !== was) say(g, s, { st: p.st });
 }
 
-// What the port does for the boat in its dock: it hears who comes near, and two close-in guns thin out missiles
+// What the port does for the boat in its dock: it hears who comes near
 function guard(g, p, s, dt) {
   if (!INSIDE.has(p.st)) return; const q = p.at; p.hear = (p.hear ?? 0) - dt; if (p.hear <= 0) { p.hear = 1; const near = (o) => Math.hypot(o.x - q.x, o.z - q.z) < P.warn; for (const o of g.subs.values()) if (o !== s && o.alive && near(o)) g.reveal(s.id, o.id, 1.5); if (g.torpedoes.some((t) => !t.dead && t.owner !== s.id && near(t)) && !(p.warned > g.time)) { p.warned = g.time + 15; say(g, s, { warn: 'torpedo' }); } }
-  p.fire -= dt; if (p.fire > 0) return; const m = g.missiles.find((o) => !o.dead && !o.big && o.phase === 1 && o.y > 0 && Math.hypot(o.x - q.x, o.y, o.z - q.z) < P.guns.reach); if (!m) return; p.fire = P.guns.every / 2; const hit = g.random() < P.guns.hits; g.emit({ e: 'portGun', x: r1(m.x), y: r1(m.y), z: r1(m.z), hit: hit ? 1 : 0 }); if (hit) m.dead = true;
 }
 
 /** Moves the boat that the port has in hand. True when it did */
@@ -95,14 +95,15 @@ export function wall(g, x, y, z) {
   const p = g.port; if (!p || y > D.top || Math.abs(x - p.at.x) > 200 || Math.abs(z - p.at.z) > 200) return false; const [u, v] = toPort(p.at, x, z), w = Math.abs(v);
   if (u < -D.half - D.wall || u > D.half + D.gate || w > D.wide + D.wall) return false; if (w > D.wide) return u < D.half + D.gate; return u < -D.half || (u > D.half && gateShut(p) > 0.5) || y < D.floor;
 }
-/** Nobody in the dock can be hurt, if the owner wants it so */
+/** Nobody can be hurt or aimed at in the dock, from the moment it is moored until it is towed out again */
 export const shelters = (g, s) => P.safe && s.berth === true && INSIDE.has(g.port?.st);
 
 /** What everybody is told: the state, how high the water stands in the dock (l), how far the gate is shut (g), and the boat in it what is being done to it */
 export function seen(g, id) {
   const p = g.port; if (!p) return null; const own = p.who === id, s = own && g.subs.get(id);
-  return { po: { s: STATE.indexOf(p.st), l: r2(p.level), g: r2(gateShut(p)) }, ...(own && s ? { pd: { w: p.want ? 1 : 0, left: busyFor(g, p), ...(p.cargo.some(Boolean) && { c: p.cargo.map((c) => (c ? [c.k, r2(Math.min(1, c.t / P.load[c.k]))] : 0)) }), ...(p.st === 'repair' && p.work && { p: r2(p.p), y: p.work.map((o, i) => [r1(o.z), r2(o.a), r1(o.size), r2(doneOf(i, p.work.length, p.p))]) }) } } : {}) };
+  return { po: { s: STATE.indexOf(p.st), l: r2(p.level), g: r2(gateShut(p)), a: armsSeen(p) }, ...(own && s ? { pd: { w: p.want ? 1 : 0, left: busyFor(g, p), ...(p.cargo.some(Boolean) && { c: p.cargo.map((c) => (c ? [c.k, r2(Math.min(1, c.t / P.load[c.k]))] : 0)) }), ...(p.st === 'repair' && p.work && { p: r2(p.p), y: p.work.map((o, i) => [r1(o.z), r2(o.a), r1(o.size), r2(doneOf(i, p.work.length, p.p))]) }) } } : {}) };
 }
 /** For pictures and trials: the boat at once in the dock, in this state, so many seconds into it */
 export function moorNow(g, s, { st = 'afloat', t = 0, repair = false }) { const p = g.port; Object.assign(p, { who: s.id, want: repair, work: null, total: null, p: 0, cargo: [null, null], quick: false, from: D.floor, cast: null, rest: 0, level: ['inspect', 'repair', 'filling'].includes(st) ? D.floor : 0 }); s.berth = true; to(p, st); p.t = t; const w = toWorld(p.at, st === 'lining' ? P.wait + 120 : st === 'entering' ? P.wait : 0, 0); Object.assign(s, { x: w.x, z: w.z, y: restY(s, p.level), hdg: p.at.hdg, v: 0, vy: 0, pitch: 0, roll: 0, rud: 0 }); }
-setPort({ found, step, tow, order, holds, wall, shelters, seen });
+const blast = (g, ev) => felt(g, g.port, ev);
+setPort({ found, step, tow, order, holds, wall, shelters, seen, fly, blast, PORT });

@@ -3,6 +3,7 @@
 //
 // A job is { no, kind, x, z, r, load, target }: fly round x, z this wide, go for `target` first, with this loadout if it is a jet. The place moves along in
 // the same job; a new job has a new `no`. A job for an aircraft on deck sends it up, and none, or 'home', brings it back. It can change at any time.
+import { sheltered } from './boatrules.js';
 import { CARRIER, COMMAND, HELI, WORLD, clamp, wrapAngle, bearingTo } from './constants.js';
 import { linked } from './air.js';
 import { works } from './shipparts.js';
@@ -32,7 +33,7 @@ const flyers = (g, q) => q.wing.filter((w) => w.at === 'air' && w.craft && w.cra
 
 function picture(g, q, m) {
   for (const s of g.subs.values()) {
-    if (g.sameSide(s.id, q.cid)) continue; if (!s.alive) { m.subs.delete(s.id); continue; }
+    if (g.sameSide(s.id, q.cid)) continue; if (!s.alive || sheltered(g, s)) { m.subs.delete(s.id); continue; }
     let best = null; for (const id of eyes(g, q)) { const c = g.contacts.get(id)?.get(s.id); if (own(g, m, id, s.id, c) && (!best || c.level > best.level || (c.level === best.level && c.solved > best.solved))) best = c; }
     const old = m.subs.get(s.id); if (!best) { if (old && g.time - old.at > M.forget) m.subs.delete(s.id); continue; }
     const h = best.heard, sure = best.level === 2; m.subs.set(s.id, { id: s.id, s, x: h.x, z: h.z, y: sure ? h.y : old?.y ?? null, vx: h.vx ?? 0, vz: h.vz ?? 0, at: h.at, sure, first: old && g.time - old.at < 40 ? old.first : g.time });

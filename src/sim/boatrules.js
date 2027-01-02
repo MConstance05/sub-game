@@ -13,3 +13,5 @@ let port = null;
 export const setPort = (r) => { port = r; };
 export const foundPort = (g) => { port?.found(g); };
 export const portOf = (g) => (g.port ? port : null);
+/** In the hands of the port: nobody can hurt this boat or aim at it */
+export const sheltered = (g, s) => s.berth === true && !!port?.shelters(g, s);

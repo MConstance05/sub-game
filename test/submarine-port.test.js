@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/dev/aboard/sailnext.js'; // first: everything else works out its sizes from the boat
 import { P, STATE } from '../src/dev/port/numbers.js';
-import { wall } from '../src/dev/port/rules.js';
+import { moorNow, wall } from '../src/dev/port/rules.js';
 import { siteOf, toPort, toWorld } from '../src/dev/port/site.js';
 import { yardWork } from '../src/dev/port/work.js';
+import { planFlight } from '../src/sim/flight.js';
 import { Game } from '../src/sim/game.js';
 import { LAYOUTS } from '../src/sim/layouts.js';
 import { buildTerrain } from '../src/sim/terrain.js';
@@ -50,8 +51,29 @@ test('leaving in a hurry from the drained dock: about half a minute, with what i
 test('a boat lost in the dock gives it free after a while, and walls and gate stop whatever runs into them', () => {
   const { g, a } = start(); before(g, a); g.action('a', { a: 'port', do: 'ask', repair: true }); hit(g, a, -31, 1.2); until(g, 'inspect');
   const inWall = (u, v, y = -5) => { const p = toWorld(g.port.at, u, v); return wall(g, p.x, y, p.z); }; assert.ok(inWall(102, 0) && inWall(0, 20) && inWall(-105, 0), 'shut and walled in'); assert.ok(!inWall(0, 0) && !inWall(0, 40) && !inWall(0, 20, 6) && !inWall(200, 0));
-  g.hurt(a, 500, null, 'icbm'); assert.ok(!a.alive); run(g, 1); assert.equal(g.port.st, 'clear'); assert.ok(g.port.level < -10); until(g, 'open', 90); assert.equal(g.port.level, 0); assert.ok(!inWall(102, 0), 'the gate is open again');
+  g.hurt(a, 500, null, 'icbm', true); assert.ok(!a.alive); run(g, 1); assert.equal(g.port.st, 'clear'); assert.ok(g.port.level < -10); until(g, 'open', 90); assert.equal(g.port.level, 0); assert.ok(!inWall(102, 0), 'the gate is open again');
 });
 test('what is told of it is small, whole numbers and plain lists', () => {
   const { g, a, b } = start(); before(g, a); hit(g, a, -31, 1.2); g.action('a', { a: 'port', do: 'ask', repair: true }); until(g, 'repair'); run(g, 5); const own = g.snapshotFor('a'), other = g.snapshotFor('b'); assert.equal(STATE[own.po.s], 'repair'); assert.ok(own.pd.p > 0 && own.pd.y.length); assert.equal(other.pd, undefined); assert.deepEqual(other.po, own.po); assert.ok(JSON.stringify(own.pd).length < 300); assert.deepEqual(JSON.parse(JSON.stringify(own.pd)), own.pd); void b;
+});
+
+// A missile as the match has it in the air, that will come down there
+const send = (g, o = {}) => { const q = g.port.at, from = toWorld(q, 3000, 400), m = { id: g.nextId++, owner: 'b', phase: 1, stage: o.big ? 1 : 3, sx: from.x, sz: from.z, x: from.x, y: 50, z: from.z, tx: q.x, tz: q.z, ty: o.big ? 0 : -10, t: 0, hdg: 0, pitch: 0, lock: null, ...o }; m.flight = planFlight(from.x, from.z, m.tx, m.tz, o.big ? 0 : 10, !!o.big); g.missiles.push(m); return m; };
+const landed = (g, all, t = 60) => { let n = 0; const e0 = g.emit; g.emit = function emit(ev, to) { if (ev.e === 'boom' && ['missile', 'land', 'deck', 'nuclear'].includes(ev.k)) n++; return e0.call(this, ev, to); }; run(g, t); g.emit = e0; assert.ok(all.every((m) => m.dead), 'all of them have come to an end'); return n; };
+const moored = (more) => { const k = start(more); moorNow(k.g, k.a, { st: 'repair', repair: true }); k.b.x += 2500; return k; };
+
+test('a boat in the port can neither be hurt nor aimed at, by players or by the computer; once it leaves it can', () => {
+  const { g, a, b } = moored(); run(g, 1); const y = a.hull; g.strike(a, 60, 'b', 'torpedo', 2, { x: a.x, y: a.y, z: a.z }); g.hurt(a, 500, 'b', 'icbm'); assert.ok(a.alive && a.hull >= y && a.dmg.holes.length === 0);
+  g.reveal('b', 'a', 50); assert.equal(g.whoIs(b, 'a'), null); const seen = g.snapshotFor('b').c.find((c) => c.k === 'a'); assert.equal(seen.sl, 1); g.contact('b', 'a').level = 2; b.target = true; g.updateContacts(0.1); assert.equal(g.contact('b', 'a').level, 0); b.target = false;
+  a.berth = false; assert.equal(g.whoIs(b, 'a'), 'a'); g.strike(a, 20, 'b', 'torpedo', 1, { x: a.x, y: a.y + 6, z: a.z }); assert.ok(a.hull < 100);
+});
+test('SAMs and CIWS stop nearly every missile, ABMs nearly every SLBM, and nobody is shot at for waiting', () => {
+  let through = 0, fell = 0; const { g } = moored(); g.random = seeded(11); for (let i = 0; i < 40; i++) { through += landed(g, [send(g)], 30); g.port.arms.forEach((w) => { w.hp = 100; }); } assert.ok(through <= 2, `${through} of 40 missiles`);
+  for (let i = 0; i < 40; i++) { fell += landed(g, [send(g, { big: true })], 40); g.port.arms.forEach((w) => { w.hp = 100; }); } assert.ok(fell <= 2, `${fell} of 40 SLBMs`); assert.equal(g.sams.length, 0);
+  const far = send(g, { tx: g.port.at.x + 1800 }); run(g, 5); assert.ok(!g.shields.some((o) => o.target === far), 'what comes down elsewhere is not its business');
+});
+test('many at once get through more often, what they hit is destroyed for good, and then the port is open', () => {
+  const { g, a } = moored(); g.random = seeded(5); const n = landed(g, Array.from({ length: 40 }, (_, i) => send(g, { tx: g.port.at.x + (i % 5) * 20 - 40, tz: g.port.at.z + (i % 7) * 12 - 36 })), 40); assert.ok(n >= 3 && n < 40, `${n} of 40 at once`); assert.equal(a.hull >= 0 && a.alive, true);
+  const lost = []; g.emit({ e: 'boom', k: 'nuclear', x: g.port.at.x, y: 0, z: g.port.at.z }); assert.ok(g.port.arms.every((w) => w.hp === 0)); run(g, 60); assert.ok(g.port.arms.every((w) => w.hp === 0 && w.n === 0)); lost.push(landed(g, [send(g)], 30)); assert.deepEqual(lost, [1]); assert.ok(a.alive);
+  assert.deepEqual(g.snapshotFor('b').po.a, [0, 0, 0, 0, 0, 0]);
 });

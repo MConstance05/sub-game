@@ -1,7 +1,7 @@
 // The numbers of the naval port (docs/naval-port-design.md). Metres and seconds. In its own frame `u` runs out of the dock through the gate, `v` to the right of that, and heights are measured from the sea.
-// The three switches at the top wait for the owner's word; they stand as recommended
+// The three switches at the top are the owner's answers of 2 January 2027
 export const P = {
-  safe: false, /* A: nobody can be hurt in the dock */ minutes: 25, /* B: how long a round lasts on a map with a port */ people: false, /* C: lost repair teams are replaced */
+  safe: true, /* A: nobody can be hurt or aimed at while it is looked after in the dock */ minutes: 25, /* B: how long a round lasts on a map with a port */ people: false, /* C: lost repair teams are replaced */
   maps: ['large'],
   dock: { half: 98, wide: 15, wall: 12, top: 3.5, floor: -14, block: 1.8, gate: 8 }, // inside; `wall`: how thick the quays beside it are; `block`: how high the blocks are that the keel comes to stand on
   ground: { pad: -16, basin: -21, back: 130, side: 60, out: 320, wide: 100, slope: 80 }, // the sea floor made ready for it: under the dock, and the basin in front of it where a boat is turned
@@ -11,6 +11,14 @@ export const P = {
   gate: 10, drain: 45, inspect: 8, fill: 35, quick: 20, hurry: 8, opens: 12, cast: 5, idle: 20, clear: 60, first: 30,
   repair: { base: 25, point: 1, hole: 5, least: 30, most: 120, places: 4 }, mend: 10,
   load: { m: 5, h: 5, n: 15, d: 15, torpedo: 6, sam: 0.5, anti: 0.5, decoy: 1, mine: 3, buoy: 2, rockets: 10, pod: 2 }, inDry: 0.5, // seconds for each; the cranes are half as quick in the drained dock
-  warn: 1500, guns: { reach: 900, every: 1.5, hits: 0.3 }, // what the port hears for a boat in its dock, and its two close-in guns against missiles
+  warn: 1500, // from how far off the port hears who comes near, for the boat in its dock
+  // Its defences. stand: [kind, u, v] of each on the quays. cares: how near to the middle of the dock something must come down. harm: [how far, how much at the centre] of each kind of blast
+  arms: {
+    stand: [['sam', 62, 21], ['sam', -62, -21], ['abm', -88, 21], ['abm', 30, -21], ['ciws', 98, -21], ['ciws', -102, 0]], high: { sam: 3, abm: 4, ciws: 4 }, cares: 260, caresNuke: 900, angry: 40,
+    sam: { n: 8, again: 7, every: 0.5, from: 2400, near: 250, chance: 0.85, hyper: 0.55, speed: 560, boost: 380, turn: 2.8, life: 9, air: 1700, airEvery: 5, spare: 3 }, // spare: so many it keeps for missiles
+    abm: { n: 4, again: 20, every: 0.4, cares: 850, chance: 0.85, meets: [6.5, 4.6, 2.9], way: 6.5, least: 1.5 }, // meets: seconds before it comes down, for the first, the second and the third; way, least: seconds they fly
+    ciws: { from: 900, busy: 1.2, burst: 0.7, chance: 0.45, hyper: 0.25 },
+    harm: { missile: [45, 60], land: [45, 60], deck: [45, 60], torpedo: [22, 25], rocket: [18, 14], pop: [18, 14], nuclear: [420, 260], orbital: [380, 220], deep: [260, 200] },
+  },
 };
 export const STATE = ['open', 'lining', 'entering', 'afloat', 'closing', 'draining', 'inspect', 'repair', 'filling', 'opening', 'leaving', 'clear']; // as they travel: by their number

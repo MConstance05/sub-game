@@ -4,6 +4,7 @@
 //
 // A pass and a shot are never changed once made, and everything about them follows from the time, so the host and every player
 // work out the same picture from the few numbers in a snapshot (`ob`).
+import { sheltered } from './boatrules.js';
 import { CARRIER, HYPER, JET, ORBITAL, TIDE, WORLD, clamp, wrapAngle } from './constants.js';
 import { wreckShip, waveHit } from './shipwreck.js';
 import { nukeAir } from './air.js';
@@ -80,7 +81,7 @@ const inReach = (o, k, x, z) => hypot(x - o.x, z - o.z) < lightRange() - SPAN[k]
 // It hears a loud boat near the surface, but only knows a wide area that it is in somewhere. Its next pass goes there, as far as its light reaches
 function listen(g, o) {
   if (g.time < o.listen || g.time < 0 || g.over || o.hunt || o.ahead) return; // its next pass is settled: it goes after what it hears once that has begun
-  const B = ORBITAL, s = [...g.subs.values()].filter((q) => q.alive && q.noise > B.loud && -q.y <= B.ear && hypot(q.x - o.x, q.z - o.z) < B.hears).sort((a, b) => b.noise - a.noise)[0]; if (!s) return;
+  const B = ORBITAL, s = [...g.subs.values()].filter((q) => q.alive && !sheltered(g, q) && q.noise > B.loud && -q.y <= B.ear && hypot(q.x - o.x, q.z - o.z) < B.hears).sort((a, b) => b.noise - a.noise)[0]; if (!s) return;
   const a = g.random() * 2 * PI, r = B.rough * Math.sqrt(g.random()); o.listen = g.time + 20; o.heard = { x: s.x + sin(a) * r, z: s.z + cos(a) * r, until: g.time + 45 }; o.goal = { x: o.heard.x, z: o.heard.z };
   g.emit({ e: 'orbitHear' }, [s.id]);
 }
@@ -114,7 +115,7 @@ export const awayFrom = ([x1, z1, x2, z2], x, z) => { const dx = x2 - x1, dz = z
 export const nearPass = (p, x, z) => { const T = SHAPES[p.k].T; let near = Infinity; for (let i = 0; i <= 32; i++) for (const q of sheetsAt({ ...p, at: 0 }, (T * i) / 32)) near = min(near, awayFrom(q, x, z)); return near; };
 // Submarines near enough to the surface, and warships. It takes no notice of cargo ships and whales
 function targets(g) {
-  return [...[...g.subs.values()].filter((s) => s.alive && -s.y <= ORBITAL.sees), ...g.traffic.filter((q) => q.war && !q.down && !q.lost)];
+  return [...[...g.subs.values()].filter((s) => s.alive && !sheltered(g, s) && -s.y <= ORBITAL.sees), ...g.traffic.filter((q) => q.war && !q.down && !q.lost)];
 }
 
 export function moveOrbital(g, dt) {
