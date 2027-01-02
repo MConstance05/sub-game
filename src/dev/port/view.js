@@ -6,7 +6,7 @@ import { keepClear } from '../../view/plants.js';
 import { bake, lendLight } from '../../view/shiplight.js';
 import { createLamps } from '../../view/lamps.js';
 import { P } from './numbers.js';
-import { nearest, onSite, sitesOf } from './site.js';
+import { nearest, onSite, sitesOf, toPort } from './site.js';
 import { buildGate, buildPort, HEAD, O, YARD } from './build.js';
 import { kit } from '../../view/shipkit.js';
 import { buildRoof } from './roof.js';
@@ -33,8 +33,10 @@ export function createPortView(stage) {
   let warming = false, group = null, gate = null, water = null, at = null, level = 0, shut = 0, arms = null, yard = null, cranes = [], near = [], close = [], roof = null; const room = new THREE.Object3D(), zones = new THREE.Vector4(1, 1, 1, 1), eye = new THREE.Vector3(), own = new THREE.Vector3(), tint = new THREE.Color(); let grown = [];
   const clear = () => { if (group) { stage.scene.remove(group); for (const o of grown) o.dispose(); grown = []; yard?.dispose(); } group = gate = water = at = arms = roof = yard = null; cranes = []; near = []; close = []; };
   const cut = (q) => setDock(q && { x: q.x, z: q.z, fx: q.fx, fz: q.fz, half: D.half, wide: D.wide, calm: [-P.ground.back, P.ground.out, P.ground.wide] }); let others = [], stood = null;
+  const gateRoad = (x, z) => sitesOf(stage.terrain).some((q) => { if (q.kind !== 3) return false; const [u, v] = toPort(q, x, z); return Math.abs(u + 192) < 5.5 && v > YARD.wide && v < YARD.wide + 27; });
   const leave = () => { for (const o of others) stage.scene.remove(o.group); others = []; stood = null; };
-  keepClear(built); onSite((list) => { if (list[0]?.kind === 3) roofOf(3); /* while the ground changes, not when the round has begun */ cut(list[0] ?? null); setYards(list.map((q) => ({ ...q, yard: [-YARD.back, D.half + 8, YARD.wide + 4] }))); });
+  keepClear((x, z) => built(x, z) || gateRoad(x, z)); // (and the piece of road outside the gate of the modern base)
+  onSite((list) => { if (list[0]?.kind === 3) roofOf(3); /* while the ground changes, not when the round has begun */ cut(list[0] ?? null); setYards(list.map((q) => ({ ...q, yard: [-YARD.back, D.half + 8, YARD.wide + 4] }))); });
   // The ports further away: only what stands still and is large, out of the same shapes, and their lamps. The nearest one is whole
   function stand(list) { leave(); stood = list; const K = shapes(list[0].kind === 3); others = list.map((q) => { const o = new THREE.Group(), r = roofOf(q.kind); o.position.set(q.x, 0, q.z); o.rotation.y = -q.hdg; for (const [geo, mat] of [[K.stone, stoneMat], [K.main, steelMat], [K.town[0], stoneMat], [K.town[1], steelMat], ...(r.parts ? [[r.parts[0], stoneMat], [r.parts[1], steelMat]] : [])]) put(geo, mat(), o, false); const g = new THREE.Mesh(K.gate, steelMat()); g.scale.setScalar(K.gate.userData.size ?? 1); o.add(g, createLamps(r.lamps)); stage.scene.add(o); return { q, group: o, gate: g }; }); }
   const put = (geo, mat, to, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(geo.userData.size ?? 1); m.castShadow = m.receiveShadow = shadow; to.add(m); return m; };
