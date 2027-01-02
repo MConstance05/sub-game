@@ -95,7 +95,7 @@ The owner chose layout 2 (130 x 12.8 m, three decks, seven compartments) and com
 - Going inside for the first time 56 ms, later about 4 ms. Graphics card at most 4.8 GB in all programs together. No shader program built in play.
 - **Repaired after it, to be timed again:** one picture of about half a second when the displays of a large room were first sent to the card (now one by one, in pieces); a light picture of every room stayed in memory (seen gone in the browser: 73 textures after the first and the second round); the coat of the hull works out its grain only where it can be seen (the open sea is 15 % slower than with today's boat).
 - **Not measured yet:** night and emergency light, other qualities, several players, an hour of play, camera displays, the walking crew, the deck.
-- Files: the submarine 41 MB, none of it in the public build. All files of the repository's game together 88.1 MB; the limit of 48 MB waits for the owner.
+- Files, counted on 2 January: the submarine 42.1 MB, none of it in the public build; the public game 47.4 of 48 MB allowed; together 89.5 MB. First load of a visitor of the public game: 48.6 MB in 55 files. On the card, from the files as they are: 451 MB the submarine, 1,076 MB the game, 1,527 MB together (packed while playing, and never all rooms at once). The owner decided on 2 January that the unpublished submarine is counted by itself and the sum stays in every report: `npm run perf -- assets` gives `unpublished/*` and `together/*`. It has to fit before the release.
 
 31 December 2026, commit `a1e448b`, 3440 × 1440 really drawn, High, GeForce RTX 5070 Ti, Ryzen 7 9800X3D, nothing else running. Middle or mean of the runs:
 
