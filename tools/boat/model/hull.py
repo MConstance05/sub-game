@@ -8,10 +8,11 @@ from shapely.ops import unary_union
 from shapely import affinity
 from skin import Surface, Boat, polys, unit
 from kit import Mesh
-import pack
+import pack, lids
 
 COAT, SAILCOAT, FINCOAT = [(.0165, .0188, .0212, .47, 0, k, 0) for k in (1, 2, 3)]; DECK = (.0150, .0168, .0190, .60, 0, 4, 0); EDGE = (.012, .013, .014, .7, 0, 0, 0); SLEEVE = (.055, .057, .056, .55, .35, 6, 0); BLACK = (.006, .0065, .007, .85, 0, 0, 0); METAL = (.17, .18, .175, .5, .35, 0, 0); STEEL = (.055, .06, .063, .55, .2, 0, 0)
 WHITE = (.55, .56, .54, .6, 0, 0, 0); INNER = (.30, .33, .31, .5, 0, 6, 150); BRONZE = (.125, .082, .042, .40, .75, 0, 0); GLASS = (.01, .016, .02, .06, 0, 0, 0); PLANE = (.0180, .0202, .0226, .47, 0, 3, 0); RED, GREEN = (.16, .008, .006, .10, 0, 0, 0), (.004, .085, .030, .10, 0, 0, 0)
+RUSTY, FACED, RING = (.050, .026, .015, .80, .10, 0, 0), (.40, .42, .43, .24, .90, 0, 0), (.036, .041, .046, .46, .15, 4, 0)
 ease = lambda k: (lambda t: t * t * t * (t * (6 * t - 15) + 10))(np.clip(k, 0, 1))
 smax = lambda a, b, k: np.maximum(a, b) + np.maximum(k - np.abs(a - b), 0) ** 2 / (4 * k)
 smin = lambda a, b, k: -smax(-a, -b, k)
@@ -60,7 +61,7 @@ def hinged(s, l, near, ax):
     """Where a lid really turns: on the edge of its own outline, on the side of `near`, half way along. Comes with the way into the lid, the way out of the hull, and how deep and wide the lid is from there"""
     c = np.array(l.exterior.segmentize(.03).coords); P = s.at(*c.T); q = l.representative_point() if not l.contains(l.centroid) else l.centroid; u, v = np.array([q.x]), np.array([q.y]); mid, up = s.at(u, v)[0], s.normal(u, v)[0]; ax = unit(ax); d = unit(np.cross(ax, up)); d = d * np.sign((near - mid) @ d or 1); k = (P - mid) @ d; edge = P[k > k.max() - .05]; t = (edge - mid) @ ax; h = edge[np.argmin(abs(t))]; h = h - ax * ((h - mid) @ ax) + d * (k.max() - (h - mid) @ d + .012); up = unit(np.cross(d, ax)); up *= np.sign(up @ s.normal(u, v)[0])
     return h, (-d, up, ax, k.max() - k.min(), np.ptp((P - mid) @ ax))
-def arms(b, h, pin, thick, name, base, gap, angle=1.8): # two arms under the lid that reach to a pin in the edge of the hole, each between the cheeks of a bracket on the wall of the hole
+def arms(b, h, pin, thick, name, base, gap, angle=1.8, foot=.11, METAL=METAL): # two arms under the lid that reach to a pin in the edge of the hole, each between the cheeks of a bracket on the wall of the hole
     into, up, ax, deep, wide = pin; k = min(1, deep / 1.1); w = (.035 * k + .012) * (1.5 if deep > 1.3 else 1); low = thick + .03 * k; now = b.now
     def bar(a, c, r0, r1, t0, t1, ink): # a block: along the axis a to c, into the lid r0 to r1, below the skin t0 to t1
         P = np.array([h + ax * x + into * y - up * z for x in (a, c) for y in (r0, r1) for z in (t0, t1)]); m = P.mean(0)
@@ -71,7 +72,7 @@ def arms(b, h, pin, thick, name, base, gap, angle=1.8): # two arms under the lid
         for r, e in ((r0, -1), (r1, 1)): P = np.stack([h + ax * (x - w) + d * r, h + ax * (x + w) + d * r], 1); b.add(P, np.broadcast_to(n * e, P.shape), [t for i in range(8) for t in ([2 * i, 2 * i + 1, 2 * i + 3], [2 * i, 2 * i + 3, 2 * i + 2])], METAL)
     for x in ((-.24 * wide, .24 * wide) if wide < 3.2 else (-.40 * wide, -.14 * wide, .14 * wide, .40 * wide)):
         b.part(name); horn(x, max(.03, thick * .8), low + .012 * k); bar(x - w, x + w, .015, .46 * deep, thick - .004, low + .012 * k, METAL); bar(x - w, x + w, .003, .05 * k + .02, min(thick, .045), low + .012 * k, METAL)
-        b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, (.24 if deep > 1.3 or k < .6 else .15) * k, thick + .008, low + .11 * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + .11 * k, STEEL)
+        b.part(base); [bar(x + e * (w + .006), x + e * (w + .006 + .022 * k), .004, (.24 if deep > 1.3 or k < .6 else .15) * k, thick + .008, low + foot * k, STEEL) for e in (-1, 1)]; bar(x - w * 1.9, x + w * 1.9, .004, .016, low + .03 * k, low + foot * k, STEEL)
     b.part(now)
 def ribs(b, s, l, rib, t, no): # the inside of a heavy lid: a frame round it, webs across, and its number, to be read from the middle of the deck while it stands open. The lid turns on its outer edge
     u0, v0, u1, v1 = l.bounds; side = np.sign(v0 + v1); h = lambda k: (v1 - k * (v1 - v0)) if side > 0 else (v0 + k * (v1 - v0)); mid = (u0 + u1) / 2; wide = u1 - u0; n = 2 if wide < 3 else 4; w = .022
@@ -85,12 +86,12 @@ def handled(b, s, l, t, dogs, wheel=.13, webs=(), deep=.045): # the inside of a 
     if wheel: m.pipe([k(a, wheel, .10) for a in np.linspace(0, 2 * np.pi, 25)], .011, 0xa03018, 'paint', 8); [m.pipe([k(0, 0, .10), k(a, wheel, .10)], .008, 0xa03018, 'paint', 6) for a in (.3, 2.394, 4.489)]; m.pipe([k(0, 0, 0), k(0, 0, .115)], .022, 0x7c8588, 'steel', 12)
     for u, v in dogs: m.pipe([at(c.x + (u - c.x) * .12, c.y + (v - c.y) * .12, .03), at(u, v, .03)], .009, 0x9aa2a4, 'steel', 6); m.pipe([at(u - .035, v, .03), at(u + .035, v, .03)], .020, 0x7c8588, 'steel', 8)
     if wheel or dogs: b.mesh(m)
-def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, tube=None, kind=None, leaf=None, base='skin', floor=True, during=(0, 1), marks=(), slid=False):
+def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, tube=None, kind=None, leaf=None, base='skin', floor=True, during=(0, 1), marks=(), slid=False, lining=EDGE):
     """A hole in a surface, its rim and well, and the lid as a part of its own. hinge: a place on the edge; tube: (radius, end) of what lies under it"""
     now = b.now; b.part(base)
     own = kind in ('saildoor', 'bridge') # what lies behind these is a part of its own, which steps aside for the rooms (src/dev/aboard/deck.js)
-    if own: b.wall(s, outline, 0, -.16, EDGE, inward=True); b.part(f'well.{name}', kind='well', pivot=[0, 0, 0], axis=[0, 1, 0], angle=0)
-    if floor: b.wall(s, outline, -.16 if own else 0, -deep, EDGE, inward=True)
+    if own: b.wall(s, outline, 0, -.16, lining, inward=True); b.part(f'well.{name}', kind='well', pivot=[0, 0, 0], axis=[0, 1, 0], angle=0)
+    if floor: b.wall(s, outline, -.16 if own else 0, -deep + (.10 if lining is not EDGE else 0), lining, inward=True); lining is not EDGE and b.wall(s, outline, -deep + .10, -deep, RUSTY, inward=True) # water stands in the corner of the floor
     if floor:
         b.sheet(s, outline if tube is None else outline.difference(tube[2]), BLACK if kind == 'saildoor' else STEEL if tube is None else METAL, -deep)
     if tube: # under it the lining that the game draws (src/view/silo.js); a tube for something else ends in a lid of its own
@@ -109,6 +110,17 @@ def opening(b, s, name, outline, ink, hinge, axis, angle, deep=.45, thick=.10, t
             elif kind == 'saildoor': handled(b, s, l, thick, [(c.x + a * du * .84, c.y + e * dv * .80) for a in (-.62, .62) for e in (-1, 1)], .12)
             else: handled(b, s, l, thick, [], 0, (c.y,), .03)
     b.part(now)
+
+def people(b, H, name, x, z, r, tube, shape):
+    """A hatch for people: a plate flush with the deck, and under it on the same hinge the pressure lid (lids.py), which lies on a polished seat"""
+    now = b.now; o = b.plan(shape); hole = b.plan(tube); D = lids.SEAT; rc = np.sqrt(tube.area / np.pi); mid = b.at(*b.over(np.array([x]), np.array([z])).T)[0]
+    b.part('skin'); b.wall(H, o, 0, -D, EDGE, inward=True); b.sheet(H, o.difference(hole), FACED, -D)
+    b.part(f'well.{name}', kind='well', pivot=[0, 0, 0], axis=[0, 1, 0], angle=0); b.wall(H, hole, -D, -D - 1.2, INNER, inward=True); b.sheet(H, hole, (.20, .21, .20, .6, 0, 0, 0), -D - 1.2); trunk(b, mid, rc - .005, D)
+    near = b.at(*b.over(np.array([x]), np.array([z + r + .03])).T)[0]; h, pin = hinged(H, o, near, np.array([-1., 0, 0])); ax = (-1, 0, 0) if np.cross([-1., 0, 0], pin[0]) @ pin[1] > 0 else (1, 0, 0)
+    b.part(name, kind='hatch', pivot=h, axis=ax, angle=1.75, during=(0, 1)); q = smaller(o, GAP); edge = smaller(q, .035); b.lid(H, q, DECK, .042, under=RUSTY, edge=RUBBER, seal=(q.difference(edge), RUBBER)); frame = smaller(q, .05).difference(smaller(q, .066)); b.wall(H, frame, -.042, -.085, RUSTY); b.sheet(H, frame, RUSTY, -.085, back=True)
+    m = Mesh(.4); m.push(tuple(mid)); lids.dome(m, rc); lids.under(m, rc, seed=3 + int(z > 0))
+    for a in np.arange(10) * np.pi / 5 + .31: c, e = np.cos(a) * (rc - .03), np.sin(a) * (rc - .03); m.rod(.011, .075, lids.STEEL, 'steel', 8, at=(c, -.125, e)); m.rod(.020, .014, lids.STEEL, 'steel', 6, at=(c, -.088, e)) # adjustable studs between the two
+    m.pop(); b.mesh(m); arms(b, h, pin, .042, name, 'skin', GAP, 1.75, foot=.088, METAL=(.045, .049, .052, .45, .5, 0, 0)); b.part(now); return o
 
 def bored(b, H, k, i, name, r, grow, ledge, thick, ink, hinge, angle, slide=None, marks=()):
     """An opening for a tube that meets the skin at a slant: the lid covers the whole bore and lies on a ledge round it, and from there a sleeve leads to the lining of the tube, which the game draws (src/view/silo.js)"""
@@ -211,9 +223,9 @@ def build(d):
     # ---- hatches for people, with the white marks a rescue boat looks for
     for t in d['trunks']:
         if t['id'] == 'sail': continue
-        x, z = t['at']; r = t['r'] + (.06 if t['id'] != 'loading' else .0); shape = disc(r + .02, (x, z), 14) if t['id'] != 'loading' else slab(1.25, 2.3, .3, (x, z)); o = cut(b.plan(shape)); opening(b, H, f'hatch.{t["id"]}', o, DECK, top(x, z + r + .03) if t['id'] != 'loading' else top(x - .66, z), (-1, 0, 0) if t['id'] != 'loading' else (0, 0, 1), 1.75, .30, .12, None if t['id'] == 'loading' else (r, None, b.plan(disc(r - .05, (x, z), 14))), 'hatch')
-        if t['id'] != 'loading': b.part(f'well.hatch.{t["id"]}'); trunk(b, top(x, z), r - .05, .30); b.part('skin')
-        else: lower(b, H, x, z, 1.25, 2.3, .30)
+        x, z = t['at']; r = t['r'] + (.06 if t['id'] != 'loading' else .0); shape = disc(r + .02, (x, z), 14) if t['id'] != 'loading' else slab(1.25, 2.3, .3, (x, z)); 
+        if t['id'] != 'loading': cut(people(b, H, f'hatch.{t["id"]}', x, z, r, disc(r - .05, (x, z), 14), shape)); mark(b.plan(disc(r + .17, (x, z), 20).difference(disc(r + .02, (x, z), 14))), RING) # round the hole it is steel under paint, for hoses and hands
+        else: cut(b.plan(shape)); opening(b, H, 'hatch.loading', b.plan(shape), DECK, top(x - .66, z), (0, 0, 1), 1.75, .30, .12, None, 'hatch'); lower(b, H, x, z, 1.25, 2.3, .30)
         if t['id'] != 'loading':
             ringed = disc(1.02, (x, z), 24).difference(disc(.95, (x, z), 24)); mark(b.plan(ringed.difference(rect(-.03, -99, .03, 99)).geoms[0]), WHITE); mark(b.plan(ringed.difference(rect(-.03, -99, .03, 99)).geoms[1]), WHITE)
             for a in range(4): q = affinity.rotate(rect(x + 1.10, z - .035, x + 1.45, z + .035), a * 90 + 45, origin=(x, z)); mark(b.plan(q), WHITE)
@@ -358,16 +370,54 @@ def sail(b, d):
     ring = place(np.full(len(V), yt + edge * 1.5708), V); T = Surface(lambda u, v: np.stack([u, np.full(np.shape(u), top) - .0 * u, v], -1), np.arange(-2, 2.01, .5), np.arange(z0, z1 + .01, .5), -1); T.side = 1 if T.normal(np.array([0.]), np.array([-15.]))[0, 1] > 0 else -1; T.side *= 1
     if T.normal(np.array([0.]), np.array([-15.]))[0, 1] < 0: T.side = -T.side
     roof, holes = Polygon(ring[:-1, [0, 2]]).buffer(0), []; P = lambda x, z: np.array([x, top, z])
-    zb = -18.75; o = slab(1.15, 1.45, .3, (0, zb)); holes.append(o); hv = [o.intersection(rect(0, -99, 9, 9)), o.intersection(rect(-9, -99, 0, 9))]; opening(b, T, 'bridge', o, SAILCOAT, [P(.59, zb), P(-.59, zb)], [(0, 0, -1), (0, 0, 1)], 1.75, 1.32, .06, None, 'bridge', leaf=hv, floor=True)
+    zb = -18.75; o = slab(1.15, 1.45, .3, (0, zb)); holes.append(o); hv = [o.intersection(rect(0, -99, 9, 9)), o.intersection(rect(-9, -99, 0, 9))]; opening(b, T, 'bridge', o, DECK, [P(.59, zb), P(-.59, zb)], [(0, 0, -1), (0, 0, 1)], 1.75, 1.32, .06, None, 'bridge', leaf=hv, floor=True, lining=(.085, .094, .100, .62, .05, 0, 0))
     for m in d['masts']:
-        x, z = m['at']; r = m['r'] + .1; o = slab(2 * r + .1, 2 * r + .22, .12, (x, z)); holes.append(o); hv = [o.intersection(rect(0, -99, 9, 9)), o.intersection(rect(-9, -99, 0, 9))]; opening(b, T, f'mastdoor.{m["id"]}', o, SAILCOAT, [P(r + .05, z), P(-r - .05, z)], [(0, 0, -1), (0, 0, 1)], 1.9, .9, .05, None, 'mastdoor', leaf=hv)
-    x, y, z = d['places']['b'][0]; o = disc(.42, (x, z), 14); holes.append(o); opening(b, T, 'buoy.0', o, SAILCOAT, P(0, z + .44), (-1, 0, 0), 1.8, .4, .08, (.35, None, disc(.35, (x, z))), 'b')
-    for i, x in enumerate((-.32, .32)): o = disc(.25, (x, -20.2), 10); holes.append(o); opening(b, T, f'uav.{i}', o, SAILCOAT, P(x, -19.95), (-1, 0, 0), 1.8, .3, .05, (.18, None, disc(.18, (x, -20.2), 10)), 'uav')
+        x, z = m['at']; r = m['r'] + .1; o = slab(2 * r + .1, 2 * r + .22, .12, (x, z)); holes.append(o); hv = [o.intersection(rect(0, -99, 9, 9)), o.intersection(rect(-9, -99, 0, 9))]; opening(b, T, f'mastdoor.{m["id"]}', o, DECK, [P(r + .05, z), P(-r - .05, z)], [(0, 0, -1), (0, 0, 1)], 1.9, .9, .05, None, 'mastdoor', leaf=hv)
+    x, y, z = d['places']['b'][0]; o = disc(.42, (x, z), 14); holes.append(o); opening(b, T, 'buoy.0', o, DECK, P(0, z + .44), (-1, 0, 0), 1.8, .4, .08, (.35, None, disc(.35, (x, z))), 'b')
+    for i, x in enumerate((-.32, .32)): o = disc(.25, (x, -20.2), 10); holes.append(o); opening(b, T, f'uav.{i}', o, DECK, P(x, -19.95), (-1, 0, 0), 1.8, .3, .05, (.18, None, disc(.18, (x, -20.2), 10)), 'uav')
     assert roof.buffer(-.03).contains(unary_union(holes)), 'a door of the sail reaches over its rounded edge'; b.sheet(T, roof.difference(unary_union(holes)), DECK)
-    m = Mesh(.4) # bridge: windscreen frame rail, compass repeater, footrails; sockets for the flag and the steaming light
-    m.box(.5, .12, .16, 0x23272a, 'plastic', r=.02, at=(0, top - .22, zb - .56)); m.box(.16, .1, .012, 0x0c1a20, 'gloss', r=.003, at=(-.12, top - .15, zb - .482)); m.pipe([[-.54, top - .15, zb + .5], [-.54, top - .15, zb - .5]], .018, 0x8f979a, 'steel', 8); m.pipe([[.54, top - .15, zb + .5], [.54, top - .15, zb - .5]], .018, 0x8f979a, 'steel', 8)
-    for k in range(9): m.box(1.155 if 0 < k < 8 else 1.05, .02, .035, 0x44494c, 'steel', r=.004, at=(0, top - 1.28, zb - .6 + k * .15))
-    b.mesh(m); masts(b, d, top)
+    cockpit(b, top, zb); masts(b, d, top)
+
+def dial(m, r, hands, n=12): # a round instrument that looks along +z: rim, black face, white strokes, orange hand, glass
+    m.push((0, 0, 0), ('x', np.pi / 2)); m.turned([[r, 0], [r, .018], [r - .006, .024], [r - .012, .018], [r - .012, .012]], 0x1b1f22, 'paint', 28); m.turned([[r - .012, .010], [0, .010]], 0x07090a, 'paint', 24)
+    for a in np.arange(n) * 2 * np.pi / n: m.push((np.sin(a) * (r - .022), .0108, -np.cos(a) * (r - .022)), ('y', -a)); m.box(.0025, .001, .012, 0xd9ded8, 'paint', r=.0003); m.pop()
+    for a, col in hands: m.push((0, .0135, 0), ('y', -a)); m.box(.004, .001, r - .022, col, 'paint', r=.0004, at=(0, 0, -(r - .022) / 2)); m.pop()
+    m.turned([[0, .012], [.008, .012], [.008, .016], [0, .017]], 0x9aa2a4, 'steel', 12); m.pop()
+def cockpit(b, top, zb):
+    """The bridge, where two people stand: painted plates on frames, a desk with what the watch needs, a phone, a loudspeaker, rings to hook on to, a grating with the flap to the ladder. Free for people: |x| under .46"""
+    b.part('skin'); m = Mesh(.4); m.push((0, top, zb)); WALLS, TRIM, IRON, YEL, CAB = 0x5f696d, 0x23282b, 0x8f979a, 0xb9982a, 0x141718
+    for s in (-1, 1):
+        for z in (-.36, 0., .36): m.box(.030, 1.02, .008, WALLS, 'paint', r=.002, at=(s * .560, -.76, z)); m.box(.006, 1.02, .040, WALLS, 'paint', r=.002, at=(s * .544, -.76, z)) # frames: web and flange
+        m.box(.022, .008, .95, WALLS, 'paint', r=.002, at=(s * .563, -.70, 0)); m.box(.014, .09, .92, 0x1a1e20, 'rubber', r=.006, at=(s * .566, -.215, 0)) # a stringer, a rubber pad to lean on
+        m.pipe([[s * .572, -.30, -.44], [s * .525, -.30, -.44], [s * .525, -.30, .44], [s * .572, -.30, .44]], .014, IRON, 'steel', 10, bend=.03); m.pipe([[s * .525, -.30, 0], [s * .572, -.30, 0]], .010, IRON, 'steel', 8)
+        for z in (-.18, .18): m.box(.008, .07, .07, YEL, 'paint', r=.004, at=(s * .570, -.44, z)); a = np.linspace(0, np.pi, 9); m.pipe([[s * (.566 - .032 * np.sin(t)), -.44 + .024 * np.cos(t), z] for t in a], .006, IRON, 'steel', 7, step=1); [m.rod(.006, .006, IRON, 'steel', 6, at=(s * .566, -.44 + q, z + w)) for q in (-.026, .026) for w in (-.026, .026)] # rings for the harness
+        m.turned([[0, 0], [.034, 0], [.034, .004], [.030, .008], [0, .008]], CAB, 'rubber', 14, at=(s * .40, -1.292, .62)) # drains
+    # forward: the desk, sloped towards the watch
+    m.box(.66, .34, .11, 0x343b3f, 'paint', r=.014, at=(0, -.46, -.645)); m.push((0, -.255, -.60), ('x', -.62)); m.box(.70, .17, .07, 0x343b3f, 'paint', r=.014); m.box(.66, .135, .004, 0x202528, 'paint', r=.002, at=(0, 0, .037))
+    for x, q, h in ((-.235, .058, [(.7, 0xd8642a), (.7 + np.pi, 0xd9ded8)]), (-.085, .046, [(-.35, 0xd8642a)]), (.035, .046, [(1.9, 0xd8642a)])): m.push((x, .002, .038)); dial(m, q, h, 16 if q > .05 else 12); m.pop()
+    for i, x in enumerate((.115, .155, .195)): m.push((x, .030, .039), ('x', np.pi / 2)); m.turned([[.014, 0], [.014, .008], [.010, .011], [.009, .018], [0, .018]], [0xa02a1c, 0x2f5c45, YEL][i], 'plastic', 14); m.pop(); m.box(.030, .012, .002, 0xd9ded8, 'plastic', r=.0005, at=(x, .006, .040)) # alarm, signal horn, lights, each with its plate
+    m.push((.155, -.032, .039), ('x', np.pi / 2)); m.turned([[.024, 0], [.024, .006], [.016, .010], [.016, .026], [0, .027]], CAB, 'plastic', 16); m.pop()
+    for x in (-.32, .32): [m.push((x, y, .039), ('x', np.pi / 2)) and (m.rod(.006, .004, IRON, 'steel', 6), m.pop()) for y in (-.055, .055)]
+    m.pop(); m.box(.045, .11, .035, CAB, 'plastic', r=.010, at=(.285, -.315, -.560)); m.pipe([[.285, -.37, -.560], [.285, -.52, -.545], [.240, -.56, -.555], [.215, -.46, -.585]], .005, CAB, 'rubber', 7, bend=.03) # the microphone on its hook
+    for x in (-.25, -.19, -.13): m.pipe([[x, -.62, -.665], [x, -1.30, -.665]], .011, CAB, 'rubber', 8)
+    for y in (-.78, -1.08): m.box(.19, .020, .018, IRON, 'steel', r=.003, at=(-.19, y, -.655))
+    m.box(.30, .30, .012, WALLS, 'paint', r=.004, at=(.13, -.92, -.700)); [m.push((.13 + x, -.92 + y, -.694), ('x', np.pi / 2)) and (m.rod(.009, .007, IRON, 'steel', 6), m.pop()) for x in (-.13, 0, .13) for y in (-.13, 0, .13) if x or y] # a bolted cover
+    # aft: loudspeaker, phone in its box, sockets, and the cables that feed them
+    m.push((-.20, -.50, .665), ('x', -np.pi / 2)); m.turned([[0, 0], [.095, 0], [.095, .040], [.080, .052], [.070, .046], [0, .040]], 0x3d4549, 'paint', 26); [m.box(.13, .006, .010, CAB, 'paint', r=.002, at=(0, .047, q)) for q in (-.04, -.02, 0, .02, .04)]; m.pop()
+    m.box(.17, .26, .09, 0x3d4549, 'paint', r=.012, at=(.16, -.50, .665)); m.box(.15, .24, .008, 0x485156, 'paint', r=.004, at=(.16, -.50, .618)); m.box(.012, .05, .016, IRON, 'steel', r=.003, at=(.085, -.50, .612)); m.box(.07, .022, .002, 0xd9ded8, 'plastic', r=.0005, at=(.16, -.43, .6130))
+    for x, y1 in ((-.20, -.60), (.16, -.64), (.02, -.72)): m.pipe([[x, y1, .69], [x, -1.30, .69]], .010, CAB, 'rubber', 8)
+    m.box(.12, .15, .05, WALLS, 'paint', r=.008, at=(.02, -.70, .690)); [m.push((.02 + x, -.70 + y, .664), ('x', -np.pi / 2)) and (m.rod(.006, .005, IRON, 'steel', 6), m.pop()) for x in (-.045, .045) for y in (-.06, .06)]
+    for y in (-.86, -1.12): m.box(.46, .018, .016, IRON, 'steel', r=.003, at=(-.02, y, .684))
+    # the grating, and in it the flap over the ladder (the flap itself belongs to the sail: fin.py)
+    y = -1.283; fl = (-.345, .345, -.495, .195)
+    for x in np.arange(-.52, .521, .052):
+        long = .655 if abs(x) < .32 else .655 - (.30 - np.sqrt(max(0, .09 - (abs(x) - .275) ** 2))) if abs(x) > .275 else .655; spans = [(-long, long)] if abs(x) > .345 else [(-long, fl[2]), (fl[3], long)]
+        for u, v in spans: m.box(.005, .026, v - u, 0x555e62, 'steel', r=.001, at=(x, y, (u + v) / 2))
+    for z in np.arange(-.60, .61, .10):
+        w = .55 if abs(z) < .45 else .46
+        for u, v in ([(-w, w)] if not fl[2] < z < fl[3] else [(-w, fl[0]), (fl[1], w)]): m.box(v - u, .008, .006, 0x555e62, 'steel', r=.001, at=((u + v) / 2, y + .006, z))
+    for s in (-1, 1): m.box(.012, .034, fl[3] - fl[2], IRON, 'steel', r=.002, at=(s * .345, y, (fl[2] + fl[3]) / 2)); m.box(.69, .034, .012, IRON, 'steel', r=.002, at=(0, y, fl[2] if s < 0 else fl[3]))
+    m.pop(); b.mesh(m)
 
 GREY, PALE, DARK, LENS = 0x3c4448, 0x9da39f, 0x23282b, 0x04070a
 def masts(b, d, top):

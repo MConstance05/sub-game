@@ -1,6 +1,7 @@
 // What the new submarine wears: the coat of sound-absorbing tiles on its hull, sail and fins, and the rough coating of its deck. It takes the place of the pattern in
 // src/view/hull.js (hullMaterial's `coat`), which stays as it is for today's boat. Judged against photographs (docs/new-submarine.md): nearly black and satin, the
 // seams only seen close by, no two sheets quite alike, salt and runs where water dries, scum at the waterline, and above all the sky that lies on it at a shallow angle.
+import * as THREE from 'three';
 import { PAINT } from '../../view/hull.js';
 import next from '../boats/next.js';
 
@@ -8,7 +9,23 @@ const HEAD = PAINT.slice(0, PAINT.indexOf('float paintHull(')), TODAY = PAINT.sl
 // Plates that are screwed on, [along from, along to, up from, up to] in metres of the boat, on both sides of the sail
 const PLATES = [[-17.6, -15.9, 9.2, 11.3], [-12.3, -10.8, 9.9, 12.2], [-20.7, -19.7, 9.4, 10.6], [-15.3, -14.3, 11.5, 12.7]];
 
+// Grit as one sees it standing on it: grains of 2 to 8 mm in paint, in one picture that repeats. Red and green are the slopes, blue how high a grain stands, alpha how the paint lies between them.
+// The card makes its smaller pictures itself, so it turns into an even dullness further off instead of crawling; worked out in the shader it was soft and blocky from eye height
+const WIDE = 512, SPAN = 0.40; // points, metres
+function gritPicture() {
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), h = new Float32Array(WIDE * WIDE), low = new Float32Array(WIDE * WIDE), at = (x, y) => ((y + WIDE) % WIDE) * WIDE + ((x + WIDE) % WIDE);
+  for (let i = 0; i < 9500; i++) { // each grain a lump of its own, longer one way, with a flat place broken off it; where they meet the higher one shows
+    const cx = rnd() * WIDE, cy = rnd() * WIDE, r = 1.6 + 4.2 * rnd() ** 2.2, long = 0.65 + 0.35 * rnd(), a = rnd() * Math.PI, c = Math.cos(a), s = Math.sin(a), top = (0.45 + 0.55 * rnd()) * (r / 5.8) ** 0.6, tilt = (rnd() - 0.5) * 0.7, R = Math.ceil(r + 1);
+    for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) { const px = Math.round(cx) + x - cx, py = Math.round(cy) + y - cy, u = (px * c + py * s) / r, v = (py * c - px * s) / (r * long), d = u * u + v * v; if (d >= 1) continue; const k = at(Math.round(cx) + x, Math.round(cy) + y); h[k] = Math.max(h[k], top * Math.min(0.85 + tilt * u, Math.sqrt(1 - d) * 1.15)); } }
+  for (const [n, much] of [[8, 0.5], [16, 0.3], [32, 0.2]]) { const g = Array.from({ length: n * n }, rnd), s = (t) => t * t * (3 - 2 * t); for (let y = 0; y < WIDE; y++) for (let x = 0; x < WIDE; x++) { const u = (x * n) / WIDE, v = (y * n) / WIDE, i = Math.floor(u), j = Math.floor(v), a = s(u - i), b = s(v - j), q = (p, r) => g[((j + r) % n) * n + ((i + p) % n)]; low[y * WIDE + x] += much * ((q(0, 0) * (1 - a) + q(1, 0) * a) * (1 - b) + (q(0, 1) * (1 - a) + q(1, 1) * a) * b); } }
+  const d = new Uint8Array(WIDE * WIDE * 4), to = (v) => Math.max(0, Math.min(255, Math.round(v * 255))); for (let y = 0; y < WIDE; y++) for (let x = 0; x < WIDE; x++) { const k = y * WIDE + x; d.set([to(0.5 + (h[at(x + 1, y)] - h[at(x - 1, y)]) * 0.5), to(0.5 + (h[at(x, y + 1)] - h[at(x, y - 1)]) * 0.5), to(h[k]), to(low[k])], k * 4); }
+  const t = new THREE.DataTexture(d, WIDE, WIDE); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+const grit = { value: gritPicture() };
+
 const paint = /* glsl */ `
+  uniform sampler2D uGrit; vec2 gritAt = vec2(0.0), gritSlope = vec2(0.0); // where on the skin, in metres, and how steep the grains are there
+  vec4 grit_(vec2 at, vec2 dx, vec2 dy, float wide) { return textureGrad(uGrit, at / wide, dx / wide, dy / wide); }
   // A plate: x its seam, y the screws along its edge, each 0 to 1
   vec2 screwed(vec2 at, vec4 r, float px) {
     vec2 d = abs(at - 0.5 * (r.xy + r.zw)) - 0.5 * (r.zw - r.xy); float e = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0); if (abs(e) > 0.2) return vec2(0.0);
@@ -20,16 +37,20 @@ const paint = /* glsl */ `
     bool tiles = kind > 0.5 && kind < 3.5; if (!tiles && !(kind > 3.5 && kind < 4.5)) return paintToday(c, hull, kind);
     vec3 p = vec3(hull.z, hull.y, hull.x), o = c; bool skin = kind < 1.5;
     vec2 uv = skin ? vec2(hull.z, atan(hull.x, hull.y) * 6.4) : kind < 2.5 ? vec2(hull.z, hull.y) : vec2(hull.z, max(abs(hull.x), abs(hull.y)));
-    float dull_ = 0.0, upon_ = 0.0; c *= vec3(0.84, 0.98, 1.16); o = c; float px = max(length(fwidth(hull)), 1e-4), broad = soft3(p * vec3(0.16, 0.22, 0.22) + 7.0), mid_ = grit(p * 0.9), fine = fine_(p * 38.0, still(px, 38.0)), close = smoothstep(0.03, 0.006, px), near2 = smoothstep(0.006, 0.0015, px), sand = near2 > 0.0 ? 0.5 + (soft3(p * 140.0) - 0.5) * 0.6 * still(px, 140.0) + (soft3(p * 310.0) - 0.5) * 0.4 * still(px, 310.0) : 0.5;
-    if (!tiles) { vec3 q = vec3(0.8 * p.x + 0.6 * p.z, p.y, 0.8 * p.z - 0.6 * p.x); float k51 = still(px, 51.0); fine = k51 > 0.0 ? mix(0.5, clamp(0.5 + (fine + soft3(q * 51.0) - 1.0) * 0.8, 0.0, 1.0), k51) : 0.5; // two grains that lie askew to each other, or one sees the squares they are made of
-      // the deck: sand in paint, trodden along the middle, with salt where puddles have dried
-      float worn = smoothstep(1.5, 0.5, abs(abs(hull.x) - 0.75)) * smoothstep(0.35, 0.65, mid_), salt = smoothstep(0.50, 0.66, mid_ * 0.6 + broad * 0.4), ring = smoothstep(0.035, 0.0, abs(mid_ * 0.6 + broad * 0.4 - 0.50));
-      c *= 0.86 + 0.28 * mid_; c *= mix(1.0, 0.86 + 0.28 * fine, close) * (0.55 + 0.9 * sand); c = mix(c, vec3(0.040, 0.043, 0.045), 0.30 * worn + 0.20 * salt + 0.10 * ring); plate = (mid_ - 0.5) * 0.004; /* the finest grains are paint and dullness alone: as relief they would show the blocks in which the card works out slopes */ lip = 0.06 * (fine - 0.5) * close + 0.14 * (sand - 0.5) - 0.10 * worn;
+    float dull_ = 0.0, upon_ = 0.0; c *= vec3(0.84, 0.98, 1.16); o = c; float px = max(length(fwidth(hull)), 1e-4), broad = soft3(p * vec3(0.16, 0.22, 0.22) + 7.0), mid_ = grit(p * 0.9), fine = fine_(p * 38.0, still(px, 38.0)), close = smoothstep(0.03, 0.006, px), near2 = smoothstep(0.006, 0.0015, px), sand = 0.5;
+    gritAt = tiles ? uv : hull.zx; vec2 gx = dFdx(gritAt), gy = dFdy(gritAt), turned = vec2(0.8 * gritAt.x + 0.6 * gritAt.y, 0.8 * gritAt.y - 0.6 * gritAt.x); vec4 g_ = vec4(0.5), w_ = vec4(0.5);
+    if (close > 0.0) { g_ = grit_(gritAt, gx, gy, ${SPAN.toFixed(3)}); w_ = grit_(turned, vec2(0.8 * gx.x + 0.6 * gx.y, 0.8 * gx.y - 0.6 * gx.x), vec2(0.8 * gy.x + 0.6 * gy.y, 0.8 * gy.y - 0.6 * gy.x), ${(SPAN * 1.63).toFixed(3)}); w_.xy = vec2(0.8 * (w_.x - 0.5) - 0.6 * (w_.y - 0.5), 0.6 * (w_.x - 0.5) + 0.8 * (w_.y - 0.5)) + 0.5; } // two sizes that lie askew, or one sees it repeat
+    if (!tiles) { // the deck: sand in paint, trodden along the middle, with salt where puddles have dried
+      float worn = smoothstep(1.5, 0.5, abs(abs(hull.x) - 0.75)) * smoothstep(0.35, 0.65, mid_), salt = smoothstep(0.50, 0.66, mid_ * 0.6 + broad * 0.4), ring = smoothstep(0.030, 0.0, abs(mid_ * 0.6 + broad * 0.4 + (w_.a - 0.5) * 0.06 - 0.50));
+      float rough_ = 0.42, high = g_.b * 0.62 + w_.b * 0.38, film_ = g_.a * 0.5 + w_.a * 0.5, chip = 0.0; c *= 0.86 + 0.28 * mid_; plate = (mid_ - 0.5) * 0.004; lip = -0.06 * worn;
+      c = mix(c, vec3(0.040, 0.043, 0.045), 0.26 * worn * mix(0.6, 1.3 * high + 0.3, close) + 0.20 * salt * mix(1.0, 1.5 - 1.3 * high, close) + 0.12 * ring); // feet rub the tops of the grains, salt stays between them
       // The casing is made of plates, screwed down, with a strip of coarse grit to walk on either side of the rail. Not on the doors (their points carry 0 in vPaint.w)
       if (vPaint.w > 60.0 && vPaint.w < 120.0 && close > 0.0) {
-        float ax = abs(hull.x), bay_ = hull.z / 2.4 + 0.5 * step(1.62, ax), across = abs(fract(bay_) - 0.5), toZ = (0.5 - across) * 2.4, toX = abs(ax - 1.62), e = min(toZ, toX), seam = smoothstep(0.010 + px, 0.003, e) * min(1.0, 0.009 / px), run = toZ < toX ? hull.x : hull.z, off = abs(e - 0.055), k = abs(fract(run / 0.24) - 0.5) * 0.24, screw = smoothstep(0.013 + px, 0.007, length(vec2(k, off))) * smoothstep(0.02, 0.006, px);
-        float d = max(abs(ax - 0.98) - 0.46, 0.06 - toZ), strip = smoothstep(px + 0.003, -px, d) * smoothstep(0.12, 0.34, mid_ + 0.25 * fine), edge_ = smoothstep(0.012 + px, 0.004, abs(d)), lot = tile3(vec3(floor(bay_), floor(ax / 1.62), 5.0));
-        c *= mix(1.0, 0.90 + 0.20 * lot, close); c = mix(c, vec3(0.034, 0.036, 0.037) * (0.55 + 0.9 * fine), 0.60 * strip * close); c *= 1.0 - close * (0.60 * seam + 0.35 * screw + 0.18 * edge_ * strip); lip += close * (0.12 * strip - 0.16 * screw + 0.05 * (lot - 0.5)); plate += close * (-0.0035 * seam - 0.0012 * screw + 0.0012 * strip + strip * (fine - 0.5) * 0.0016); }
+        float ax = abs(hull.x), bay_ = hull.z / 2.4 + 0.5 * step(1.62, ax), across = abs(fract(bay_) - 0.5), toZ = (0.5 - across) * 2.4, toX = abs(ax - 1.62), e = min(toZ, toX), seam = smoothstep(0.010 + px, 0.003, e) * min(1.0, 0.009 / px), run = toZ < toX ? hull.x : hull.z, off = abs(e - 0.055), k = abs(fract(run / 0.24) - 0.5) * 0.24, away = length(vec2(k, off)), screw = smoothstep(0.013 + px, 0.007, away) * smoothstep(0.02, 0.006, px);
+        float d = max(abs(ax - 0.98) - 0.46, 0.06 - toZ), strip = smoothstep(px + 0.003, -px, d + (film_ - 0.5) * 0.012) * smoothstep(0.14, 0.24, mid_ + 0.25 * (film_ - 0.5)), edge_ = smoothstep(0.010 + px, 0.002, abs(d)), lot = tile3(vec3(floor(bay_), floor(ax / 1.62), 5.0));
+        chip = smoothstep(0.66, 0.72, film_ * 0.55 + mid_ * 0.25 + 0.30 * smoothstep(0.035, 0.0, min(e, abs(away - 0.008)))) * smoothstep(0.06, 0.02, e) * (1.0 - strip); // paint has come off along the joins and round some screws: primer, and rust that has run a little
+        c *= mix(1.0, 0.90 + 0.20 * lot, close); c = mix(c, vec3(0.029, 0.031, 0.033) * (0.50 + 1.1 * high), 0.65 * strip * close); c = mix(c, mix(vec3(0.050, 0.046, 0.042), vec3(0.050, 0.027, 0.016), smoothstep(0.42, 0.58, w_.a)), chip * close * 0.75); c *= 1.0 - close * (0.62 * seam + 0.30 * screw + 0.22 * edge_ * strip); lip += close * (0.10 * strip - 0.14 * screw + 0.05 * (lot - 0.5) + 0.2 * chip); plate += close * (-0.0035 * seam - 0.0012 * screw); rough_ = mix(rough_, 1.0, strip) * (1.0 - screw) * (1.0 - 0.6 * chip) * (1.0 - 0.8 * seam); }
+      c *= mix(1.0, 0.62 + 0.95 * high, close * (0.35 + 0.45 * rough_)); lip += close * (0.10 - 0.26 * high * (0.5 + 0.9 * worn)) * rough_; gritSlope = (g_.xy - 0.5 + 0.75 * (w_.xy - 0.5)) * close * rough_ * 1.25; fine = high;
       return mix(0.5, fine, close); }
     // Rows of tiles, each half a tile further on than the last; six of them were laid as one sheet
     float row = floor(uv.y / 0.62); vec2 q = vec2(uv.x / 0.92 + 0.5 * mod(row, 2.0), uv.y / 0.62), id = floor(q), f = abs(fract(q) - 0.5), way = fract(q) - 0.5; vec2 sheet = floor(vec2(uv.x / 5.52 + 0.37 * floor(uv.y / 1.86), uv.y / 1.86));
@@ -43,8 +64,8 @@ const paint = /* glsl */ `
       float line = hull.y - 4.35 + (mid_ - 0.5) * 0.9; c = mix(c, vec3(0.030, 0.033, 0.026), 0.72 * exp(-line * line * 2.0) * smoothstep(0.22, 0.60, runs * 0.5 + mid_ * 0.5)); float dry = hull.y - 5.25 + (broad - 0.5) * 1.0 + (runs - 0.5) * 0.5; c = mix(c, vec3(0.085, 0.092, 0.092), 0.30 * exp(-dry * dry * 60.0) * smoothstep(0.35, 0.6, mid_)); // and a pale edge of salt above it
       if (close > 0.0 && abs(hull.y - 5.0) < 1.8) { float rub = smoothstep(0.70, 0.80, scuff * 0.72 + 0.34 * soft3(vec3(uv.x * 0.22, 1.0, 4.0))) * exp(-pow((hull.y - 5.0) / 0.7, 2.0)); c = mix(c, vec3(0.085, 0.088, 0.088), 0.45 * rub * close); } }
     // At arm's length: the skin of the rubber is pitted, scratched along the boat, and has specks of dried salt; the edges of the tiles are worn pale
-    if (close > 0.0) { float pits = fine_(p * 62.0, still(px, 62.0)), scratch = smoothstep(0.66, 0.74, soft3(vec3(uv.x * 1.7, uv.y * 46.0, 8.0))) * smoothstep(0.42, 0.62, soft3(vec3(uv * 1.3, 6.0))) * still(px, 46.0), specks = smoothstep(0.56, 0.88, soft3(p * 27.0) * 0.6 + soft3(p * 11.0) * 0.4) * smoothstep(0.45, 0.7, mid_) * still(px, 27.0), edge_ = smoothstep(0.045, 0.014, gap) * smoothstep(0.35, 0.7, soft3(p * 7.0)) * (1.0 - dome); scratch *= (1.0 - dome) * (skin ? 0.30 : 0.0); // on the sail water runs down, and nothing rubs along it
-      c *= mix(1.0, (0.86 + 0.28 * pits) * (0.82 + 0.36 * sand), close); c = mix(c, vec3(0.070, 0.075, 0.077), close * (0.30 * scratch + 0.22 * specks + 0.22 * edge_)); dull_ = close * (0.12 * (pits - 0.5) + 0.10 * (sand - 0.5) - 0.07 * scratch + 0.03 * specks); upon_ = close * (pits * 0.0005 - scratch * 0.0003) ; }
+    if (close > 0.0) { float pits = mix(w_.b, w_.a, 0.5); sand = g_.b; gritSlope = (w_.xy - 0.5) * close * 0.20 * (1.0 - dome); float scratch = smoothstep(0.66, 0.74, soft3(vec3(uv.x * 1.7, uv.y * 46.0, 8.0))) * smoothstep(0.42, 0.62, soft3(vec3(uv * 1.3, 6.0))) * still(px, 46.0), specks = smoothstep(0.56, 0.88, soft3(p * 27.0) * 0.6 + soft3(p * 11.0) * 0.4) * smoothstep(0.45, 0.7, mid_) * still(px, 27.0), edge_ = smoothstep(0.045, 0.014, gap) * smoothstep(0.35, 0.7, soft3(p * 7.0)) * (1.0 - dome); scratch *= (1.0 - dome) * (skin ? 0.30 : 0.0); // on the sail water runs down, and nothing rubs along it
+      c *= mix(1.0, (0.84 + 0.34 * pits) * (0.90 + 0.22 * sand), close); c = mix(c, vec3(0.070, 0.075, 0.077), close * (0.30 * scratch + 0.22 * specks + 0.22 * edge_)); dull_ = close * (0.12 * (pits - 0.5) + 0.10 * (sand - 0.5) - 0.07 * scratch + 0.03 * specks); upon_ = close * (pits * 0.0005 - scratch * 0.0003) ; }
     // A few tiles have come off in part: glue, primer and some rust show. The edge of what is left stands over the hole
     float lost = 0.0; if (tile3(vec3(id, 23.0)) > 0.9990 && hull.y > -1.0 && dome < 0.5) { float bare = 0.40 - length(way * vec2(0.9, 1.0)) + (mid_ - 0.5) * 0.35 + (soft3(p * 9.0) - 0.5) * 0.22; lost = smoothstep(0.0, 0.012 + px, bare); c *= 1.0 - 0.6 * smoothstep(-0.05, 0.0, bare); c = mix(c, mix(vec3(0.036, 0.029, 0.025), vec3(0.040, 0.041, 0.040), smoothstep(0.35, 0.62, soft3(p * 6.0))) * (0.7 + 0.5 * fine), lost); }
     vec2 s = vec2(0.0); if (kind > 1.5 && kind < 2.5 && abs(hull.x) > 0.25) { ${PLATES.map(([a, b, l, h]) => `s = max(s, screwed(uv, vec4(${[a, l, b, h].map((v) => v.toFixed(2)).join(', ')}), px));`).join(' ')}
@@ -81,7 +102,10 @@ const sheen = /* glsl */ `
     vec3 v = normalize(cameraPosition - vSeaPos), N = normalize(transformDirectionByInverseViewMatrix(normal, viewMatrix)), R = reflect(-v, N); float dull = clamp(roughnessFactor, 0.05, 1.0), f0 = 0.040, F = f0 + (max(1.0 - dull, f0) - f0) * pow(1.0 - clamp(dot(N, v), 0.0, 1.0), 5.0), open = smoothstep(-0.30 * dull - 0.04, 0.30 * dull + 0.04, R.y);
     vec3 above = skyColor(normalize(vec3(R.x, abs(R.y) + 0.04 + 0.45 * dull, R.z))), below = vec3(0.020, 0.075, 0.110) * uAir; gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(below, above, open), F * (1.0 - 0.35 * dull) * (1.0 - film) * (1.0 - scorch)); }`;
 
+// The grains seen in the light: turned out of the picture's two directions into those of the skin
+const grain = /* glsl */ ` if (abs(gritSlope.x) + abs(gritSlope.y) > 0.002) { vec3 ex = dFdx(-vViewPosition), ey = dFdy(-vViewPosition); vec2 tx = dFdx(gritAt), ty = dFdy(gritAt); vec3 n1 = cross(ey, normal), n2 = cross(normal, ex), T = n1 * tx.x + n2 * ty.x, B = n1 * tx.y + n2 * ty.y; float det = max(dot(T, T), dot(B, B)); if (det > 0.0) normal = normalize(normal - (T * gritSlope.x + B * gritSlope.y) * inversesqrt(det) * (1.0 - 0.7 * damp) * (1.0 - film)); }\n`;
+
 // Rubber dries in wide soft patches, not in small specks as paint does
 const wetted = (s) => { const a = 'smoothstep(-0.06, 0.30, wet.r - (broad * 0.55 + close * 0.30 + wetGrain * 0.15) * 0.86 + 0.06)'; if (!s.includes(a)) throw new Error('the wet paint of hull.js has changed'); return s.replace(a, 'smoothstep(-0.22, 0.42, wet.r - (broad * 0.86 + close * 0.12 + wetGrain * 0.02) * 0.86 + 0.06)'); };
 
-export const COAT = { wetted, key: 'next', paint: HEAD + TODAY + paint, wash: pour + wash + '\n  wetGrain = 0.70 + (wetGrain - 0.5) * 0.14; // wet rubber shines evenly\n', sheen };
+export const COAT = { wetted, key: 'next', uniforms: { uGrit: grit }, grain, paint: HEAD + TODAY + paint, wash: pour + wash + '\n  wetGrain = 0.70 + (wetGrain - 0.5) * 0.14; // wet rubber shines evenly\n', sheen };

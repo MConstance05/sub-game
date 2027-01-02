@@ -15,11 +15,12 @@ def sheet(words, width=2048):
         f = fonts.setdefault(px, font(px)); wd = int(f.getlength(text)) + 8; hg = int(px * 1.05) + 6
         if x + wd > width - 2: x = 2; y += row + 2; row = 0
         place[(px, text)] = (x, y, wd, hg); x += wd + 2; row = max(row, hg)
-    spots = []
-    for w in sorted(prints, key=lambda w: -w['im'].size[1]): # pictures in one ink, below the lettering
-        wd, hg = w['im'].size
+    spots, same = [], {}
+    for w in sorted(prints, key=lambda w: -w['im'].size[1]): # pictures in one ink, below the lettering; the same one is kept once
+        wd, hg = w['im'].size; k = (w['im'].size, w['im'].tobytes())
+        if k in same: spots.append((w, *same[k])); continue
         if x + wd > width - 2: x = 2; y += row + 2; row = 0
-        spots.append((w, x, y, wd, hg)); x += wd + 2; row = max(row, hg)
+        same[k] = (x, y, wd, hg); spots.append((w, x, y, wd, hg)); x += wd + 2; row = max(row, hg)
     height = 2 ** int(np.ceil(np.log2(y + row + 2))); im = Image.new('L', (width, height), 0); d = ImageDraw.Draw(im); out = []
     for key, (x, y, wd, hg) in place.items():
         d.text((x + 4, y + hg / 2), key[1], font=fonts[key[0]], fill=255, anchor='lm')

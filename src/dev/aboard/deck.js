@@ -9,14 +9,16 @@ import { LEVELS, SAILDOOR, TRUNKS, ladderDown, swung } from './hatches.js';
 import { OUTWAYS, windowOf, zoneAt } from './zones.js';
 import { canTriangles } from './deckshape.js';
 
+// The edge of a hatch in the deck down to the seat of its lid, [radius, height], as tools/boat/model/hull.py (people) builds it. It belongs to the hull, so nothing of the rooms may cover it: seen at a slant one looks over it into the trunk
+const SEAT = [[0.68, 0], [0.68, -0.17], [0.61, -0.17]];
 const LIDS = { fore: 'hatch.fore', aft: 'hatch.aft' }, FAR = 30, NEAR = 0.12, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const about = (o, a) => { const [x, y, z] = o.pivot; return new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(...o.axis), a)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z)); };
 // The holes between inside and outside: { id, name of the hatch, p: outline, n: the way out, lid: [pivot, axis, angle, size, middle while shut] }
-const ring = (k, r = 0.6, n = 28) => Array.from({ length: n }, (_, i) => [Math.sin((i / n) * Math.PI * 2) * r, LEVELS.deck - 0.01, TRUNKS[k].at[1] + Math.cos((i / n) * Math.PI * 2) * r]);
+const ring = (k, r = 0.685, n = 32) => Array.from({ length: n }, (_, i) => [Math.sin((i / n) * Math.PI * 2) * r, LEVELS.deck - 0.01, TRUNKS[k].at[1] + Math.cos((i / n) * Math.PI * 2) * r]);
 function holes(shape) {
   const [, y0, z] = SAILDOOR.at, w = 0.34, h = 1.66, c = 0.15, skin = (q, y) => [shape.sailHalf(q, y - LEVELS.deck) + 0.005, y, q], door = []; for (const [cz, cy, a] of [[w - c, h - c, 0], [c - w, h - c, 90], [c - w, c, 180], [w - c, c, 270]]) for (let i = 0; i <= 5; i++) { const q = ((a + i * 18) * Math.PI) / 180; door.push(skin(z + cz + Math.cos(q) * c, y0 + cy + Math.sin(q) * c)); }
   const out = [], [bx, bz] = TRUNKS.sail.at, e = 0.33, y = LEVELS.bridge + 0.012;
-  for (const k of ['fore', 'aft']) out.push({ id: k, hatch: `hatch.${k}.top`, zone: `trunk.${k}`, p: ring(k), n: [0, 1, 0], lid: { at: [0, LEVELS.deck, TRUNKS[k].at[1] + 0.692], axis: [1, 0, 0], angle: 1.75, size: [1.3, 0.1, 1.3], mid: [0, 0.05, -0.692] } });
+  for (const k of ['fore', 'aft']) out.push({ id: k, hatch: `hatch.${k}.top`, zone: `trunk.${k}`, p: ring(k), n: [0, 1, 0], rim: k, lid: { at: [0, LEVELS.deck, TRUNKS[k].at[1] + 0.692], axis: [1, 0, 0], angle: 1.75, size: [1.3, 0.1, 1.3], mid: [0, 0.05, -0.692] } });
   out.push({ id: 'door', hatch: SAILDOOR.id, zone: 'sail', p: door, n: [1, 0, 0], lid: { at: [1.43, y0 + h / 2, z - 0.56], axis: [0, -1, 0], angle: -1.9, size: [0.08, h, 0.7], mid: [0, 0, 0.56] } });
   out.push({ id: 'flap', hatch: null, zone: 'sail', p: [[bx - e, y, bz - e], [bx + e, y, bz - e], [bx + e, y, bz + e], [bx - e, y, bz + e]], n: [0, 1, 0] }); return out;
 }
@@ -34,7 +36,7 @@ export function createDeck(ship, env) {
   const cans = Object.entries(OUTWAYS).map(([k, [z, , low, top]]) => { const q = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(canTriangles(k, z, low, top), 3)); return { zone: `trunk.${k}`, q, on: null }; });
   const wrap = () => { for (const c of cans) { const r = ship.rooms.room(c.zone); if (!r || c.on === r) continue; c.on = r; const g = new THREE.Group(), m = new THREE.Mesh(c.q, shell); m.frustumCulled = false; g.renderOrder = 1; g.add(m); r.group.renderOrder = 2; r.group.add(g); const end = r.dispose; r.dispose = () => { g.removeFromParent(); end.call(r); }; /* shape and program stay for the next time */ } };
   const put = (m, order) => { m.frustumCulled = false; m.renderOrder = order; mask.add(m); return m; }; put(all, 0);
-  for (const g of gaps) { const q = new THREE.BufferGeometry(), n = g.p.length, mid = [0, 1, 2].map((i) => g.p.reduce((m, v) => m + v[i], 0) / n); g.mid = mid; q.setAttribute('position', new THREE.Float32BufferAttribute([...g.p.flat(), ...mid], 3)); q.setIndex(g.p.flatMap((_, i) => [i, (i + 1) % n, n])); g.mesh = put(new THREE.Mesh(q, open), 1); if (g.lid) { g.leaf = put(new THREE.Mesh(new THREE.BoxGeometry(...g.lid.size).translate(...g.lid.mid), plain), 2); g.leaf.position.set(...g.lid.at); } }
+  for (const g of gaps) { const q = new THREE.BufferGeometry(), n = g.p.length, mid = [0, 1, 2].map((i) => g.p.reduce((m, v) => m + v[i], 0) / n); g.mid = mid; q.setAttribute('position', new THREE.Float32BufferAttribute([...g.p.flat(), ...mid], 3)); q.setIndex(g.p.flatMap((_, i) => [i, (i + 1) % n, n])); g.mesh = put(new THREE.Mesh(q, open), 1); if (g.lid) { g.leaf = put(new THREE.Mesh(new THREE.BoxGeometry(...g.lid.size).translate(...g.lid.mid), plain), 2); g.leaf.position.set(...g.lid.at); } if (g.rim) { g.edge = put(new THREE.Mesh(new THREE.LatheGeometry(SEAT.map(([r, y]) => new THREE.Vector2(r, y)), 64), plain), 2); g.edge.position.set(0, LEVELS.deck, TRUNKS[g.rim].at[1]); } }
   const openOf = (g) => (g.hatch ? hatches.open(g.hatch) : flap), ahead = (g, e) => (e[0] - g.mid[0]) * g.n[0] + (e[1] - g.mid[1]) * g.n[1] + (e[2] - g.mid[2]) * g.n[2];
   const sight = () => gaze(who.yaw - (top.where === 'swim' ? pose.h : 0), who.pitch); // in the water one's compass is the world's
   const eyeAt = () => [top.at[0], top.at[1] + top.eye, top.at[2]];
@@ -68,11 +70,11 @@ export function createDeck(ship, env) {
     // The lids in the rooms (tools/boat/model/trunks.py)
     move() {
       wrap();
-      const turnIt = (zone, id, v) => { const r = ship.rooms.room(zone), o = r?.movers.get(id); if (o) r.move(id, v * (o.turn ?? 0)); };
+      const turnIt = (zone, id, v, away = false) => { const r = ship.rooms.room(zone), o = r?.movers.get(id); if (o) r.move(id, v * (o.turn ?? 0), 0, null, away); };
       // A wheel goes round on its lid, and with it
-      const spin = (zone, id, lid, v) => { const r = ship.rooms.room(zone), o = r?.movers.get(id), l = r?.movers.get(lid); if (!o || !l) return; const key = v; if (o.was === key) return; o.was = key; if (v === 0) { r.pose(id, null); return; } r.pose(id, about(l, swung(v) * l.turn).multiply(about(o, Math.min(1, v / 0.3) * 4.2))); };
+      const spin = (zone, id, lid, v, away = false) => { const r = ship.rooms.room(zone), o = r?.movers.get(id), l = r?.movers.get(lid); if (!o || !l) return; const key = away ? 'away' : v; if (o.was === key) return; o.was = key; if (away) { r.pose(id, null, true); return; } if (v === 0) { r.pose(id, null); return; } r.pose(id, about(l, swung(v) * l.turn).multiply(about(o, Math.min(1, v / 0.3) * 4.2))); };
       for (const [k, t] of Object.entries(TRUNKS)) {
-        const low = hatches.get(`hatch.${k}.low`), up = hatches.get(`hatch.${k}.top`); for (const [zone, h] of [[t.into, low], [t.own, low], [t.own, up], ...(k === 'sail' ? [['sail', up]] : [])]) { turnIt(zone, h.id, swung(h.v)); spin(zone, h.id.replace('hatch', 'wheel'), h.id, h.v); }
+        const low = hatches.get(`hatch.${k}.low`), up = hatches.get(`hatch.${k}.top`); for (const [zone, h] of [[t.into, low], [t.own, low], [t.own, up], ...(k === 'sail' ? [['sail', up]] : [])]) { const away = me.outdoors && h === up && k !== 'sail'; /* from the deck one sees the lid of the hull itself */ turnIt(zone, h.id, swung(h.v), away); spin(zone, h.id.replace('hatch', 'wheel'), h.id, h.v, away); }
         const down = ladderDown(low.v, doorBy(t), (top.where === 'ladder' && top.trunk === k && top.at[1] < t.low) || env.busy?.(low.id)); ship.rooms.room(t.into)?.move(`ladder.${k}`, 0, (1 - down) * 1.5, null, down === 0); // the ladder comes down into the room once the lid is out of its way
       }
       turnIt('sail', SAILDOOR.id, hatches.open(SAILDOOR.id)); turnIt('sail', 'flap', flap);
@@ -95,15 +97,15 @@ export function createDeck(ship, env) {
       const e = [cam.position.x, cam.position.y, cam.position.z], out = me.outdoors; cam.updateMatrixWorld(); N.set(0, 0, 0); const m = M.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix).elements; let best = null, least = FAR;
       for (const g of gaps) { if (openOf(g) < 0.02) continue; const a = ahead(g, e), d = Math.hypot(...e.map((v, i) => v - g.mid[i])); if (out ? a < -0.02 : a > 0.02 || !(ship.rooms.see.has(g.zone) || zoneAt(...e)?.id === g.zone)) continue; if (d > least) continue; if (d > 0.75) { const w = windowOf(m, g.p); if (!w || w[0] > 1 || w[1] > 1 || w[2] < -1 || w[3] < -1) continue; } best = g; least = d; } return best;
     },
-    mask(renderer, cam) { all.visible = me.outdoors; for (const g of gaps) { const on = me.outdoors && g === was; g.mesh.visible = on; if (g.leaf) { g.leaf.visible = on; if (on) g.leaf.quaternion.setFromAxisAngle(V.set(...g.lid.axis), g.lid.angle * openOf(g) ** 2 * (3 - 2 * openOf(g))); } } if (me.outdoors) renderer.render(mask, cam); },
+    mask(renderer, cam) { all.visible = me.outdoors; for (const g of gaps) { const on = me.outdoors && g === was; g.mesh.visible = on; if (g.edge) g.edge.visible = on; const real = on && g.rim ? model?.userData.leaf?.(LIDS[g.rim]) : null; if (real) { g.real ??= put(new THREE.Mesh(real.geometry, plain), 2); g.real.position.copy(real.position); g.real.quaternion.copy(real.quaternion); } if (g.real) g.real.visible = !!real; if (g.leaf) { g.leaf.visible = on && !real; if (on) g.leaf.quaternion.setFromAxisAngle(V.set(...g.lid.axis), g.lid.angle * openOf(g) ** 2 * (3 - 2 * openOf(g))); } } if (me.outdoors) renderer.render(mask, cam); },
     // Draws everything there is to see: draw() the game's picture, paint() the rooms
     render(draw, paint, cam) {
       const out = me.outdoors; was = model ? me.through(cam) : null; ship.over = false; if (!out && !was) { paint(); return; }
       let near = NEAR; if (!out && was.n[1] > 0) { V.set(0, 0, -1).applyQuaternion(cam.quaternion); const c = Math.max(0.3, V.y), h = was.mid[1] - 0.12 - cam.position.y; near = Math.max(NEAR, h * c - 0.5 * Math.sqrt(1 - c * c)); } me.world(cam, near); env.stage.under = false; draw(); if (!was) return; ship.over = true; try { paint(); } finally { ship.over = false; }
     },
     // Both ways once, before anybody goes out, so that the graphics card knows all it takes
-    rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; } all.visible = true; renderer.render(mask, cam); const m = new THREE.Mesh(cans[0].q, shell); m.frustumCulled = false; m.onAfterRender = () => { m.visible = false; }; ship.scene.add(m); }, // the shell is drawn once among the rooms, with their lamps: a program belongs to the number of lamps too
-    dispose() { for (const g of gaps) { g.mesh.geometry.dispose(); g.leaf?.geometry.dispose(); } all.geometry.dispose(); all.material.dispose(); open.dispose(); plain.dispose(); shell.dispose(); for (const c of cans) c.q.dispose(); },
+    rehearse(renderer, cam) { for (const g of gaps) { g.mesh.visible = true; if (g.leaf) g.leaf.visible = true; if (g.edge) g.edge.visible = true; } all.visible = true; renderer.render(mask, cam); const m = new THREE.Mesh(cans[0].q, shell); m.frustumCulled = false; m.onAfterRender = () => { m.visible = false; }; ship.scene.add(m); }, // the shell is drawn once among the rooms, with their lamps: a program belongs to the number of lamps too
+    dispose() { for (const g of gaps) { g.mesh.geometry.dispose(); g.leaf?.geometry.dispose(); g.edge?.geometry.dispose(); } all.geometry.dispose(); all.material.dispose(); open.dispose(); plain.dispose(); shell.dispose(); for (const c of cans) c.q.dispose(); },
   };
   return me;
 }
