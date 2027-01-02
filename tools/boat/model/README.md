@@ -13,8 +13,6 @@ After building a room run `node tools/boat/clear.mjs --write`: it finds where th
 | `machinery.py` | Pumps, motors, valves, steam pipes, switchboards and everything that fills the walls of machinery rooms |
 | `control.py`, `torpedo.py`, `aft.py`, ... | The rooms themselves, one or several in a file. `ROOMS = {'torpedo.3': function}` says which |
 | `living.py`, `quarters.py`, `lived.py`, `life.py` | The living quarters; berths, tables and washrooms; what makes a room look used (wear, papers, sockets, pipe brackets, belongings; any room can use it); where the crew can be there |
-
-`loosened.py`, `loose.py`: what can come loose. Mark a thing where it is drawn (`@looses('mug', 'sinks', .0015)` or `with loose(m, 'tin', 'sinks'):`), build the room, then `python3 tools/boat/model/loose.py <boat.json>` works out its box, tries it on the finished room as the page does, and writes `src/dev/aboard/loose-living.js`. Left out by itself: what carries lettering (drawn apart, it would stay behind), what is longer than 0.66 m, and what something else lies on.
 | `light.py` | Light of each lamp group for every point, in four layers: white, night, emergency, screens |
 | `words.py`, `surfaces.py` | The sheet of lettering of a room; the shared surfaces (paint, metal, rubber, floor, cloth, polished), rebuilt with `--surfaces` |
 | `skin.py`, `hull.py` | The hull as one smooth skin, with openings cut into it and their doors as parts of their own |
@@ -41,6 +39,8 @@ About 550,000 triangles are right for a large room such as the torpedo room. Pie
 Traps met so far: A point of one sheet on the middle of its neighbour's edge flashes as single bright pixels; `build_room.py` closes these seams by itself. Thin paint relief breaks far lamps up into glitter; rough surfaces therefore mirror only the light around them. Two walls or plates drawn in one place flicker: join them, a hair of distance between them only hides it nearby. `turned` wants its profile from below to above, or the part is inside out. Lettering needs half a millimetre of distance to what it is on. Large plain plates show the light only at their points: `m.cell` sets how finely they are cut. A pipe must not cross the opening of a ladder (`z1` and `rise` of `pipes`).
 
 In the living quarters whatever can be held, sat on or worked at leaves a mark with `pt()` where it is drawn (`handrail`, `overrail`, `grip`, berths, benches, chairs). `python3 tools/boat/model/life.py <folder>/boat.json` adds the places to stand and writes `src/dev/aboard/points/<zone>.json` and `life-living.js`; run it after every change there, then `node tools/boat/points.mjs <zone> --ways`. `nightlights` hangs small lamps where `dark.mjs` says it is too dark.
+
+`loosened.py`, `loose.py`: what can come loose. Mark a thing where it is drawn (`@looses('mug', 'sinks', .0015)` or `with loose(m, 'tin', 'sinks'):`), build the room, then `python3 tools/boat/model/loose.py <boat.json>` works out its box, tries it on the finished room as the page does, and writes `src/dev/aboard/loose-living.js`. Left out by itself: what carries lettering (drawn apart, it would stay behind), what is longer than 0.66 m, and what something else lies on.
 
 ## The after end
 
